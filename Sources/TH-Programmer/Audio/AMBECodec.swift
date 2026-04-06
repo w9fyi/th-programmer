@@ -138,8 +138,19 @@ final class AMBECodec: @unchecked Sendable {
 
     // MARK: - Encode (PCM → AMBE)
 
-    /// Encode 160 Int16 PCM samples into a 9-byte AMBE 3600x2450 frame.
+    /// Encode 160 Int16 PCM samples into a 9-byte AMBE 3600x2400 (D-STAR) frame.
     /// Uses the open-source AMBE encoder (ambe_encoder C library).
+    ///
+    /// **Known limitation:** the open-source encoder produces bit-valid D-STAR
+    /// voice frames that pass Golay FEC and decode through mbelib to full-volume
+    /// audio in round-trip tests, but real hardware AMBE decoders (DV3000/DVSI
+    /// chips in TH-D75, ID-5100, etc.) cannot turn the output into intelligible
+    /// speech. mbelib is a permissive reverse-engineered decoder; hardware chips
+    /// use the original patent-protected reference algorithms that our quantizer
+    /// only approximates. Packet delivery to reflectors works (callsign appears
+    /// in heard lists), but received audio is silent/unintelligible on real
+    /// radios. For real D-STAR TX, use MMDVM terminal mode instead, which lets
+    /// the TH-D75's hardware AMBE chip encode the voice.
     func encode(pcm: [Int16]) -> Data {
         guard pcm.count == 160 else {
             // Return silence frame for invalid input

@@ -99,6 +99,13 @@ final class ReflectorStore: ObservableObject {
     private nonisolated(unsafe) var txStreamID: UInt16?
     private nonisolated(unsafe) var txFrameCounter: UInt8 = 0
 
+    /// Mutable state accessed exclusively from codecQueue.
+    /// Wrapped in a non-actor class to avoid @MainActor property hops.
+    private final class CodecTxState: @unchecked Sendable {
+        var frameCounter: UInt8 = 0
+    }
+    private let codecTxState = CodecTxState()
+
     /// Track the current RX stream to detect new transmissions.
     private var currentRXStreamID: UInt16?
 
@@ -659,6 +666,7 @@ final class ReflectorStore: ObservableObject {
         let streamID = DExtraProtocol.randomStreamID()
         txStreamID = streamID
         txFrameCounter = 0
+        codecTxState.frameCounter = 0
 
         reflectorClient?.sendHeader(streamID: streamID, myCallsign: myCallsign, yourCallsign: "CQCQCQ  ", rpt1Callsign: "        ", rpt2Callsign: "        ")
 
@@ -869,21 +877,28 @@ final class ReflectorStore: ObservableObject {
     // MARK: - Audio Engine Setup
 
     private func setupAudioEngine() {
+        // Capture the non-actor codec state object directly so the codecQueue
+        // closure doesn't go through @MainActor isolation when reading/writing
+        // the frame counter. A nonisolated(unsafe) property on the @MainActor
+        // class was silently cached by the Swift runtime, causing the counter
+        // to never increment.
+        let txState = codecTxState
         audioEngine.onCapturedFrame = { [weak self] pcmSamples in
             guard let self, let streamID = self.txStreamID else { return }
 
             self.codecQueue.async {
+                let counter = txState.frameCounter
                 let ambeData = self.codec.encode(pcm: pcmSamples)
 
                 let frame = DVFrame(
                     streamID: streamID,
-                    frameCounter: self.txFrameCounter,
+                    frameCounter: counter,
                     ambeData: ambeData,
                     slowData: DExtraProtocol.fillerSlowData
                 )
                 self.reflectorClient?.sendVoiceFrame(frame)
 
-                self.txFrameCounter = (self.txFrameCounter + 1) % DExtraProtocol.framesPerSuperframe
+                txState.frameCounter = (counter &+ 1) % DExtraProtocol.framesPerSuperframe
             }
 
             Task { @MainActor in

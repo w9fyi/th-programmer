@@ -135,10 +135,6 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
         let packet = frame.serializeDPlus()
         if sock.send(packet) {
             txSendCount += 1
-            if txSendCount == 1 || frame.isLastFrame {
-                let hex = packet.prefix(20).map { String(format: "%02X", $0) }.joined(separator: " ")
-                onError?("DPlus UDP tx #\(txSendCount): \(packet.count)b [\(hex)]")
-            }
         } else {
             onError?("DPlus send error on frame #\(txSendCount)")
         }
@@ -155,8 +151,6 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
             rpt1Callsign: rpt1Callsign,
             rpt2Callsign: rpt2Callsign
         )
-        let hex = packet.map { String(format: "%02X", $0) }.joined(separator: " ")
-        onError?("DPlus UDP tx HEADER: \(packet.count)b [\(hex)]")
         if !sock.send(packet) {
             onError?("DPlus header send error")
         }

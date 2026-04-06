@@ -576,9 +576,14 @@ struct DVFrame: Equatable, Sendable {
 
         // MY suffix (4 bytes) at offset 52 — zero-filled
 
-        // DPlus uses 0xFFFF (no checksum) per Buster hasReliableChecksum = NO
-        packet[56] = 0xFF
-        packet[57] = 0xFF
+        // CRC-CCITT over the 39-byte D-STAR header payload (offsets 17-55).
+        // The DPlus packet has a 2-byte length prefix before DSVT, so the header
+        // payload starts 2 bytes later than the DExtra equivalent (which covers 15-53).
+        // A placeholder 0xFFFF causes REF reflectors and hardware D-STAR radios to
+        // silently drop the header, so the callsign never reaches the heard list.
+        let crc = dstarCRC(data: packet, from: 17, count: 39)
+        packet[56] = UInt8(crc & 0xFF)
+        packet[57] = UInt8(crc >> 8)
 
         return packet
     }

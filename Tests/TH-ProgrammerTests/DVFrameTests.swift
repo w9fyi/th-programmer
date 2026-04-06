@@ -314,14 +314,33 @@ final class DVFrameTests: XCTestCase {
         XCTAssertEqual(header?.rpt2, "RPT2")
     }
 
-    func testBuildDPlusHeader_usesNoChecksum() {
+    func testBuildDPlusHeader_usesRealCRC() {
+        // The DPlus header must carry a real CRC-CCITT over the 39-byte D-STAR
+        // header payload (offsets 17..55). A placeholder 0xFFFF causes REF
+        // reflectors and hardware radios to silently drop the header.
         let packet = DVFrame.buildDPlusHeader(
             streamID: 0x1234,
             myCallsign: "AI5OS",
             remoteModule: "A"
         )
-        // DPlus uses 0xFFFF (no checksum)
-        XCTAssertEqual(packet[56], 0xFF)
-        XCTAssertEqual(packet[57], 0xFF)
+        XCTAssertEqual(packet.count, 58, "DPlus header must be 58 bytes")
+
+        // The last two bytes must NOT be the old 0xFFFF placeholder.
+        XCTAssertFalse(packet[56] == 0xFF && packet[57] == 0xFF,
+                       "Header CRC must be real, not the 0xFFFF placeholder")
+
+        // The CRC should match what dstarCRC computes over bytes 17..55.
+        let expectedCRC = DVFrame.dstarCRC(data: packet, from: 17, count: 39)
+        XCTAssertEqual(packet[56], UInt8(expectedCRC & 0xFF))
+        XCTAssertEqual(packet[57], UInt8(expectedCRC >> 8))
+
+        // Two headers with different callsigns should have different CRCs.
+        let otherPacket = DVFrame.buildDPlusHeader(
+            streamID: 0x1234,
+            myCallsign: "W1AW",
+            remoteModule: "A"
+        )
+        XCTAssertFalse(packet[56] == otherPacket[56] && packet[57] == otherPacket[57],
+                       "CRC must depend on header content")
     }
 }
