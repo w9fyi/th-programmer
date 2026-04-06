@@ -189,6 +189,89 @@ final class AMBEEncoderTests: XCTestCase {
         }
     }
 
+    // MARK: - Decode Quality (2400 codec verification)
+
+    /// Verify that encoding a voiced tone produces non-silence when decoded.
+    /// This is the key test that catches the DMR-vs-DSTAR table mismatch:
+    /// if the encoder uses 2450 tables but the decoder uses 2400, the decoded
+    /// output will be silence (the decoder treats the garbled parameters as errors).
+    func testRoundTripProducesAudibleOutput() throws {
+        let codec = makeCodec()
+        // Feed 5 frames of a 200Hz tone to build up encoder/decoder state
+        var lastDecoded: [Int16]?
+        var state = ambe_encoder_state()
+        ambe_encoder_init(&state)
+
+        for frame in 0..<5 {
+            let pcm = sineWave(frequency: 200.0, amplitude: 10000)
+            var ambe = [UInt8](repeating: 0, count: 9)
+            pcm.withUnsafeBufferPointer { pcmPtr in
+                ambe.withUnsafeMutableBufferPointer { ambePtr in
+                    ambe_encode_frame(&state, pcmPtr.baseAddress!, ambePtr.baseAddress!)
+                }
+            }
+            lastDecoded = codec.decode(ambeBytes: Data(ambe))
+            XCTAssertNotNil(lastDecoded, "Frame \(frame) decode returned nil")
+        }
+
+        guard let decoded = lastDecoded else {
+            XCTFail("No decoded output")
+            return
+        }
+
+        // After 5 frames, the decoder state should be primed.
+        // Decoded audio of a voiced tone must have significant energy.
+        let rms = sqrt(decoded.reduce(0.0) { $0 + Double($1) * Double($1) } / 160.0)
+        XCTAssertGreaterThan(rms, 100.0,
+            "Decoded 200Hz tone RMS=\(rms) — should be well above silence. " +
+            "If this fails, the encoder may be using wrong codec tables (2450 vs 2400).")
+
+        // Also check peak amplitude — should be at least a few hundred
+        let peak = decoded.map { abs(Int32($0)) }.max() ?? 0
+        XCTAssertGreaterThan(peak, 200,
+            "Decoded peak=\(peak) — too quiet, likely silence/error frames.")
+    }
+
+    /// Multi-frame speech-like signal: verify sustained non-silence output.
+    func testMultiFrameVoicedOutput() throws {
+        let codec = makeCodec()
+        var state = ambe_encoder_state()
+        ambe_encoder_init(&state)
+
+        var silentFrameCount = 0
+        let totalFrames = 20
+        var rmsValues = [Double]()
+
+        for frame in 0..<totalFrames {
+            // Vary frequency slightly to simulate speech formants
+            let freq = 150.0 + Double(frame % 5) * 30.0
+            let pcm = sineWave(frequency: freq, amplitude: 8000)
+            var ambe = [UInt8](repeating: 0, count: 9)
+            pcm.withUnsafeBufferPointer { pcmPtr in
+                ambe.withUnsafeMutableBufferPointer { ambePtr in
+                    ambe_encode_frame(&state, pcmPtr.baseAddress!, ambePtr.baseAddress!)
+                }
+            }
+
+            if let decoded = codec.decode(ambeBytes: Data(ambe)) {
+                let rms = sqrt(decoded.reduce(0.0) { $0 + Double($1) * Double($1) } / 160.0)
+                rmsValues.append(rms)
+                if rms < 50.0 {
+                    silentFrameCount += 1
+                }
+            }
+        }
+
+        // Print diagnostic info
+        for (i, rms) in rmsValues.enumerated() {
+            print("Frame \(i): RMS = \(String(format: "%.1f", rms))")
+        }
+
+        // Allow first 1-2 frames to be silent (codec priming), but most should have audio
+        XCTAssertLessThanOrEqual(silentFrameCount, 5,
+            "\(silentFrameCount)/\(totalFrames) frames were silent — encoder output not being decoded properly. RMS values: \(rmsValues.map { String(format: "%.0f", $0) })")
+    }
+
     // MARK: - Bit Packing Consistency
 
     func testBitPackConsistency() throws {

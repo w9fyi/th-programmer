@@ -1,9 +1,12 @@
 /*
- * Voiced/Unvoiced classification for AMBE 3600x2450 encoder
+ * Voiced/Unvoiced classification for AMBE 3600x2400 encoder (D-STAR)
  *
  * Divides harmonics into 8 frequency bands and computes a
  * harmonicity metric for each band. Finds best matching V/UV
- * pattern in AmbeVuv[32][8].
+ * pattern in AmbePlusVuv[16][8].
+ *
+ * D-STAR 2400: b1 is 4 bits (0..15), 16 V/UV patterns.
+ * (DMR 2450 uses AmbeVuv[32][8] with 5-bit b1.)
  */
 
 #include <math.h>
@@ -13,11 +16,11 @@
 /*
  * The decoder maps harmonic l to band j using:
  *   jl = (int)(l * 16.0 * f0)
- * where f0 = AmbeW0table[b0] and jl is in range [0..7].
+ * where f0 is cycles per sample and jl is in range [0..7].
  *
  * For encoding, we evaluate each harmonic's band assignment,
  * compute a per-band voiced/unvoiced decision, then find the
- * closest AmbeVuv pattern.
+ * closest AmbePlusVuv pattern.
  */
 
 /* Harmonicity threshold: above this ratio = voiced */
@@ -60,8 +63,7 @@ vuv_classify(const float *pcm_windowed, int num_samples,
         }
         float harmonic_power = re * re + im * im;
 
-        /* Compute energy in a small band around the harmonic
-         * (evaluate at +/- 0.25*w0 offsets) */
+        /* Compute energy in a small band around the harmonic */
         float total_power = harmonic_power;
         float offsets[2] = { -0.25f * w0, 0.25f * w0 };
         for (int oi = 0; oi < 2; oi++) {
@@ -89,13 +91,14 @@ vuv_classify(const float *pcm_windowed, int num_samples,
         }
     }
 
-    /* Find best matching AmbeVuv pattern (minimum Hamming distance) */
+    /* Find best matching AmbePlusVuv pattern (minimum Hamming distance) */
+    /* D-STAR 2400: 16 patterns (4-bit b1), not 32 */
     int best_dist = 9;
-    b1 = 16;  /* default: all unvoiced */
-    for (int idx = 0; idx < 32; idx++) {
+    b1 = 0;  /* default: all unvoiced */
+    for (int idx = 0; idx < 16; idx++) {
         int dist = 0;
         for (j = 0; j < 8; j++) {
-            if (AmbeVuv[idx][j] != band_voiced[j]) {
+            if (AmbePlusVuv[idx][j] != band_voiced[j]) {
                 dist++;
             }
         }

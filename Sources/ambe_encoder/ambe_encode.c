@@ -1,11 +1,19 @@
 /*
- * AMBE 3600x2450 Encoder — Main orchestrator
+ * AMBE 3600x2400 Encoder — Main orchestrator (D-STAR)
  *
  * First open-source D-STAR AMBE encoder.
  * Transforms 160 samples of 8kHz 16-bit PCM into 9 bytes (72 bits).
  *
+ * D-STAR uses AMBE 3600x2400 ("AMBE+"), NOT 3600x2450 (DMR).
+ * Key differences from 2450:
+ *   - Pitch: formula-based f0, not AmbeW0table lookup
+ *   - L from AmbePlusLtable[126] (b0 range 0..125)
+ *   - Different codebook tables (AmbePlus* prefix)
+ *   - Different bit widths: b1=4, b2=6, b5=4, b8=3(shifted)
+ *   - Different ambe_d bit layout
+ *
  * Pipeline:
- *   PCM[160] -> window -> pitch_est -> w0, L, b0
+ *   PCM[160] -> window -> pitch_est -> b0, w0, L, f0
  *                      -> spectral_amplitudes -> Ml[1..L]
  *                      -> vuv_classify -> b1
  *                      -> quantize_spectral -> b2..b8
@@ -27,11 +35,13 @@ void
 ambe_encoder_init(ambe_encoder_state *state)
 {
     memset(state, 0, sizeof(ambe_encoder_state));
-    state->prev_w0 = 0.09378f;  /* Same as mbe_initMbeParms default */
-    state->prev_L = 30;
+    /* Default pitch: mid-range b0=60 */
+    float f0 = powf(2.0f, -4.311767578125f - 0.021336f * 60.5f);
+    state->prev_w0 = f0 * 2.0f * (float)M_PI;
+    state->prev_L = (int)AmbePlusLtable[60];
     state->prev_gamma = 0.0f;
     state->frame_count = 0;
-    /* prev_Ml initialized to 0 by memset (log2(1) = 0) */
+    /* prev_Ml initialized to 0 by memset */
 }
 
 void
@@ -63,22 +73,9 @@ ambe_encode_frame(ambe_encoder_state *state, const int16_t pcm[160], uint8_t amb
     /* Stage 1: Pitch estimation -> b0, w0, L */
     b0 = pitch_estimate(pcm_windowed, 160, &w0, &L);
 
-    /* Check for silence/special frames */
-    if (b0 >= 120) {
-        /* Silence frame: b0=124, all other params zero-ish */
-        bitpack_encode(b0, 0, 0, 0, 0, 0, 0, 0, 0, ambe);
-
-        /* Update state for next frame */
-        state->prev_w0 = 2.0f * (float)M_PI / 32.0f;
-        state->prev_L = 14;
-        state->prev_gamma = 0.0f;
-        memset(state->prev_Ml, 0, sizeof(state->prev_Ml));
-        state->frame_count++;
-        return;
-    }
-
-    /* f0 for band assignment (AmbeW0table value, not w0 in radians) */
-    f0 = AmbeW0table[b0];
+    /* Compute f0 (cycles per sample) for band assignment.
+     * In 2400, f0 comes from the formula, not a table lookup. */
+    f0 = powf(2.0f, -4.311767578125f - 0.021336f * ((float)b0 + 0.5f));
 
     /* Stage 2: Spectral analysis -> Ml[1..L] */
     memset(Ml, 0, sizeof(Ml));

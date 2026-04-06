@@ -1,5 +1,5 @@
 /*
- * Quantization for AMBE 3600x2450 encoder
+ * Quantization for AMBE 3600x2400 encoder (D-STAR)
  *
  * Performs the inverse of the decoder's parameter reconstruction:
  * - Compute log2 spectral amplitudes
@@ -7,14 +7,17 @@
  * - Forward DCT to get PRBA coefficients
  * - Vector quantize PRBA and higher-order coefficients
  *
- * The decoder (mbe_decodeAmbe2450Parms) reconstructs amplitudes via:
+ * D-STAR 2400 differences from DMR 2450:
+ * - b2: 6 bits (0..63) into AmbePlusDg[64]  (not 5 bits/AmbeDg[32])
+ * - b5: 4 bits (0..15) into AmbePlusHOCb5[16]  (not 5 bits/32)
+ * - b8: 3 bits → even indices 0..14 into AmbePlusHOCb8[16]  (not 3 bits/8)
+ * - Uses AmbePlusLmprbl, AmbePlusPRBA24, AmbePlusPRBA58
+ *
+ * The decoder (mbe_decodeAmbe2400Parms) reconstructs amplitudes via:
  *   1. Inverse DCT of Cik -> Tl (residual)
  *   2. log2Ml[l] = Tl[l] + 0.65*(interp prev) - Sum43 + BigGamma
  *   3. BigGamma = gamma - 0.5*log2(L) - mean(Tl)
  *   4. gamma = deltaGamma + 0.5*prev_gamma
- *
- * For encoding, we reverse this: given current log2Ml and prev state,
- * solve for Tl, then forward DCT to get Cik, then VQ to get indices.
  */
 
 #include <math.h>
@@ -93,8 +96,6 @@ quantize_spectral(const float *Ml, int L,
 
     /*
      * Step 2: Compute the prediction from previous frame (same as decoder)
-     * We need to compute Sum43 and the interpolated prev values,
-     * then solve for Tl = log2Ml - interpolated_prev - BigGamma + Sum43
      */
 
     /* Handle L change: extend previous frame if needed */
@@ -132,20 +133,12 @@ quantize_spectral(const float *Ml, int L,
     Sum43 = (0.65f / (float)L) * Sum43;
 
     /*
-     * Step 3: Compute Tl (residual) — we need to solve:
-     *   log2Ml[l] = Tl[l] + c1 + c2 - Sum43 + BigGamma
-     * where:
-     *   c1 = 0.65 * (1-delta) * prev_log2Ml[intk]
-     *   c2 = 0.65 * delta * prev_log2Ml[intk+1]
-     *   BigGamma = gamma - 0.5*log2(L) - mean(Tl)
-     *   gamma = deltaGamma + 0.5*prev_gamma
-     *
-     * This is circular (Tl depends on BigGamma which depends on mean(Tl)).
-     * Solve by first computing the prediction residual without BigGamma,
-     * then extracting BigGamma as the mean.
+     * Step 3: Compute Tl (residual)
+     * raw_residual[l] = log2Ml - c1 - c2 + Sum43 = Tl + BigGamma
+     * mean(raw_residual) = gamma - 0.5*log2(L)
+     * gamma = mean(raw_residual) + 0.5*log2(L)
      */
 
-    /* Compute raw residual (before BigGamma correction) */
     float raw_residual[57];
     for (l = 1; l <= L; l++) {
         int idx = intkl[l];
@@ -156,19 +149,6 @@ quantize_spectral(const float *Ml, int L,
         raw_residual[l] = log2Ml_local[l] - c1 - c2 + Sum43;
     }
 
-    /* BigGamma = mean(raw_residual) and Tl = raw_residual - mean */
-    /* Actually: raw_residual[l] = Tl[l] + BigGamma
-     * So BigGamma = mean(raw_residual) - mean(Tl) + mean(Tl)
-     * Wait, let's be precise:
-     *   log2Ml = Tl + c1 + c2 - Sum43 + BigGamma
-     *   raw_residual = log2Ml - c1 - c2 + Sum43 = Tl + BigGamma
-     *   BigGamma = gamma - 0.5*log2(L) - Sum42  where Sum42 = mean(Tl)
-     *   So raw_residual[l] = Tl[l] + gamma - 0.5*log2(L) - Sum42
-     *   mean(raw_residual) = mean(Tl) + gamma - 0.5*log2(L) - Sum42
-     *                      = Sum42 + gamma - 0.5*log2(L) - Sum42
-     *                      = gamma - 0.5*log2(L)
-     * Therefore: gamma = mean(raw_residual) + 0.5*log2(L)
-     */
     float mean_raw = 0.0f;
     for (l = 1; l <= L; l++) {
         mean_raw += raw_residual[l];
@@ -181,58 +161,52 @@ quantize_spectral(const float *Ml, int L,
     /* deltaGamma = gamma - 0.5*prev_gamma */
     float deltaGamma = gamma_cur - 0.5f * prev_gamma;
 
-    /* Quantize deltaGamma -> b2 */
+    /* Quantize deltaGamma -> b2
+     * D-STAR 2400: AmbePlusDg[64], b2 is 6 bits (0..63)
+     */
     {
         float best_dist_val = FLT_MAX;
         *b2 = 0;
-        for (i = 0; i < 32; i++) {
-            float d = fabsf(AmbeDg[i] - deltaGamma);
+        for (i = 0; i < 64; i++) {
+            float d = fabsf(AmbePlusDg[i] - deltaGamma);
             if (d < best_dist_val) {
                 best_dist_val = d;
                 *b2 = i;
             }
         }
         /* Use quantized deltaGamma for consistency */
-        deltaGamma = AmbeDg[*b2];
+        deltaGamma = AmbePlusDg[*b2];
         gamma_cur = deltaGamma + 0.5f * prev_gamma;
         *cur_gamma = gamma_cur;
     }
 
     /* Recompute BigGamma and Tl with quantized gamma */
-    Sum42 = 0.0f;
     BigGamma = gamma_cur - 0.5f * (logf((float)L) / logf(2.0f));
 
-    /* Tl = raw_residual - BigGamma
-     * But we need to adjust: raw_residual = Tl + BigGamma
-     * So Tl = raw_residual - BigGamma */
     for (l = 1; l <= L; l++) {
         Tl[l] = raw_residual[l] - BigGamma;
     }
 
-    /* Verify: Sum42 = mean(Tl) */
     Sum42 = 0.0f;
     for (l = 1; l <= L; l++) {
         Sum42 += Tl[l];
     }
     Sum42 /= (float)L;
-    /* Adjust BigGamma to account for quantized gamma */
     BigGamma = gamma_cur - 0.5f * (logf((float)L) / logf(2.0f)) - Sum42;
-    /* Re-derive Tl */
     for (l = 1; l <= L; l++) {
         Tl[l] = raw_residual[l] - BigGamma;
     }
 
     /*
      * Step 4: Forward DCT on each block to get Cik coefficients.
-     * The L harmonics are divided into 4 blocks using AmbeLmprbl[L].
+     * Uses AmbePlusLmprbl[L] for block sizes.
      */
     int Ji[5];
-    Ji[1] = AmbeLmprbl[L][0];
-    Ji[2] = AmbeLmprbl[L][1];
-    Ji[3] = AmbeLmprbl[L][2];
-    Ji[4] = AmbeLmprbl[L][3];
+    Ji[1] = AmbePlusLmprbl[L][0];
+    Ji[2] = AmbePlusLmprbl[L][1];
+    Ji[3] = AmbePlusLmprbl[L][2];
+    Ji[4] = AmbePlusLmprbl[L][3];
 
-    /* Split Tl into blocks and do forward DCT for each */
     float Cik[5][18];
     memset(Cik, 0, sizeof(Cik));
 
@@ -252,15 +226,6 @@ quantize_spectral(const float *Ml, int L,
 
     /*
      * Step 5: Reconstruct PRBA vector Ri[1..8] from Cik[i][1..2]
-     * The decoder does:
-     *   Cik[1][1] = 0.5*(Ri[1]+Ri[2])
-     *   Cik[1][2] = rconst*(Ri[1]-Ri[2])   rconst = 1/(2*sqrt(2))
-     *   Cik[2][1] = 0.5*(Ri[3]+Ri[4])
-     *   ...
-     * Invert:
-     *   Ri[1] = Cik[1][1] + Cik[1][2] / (2*rconst)  ... actually:
-     *   Ri[2k-1] = Cik[k][1] + Cik[k][2] * sqrt(2)
-     *   Ri[2k]   = Cik[k][1] - Cik[k][2] * sqrt(2)
      */
     float Ri[9];
     float sqrt2 = sqrtf(2.0f);
@@ -274,10 +239,7 @@ quantize_spectral(const float *Ml, int L,
     Ri[8] = Cik[4][1] - Cik[4][2] * sqrt2;
 
     /*
-     * Step 6: Inverse DCT from Ri to Gm (PRBA vector), then VQ.
-     * Decoder: Ri[i] = sum_{m=1}^{8} am*Gm[m]*cos(pi*(m-1)*(i-0.5)/8)
-     * Forward: Gm[m] = (2/8)*sum_{i=1}^{8} Ri[i]*cos(pi*(m-1)*(i-0.5)/8)
-     * with Gm[1] *= 0.5
+     * Step 6: Forward DCT from Ri to Gm, then VQ.
      */
     float Gm[9];
     Gm[1] = 0.0f;  /* Gm[1] is always 0 in the AMBE codec */
@@ -291,15 +253,15 @@ quantize_spectral(const float *Ml, int L,
     }
 
     /*
-     * Step 7: VQ search for b3 (PRBA24), b4 (PRBA58)
+     * Step 7: VQ search for b3 (AmbePlusPRBA24), b4 (AmbePlusPRBA58)
      */
-    /* b3: Gm[2..4] -> AmbePRBA24[512][3] */
+    /* b3: Gm[2..4] -> AmbePlusPRBA24[512][3] */
     {
         float target[3] = { Gm[2], Gm[3], Gm[4] };
         float best = FLT_MAX;
         *b3 = 0;
         for (i = 0; i < 512; i++) {
-            float d = vq_dist(target, AmbePRBA24[i], 3);
+            float d = vq_dist(target, AmbePlusPRBA24[i], 3);
             if (d < best) {
                 best = d;
                 *b3 = i;
@@ -307,13 +269,13 @@ quantize_spectral(const float *Ml, int L,
         }
     }
 
-    /* b4: Gm[5..8] -> AmbePRBA58[128][4] */
+    /* b4: Gm[5..8] -> AmbePlusPRBA58[128][4] */
     {
         float target[4] = { Gm[5], Gm[6], Gm[7], Gm[8] };
         float best = FLT_MAX;
         *b4 = 0;
         for (i = 0; i < 128; i++) {
-            float d = vq_dist(target, AmbePRBA58[i], 4);
+            float d = vq_dist(target, AmbePlusPRBA58[i], 4);
             if (d < best) {
                 best = d;
                 *b4 = i;
@@ -323,12 +285,14 @@ quantize_spectral(const float *Ml, int L,
 
     /*
      * Step 8: VQ search for higher-order coefficients b5..b8
-     * Cik[block][3..Ji] -> HOC codebooks
-     * Each codebook entry has 4 floats (for k=3..6).
-     * If Ji < 3, there are no HOC coefficients for that block.
+     * D-STAR 2400 table sizes:
+     *   b5: AmbePlusHOCb5[16][4]  (4 bits, 0..15)
+     *   b6: AmbePlusHOCb6[16][4]  (4 bits, 0..15)
+     *   b7: AmbePlusHOCb7[16][4]  (4 bits, 0..15)
+     *   b8: AmbePlusHOCb8[16][4]  (3 data bits → even indices 0,2,4,...,14)
      */
 
-    /* b5: Cik[1][3..6] -> AmbeHOCb5[32][4] */
+    /* b5: Cik[1][3..6] -> AmbePlusHOCb5[16][4] */
     {
         float target[4] = {0, 0, 0, 0};
         for (int k = 3; k <= Ji[1] && k <= 6; k++) {
@@ -336,8 +300,8 @@ quantize_spectral(const float *Ml, int L,
         }
         float best = FLT_MAX;
         *b5 = 0;
-        for (i = 0; i < 32; i++) {
-            float d = vq_dist(target, AmbeHOCb5[i], 4);
+        for (i = 0; i < 16; i++) {
+            float d = vq_dist(target, AmbePlusHOCb5[i], 4);
             if (d < best) {
                 best = d;
                 *b5 = i;
@@ -345,7 +309,7 @@ quantize_spectral(const float *Ml, int L,
         }
     }
 
-    /* b6: Cik[2][3..6] -> AmbeHOCb6[16][4] */
+    /* b6: Cik[2][3..6] -> AmbePlusHOCb6[16][4] */
     {
         float target[4] = {0, 0, 0, 0};
         for (int k = 3; k <= Ji[2] && k <= 6; k++) {
@@ -354,7 +318,7 @@ quantize_spectral(const float *Ml, int L,
         float best = FLT_MAX;
         *b6 = 0;
         for (i = 0; i < 16; i++) {
-            float d = vq_dist(target, AmbeHOCb6[i], 4);
+            float d = vq_dist(target, AmbePlusHOCb6[i], 4);
             if (d < best) {
                 best = d;
                 *b6 = i;
@@ -362,7 +326,7 @@ quantize_spectral(const float *Ml, int L,
         }
     }
 
-    /* b7: Cik[3][3..6] -> AmbeHOCb7[16][4] */
+    /* b7: Cik[3][3..6] -> AmbePlusHOCb7[16][4] */
     {
         float target[4] = {0, 0, 0, 0};
         for (int k = 3; k <= Ji[3] && k <= 6; k++) {
@@ -371,7 +335,7 @@ quantize_spectral(const float *Ml, int L,
         float best = FLT_MAX;
         *b7 = 0;
         for (i = 0; i < 16; i++) {
-            float d = vq_dist(target, AmbeHOCb7[i], 4);
+            float d = vq_dist(target, AmbePlusHOCb7[i], 4);
             if (d < best) {
                 best = d;
                 *b7 = i;
@@ -379,7 +343,10 @@ quantize_spectral(const float *Ml, int L,
         }
     }
 
-    /* b8: Cik[4][3..6] -> AmbeHOCb8[8][4] */
+    /* b8: Cik[4][3..6] -> AmbePlusHOCb8[16][4]
+     * Only even indices are usable (3 data bits → 8 values → indices 0,2,4,...,14).
+     * The decoder reconstructs: b8 = d[35]*8 + d[36]*4 + d[37]*2 + 0 (LSB forced to 0).
+     */
     {
         float target[4] = {0, 0, 0, 0};
         for (int k = 3; k <= Ji[4] && k <= 6; k++) {
@@ -388,10 +355,11 @@ quantize_spectral(const float *Ml, int L,
         float best = FLT_MAX;
         *b8 = 0;
         for (i = 0; i < 8; i++) {
-            float d = vq_dist(target, AmbeHOCb8[i], 4);
+            int idx = i * 2;  /* even indices only */
+            float d = vq_dist(target, AmbePlusHOCb8[idx], 4);
             if (d < best) {
                 best = d;
-                *b8 = i;
+                *b8 = idx;  /* store the actual table index (even) */
             }
         }
     }
