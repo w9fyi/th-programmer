@@ -98,13 +98,16 @@ quantize_spectral(const float *Ml, int L,
      * Step 2: Compute the prediction from previous frame (same as decoder)
      */
 
-    /* Handle L change: extend previous frame if needed */
+    /* Handle L change: extend previous frame if needed.
+     * Mirror the decoder exactly (mbelib ambe3600x2400.c lines 549-558) —
+     * no extra `prev_L > 0` guard, and the [0]=[1] propagation happens
+     * regardless of L change. */
     float prev_log2Ml_ext[58];
     memset(prev_log2Ml_ext, 0, sizeof(prev_log2Ml_ext));
     for (l = 0; l <= 56; l++) {
         prev_log2Ml_ext[l] = prev_log2Ml[l];
     }
-    if (L > prev_L && prev_L > 0) {
+    if (L > prev_L) {
         for (l = prev_L + 1; l <= L; l++) {
             prev_log2Ml_ext[l] = prev_log2Ml_ext[prev_L];
         }

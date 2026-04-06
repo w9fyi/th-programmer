@@ -34,18 +34,38 @@
 void
 ambe_encoder_init(ambe_encoder_state *state)
 {
+    int i;
     memset(state, 0, sizeof(ambe_encoder_state));
-    /* Default pitch: mid-range b0=60 */
-    float f0 = powf(2.0f, -4.311767578125f - 0.021336f * 60.5f);
-    state->prev_w0 = f0 * 2.0f * (float)M_PI;
-    state->prev_L = (int)AmbePlusLtable[60];
+
+    /* Initialize state to match what mbe_initMbeParms() seeds in the decoder
+     * (mbelib.c lines 95-115). The encoder MUST start with the same predictor
+     * state the decoder will be in on its first frame, otherwise our log2Ml
+     * prediction (Sum43, BigGamma) diverges and the residual values we send
+     * through quantization are meaningless to a real decoder.
+     *
+     * Verified values from mbelib's mbe_initMbeParms():
+     *   prev_mp->w0     = 0.09378
+     *   prev_mp->L      = 30
+     *   prev_mp->gamma  = 0
+     *   prev_mp->log2Ml[l] = 0  (for all l)
+     *   prev_mp->Ml[l]     = 0  (for all l)
+     *   prev_mp->Vl[l]     = 0  (for all l) */
+    state->prev_w0 = 0.09378f;
+    state->prev_L = 30;
     state->prev_gamma = 0.0f;
     state->frame_count = 0;
-    /* prev_Ml initialized to 0 by memset */
+    for (i = 0; i <= 56; i++) {
+        state->prev_Ml[i] = 0.0f;
+    }
 }
 
-void
-ambe_encode_frame(ambe_encoder_state *state, const int16_t pcm[160], uint8_t ambe[9])
+/* Internal: shared encode pipeline. If snap is non-NULL, fills it with
+ * all intermediate values alongside producing the 9-byte output. */
+static void
+encode_frame_inner(ambe_encoder_state *state,
+                   const int16_t pcm[160],
+                   uint8_t ambe[9],
+                   ambe_encoder_snapshot *snap)
 {
     int i;
     float pcm_float[160];
@@ -94,6 +114,38 @@ ambe_encode_frame(ambe_encoder_state *state, const int16_t pcm[160], uint8_t amb
     /* Stage 5: Bit pack + FEC + interleave -> 9 bytes */
     bitpack_encode(b0, b1, b2, b3, b4, b5, b6, b7, b8, ambe);
 
+    /* Optional diagnostic snapshot */
+    if (snap != NULL) {
+        snap->b0 = b0;
+        snap->b1 = b1;
+        snap->b2 = b2;
+        snap->b3 = b3;
+        snap->b4 = b4;
+        snap->b5 = b5;
+        snap->b6 = b6;
+        snap->b7 = b7;
+        snap->b8 = b8;
+        snap->w0 = w0;
+        snap->L = L;
+        snap->f0 = f0;
+        snap->gamma = cur_gamma;
+        memset(snap->Ml, 0, sizeof(snap->Ml));
+        memset(snap->log2Ml, 0, sizeof(snap->log2Ml));
+        memset(snap->Vl, 0, sizeof(snap->Vl));
+        for (i = 0; i <= 56; i++) {
+            snap->Ml[i] = Ml[i];
+            snap->log2Ml[i] = cur_log2Ml[i];
+        }
+        /* Reconstruct per-harmonic voicing from b1 + band assignment (same as decoder).
+         * Decoder does: Vl[l] = AmbePlusVuv[b1][jl] where jl = (int)(l * 16.0 * f0). */
+        for (i = 1; i <= L; i++) {
+            int jl = (int)((float)i * 16.0f * f0);
+            if (jl > 7) jl = 7;
+            if (jl < 0) jl = 0;
+            snap->Vl[i] = AmbePlusVuv[b1][jl];
+        }
+    }
+
     /* Update state for next frame */
     state->prev_w0 = w0;
     state->prev_L = L;
@@ -102,4 +154,19 @@ ambe_encode_frame(ambe_encoder_state *state, const int16_t pcm[160], uint8_t amb
         state->prev_Ml[i] = cur_log2Ml[i];
     }
     state->frame_count++;
+}
+
+void
+ambe_encode_frame(ambe_encoder_state *state, const int16_t pcm[160], uint8_t ambe[9])
+{
+    encode_frame_inner(state, pcm, ambe, NULL);
+}
+
+void
+ambe_encode_frame_with_snapshot(ambe_encoder_state *state,
+                                const int16_t pcm[160],
+                                uint8_t ambe[9],
+                                ambe_encoder_snapshot *snap)
+{
+    encode_frame_inner(state, pcm, ambe, snap);
 }
