@@ -91,8 +91,13 @@ quantize_spectral(const float *Ml, int L,
         log2Ml_local[l] = log2f_safe(Ml[l]);
         cur_log2Ml[l] = log2Ml_local[l];
     }
-    /* Copy endpoint for interpolation */
+    /* Copy endpoint for interpolation. Also propagate the last computed
+     * harmonic forward for any l > L so prev_log2Ml on the next frame has
+     * a consistent value at l=L+1..56 (matches decoder L-extension behavior). */
     cur_log2Ml[0] = cur_log2Ml[1];
+    for (l = L + 1; l <= 56; l++) {
+        cur_log2Ml[l] = cur_log2Ml[L];
+    }
 
     /*
      * Step 2: Compute the prediction from previous frame (same as decoder)
