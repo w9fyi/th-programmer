@@ -6,3 +6,5 @@
 //
 
 #import "../mbelib/include/mbelib.h"
+#import "../ambe_encoder/include/ambe_encode.h"
+#import "../ambe_encoder/include/bit_extract.h"

@@ -181,9 +181,18 @@ final class RadioStore: ObservableObject {
         }
     }
 
-    /// Pick the best default port: prefer usbmodem (TH-D75 USB cable) over everything else.
+    /// Pick the best default port. Prefer a port explicitly named for the
+    /// radio (the Bluetooth port enumerates as /dev/cu.TH-D75 or TH-D74), since
+    /// other USB CDC gadgets (audio interfaces, TNCs, hotspots) also enumerate
+    /// as "usbmodem" and must not be auto-selected over the actual radio.
     private static func preferredPort(from ports: [String]) -> String {
-        ports.first { $0.contains("usbmodem") } ?? ports.first ?? ""
+        if let named = ports.first(where: {
+            let n = $0.lowercased()
+            return n.contains("th-d75") || n.contains("th-d74") || n.contains("th-d7")
+        }) {
+            return named
+        }
+        return ports.first { $0.contains("usbmodem") } ?? ports.first ?? ""
     }
 
     // MARK: - Bluetooth connect
