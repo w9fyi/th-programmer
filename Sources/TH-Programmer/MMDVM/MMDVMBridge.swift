@@ -91,6 +91,15 @@ final class MMDVMBridge: @unchecked Sendable {
     /// Announcement sender — sends AMBE frames to the radio via MMDVM.
     private var announcementSender: AnnouncementSender?
 
+    /// When true, the radio is sent a brief stream after each over is
+    /// forwarded to the reflector, so it plays its built-in receive beep —
+    /// an audible "transmission sent" confirmation, like a hotspot's roger beep.
+    var courtesyBeepEnabled: Bool = true
+
+    /// Number of silent AMBE frames in the courtesy stream (~100ms) — long
+    /// enough for the radio to register a valid received signal and beep.
+    private static let courtesyFrameCount = 5
+
     /// Periodic GET_STATUS timer to keep the MMDVM/RFCOMM connection alive.
     private var keepaliveTimer: DispatchSourceTimer?
 
@@ -580,6 +589,30 @@ final class MMDVMBridge: @unchecked Sendable {
         currentTXStreamID = nil
         txFrameCounter = 0
         txVoiceForwardCount = 0
+
+        // Courtesy beep: the over was forwarded to the reflector, so send a
+        // short stream back to the radio to trigger its receive beep — an
+        // audible confirmation that the transmission went through.
+        if courtesyBeepEnabled {
+            scheduleCourtesyBeep()
+        }
+    }
+
+    /// After the operator unkeys and the over is forwarded, send a brief silent
+    /// D-STAR stream to the radio. The radio registers it as a received signal
+    /// and plays its built-in receive beep, confirming the over was sent.
+    private func scheduleCourtesyBeep() {
+        // Delay so the radio settles into RX after the TX→RX transition
+        // (mirrors the echo-playback timing).
+        bridgeQueue.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self else { return }
+            // Skip if we've dropped the link or the reflector is already
+            // sending audio to the radio — don't step on incoming traffic.
+            guard self.state == .bridging, self.currentRXStreamID == nil else { return }
+            let frames = Array(repeating: DExtraProtocol.silenceAMBE,
+                               count: Self.courtesyFrameCount)
+            self.announcementSender?.sendAnnouncement(frames: frames, callsign: nil)
+        }
     }
 
     // MARK: - Announcements
