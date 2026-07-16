@@ -20,8 +20,9 @@ final class LiveBluetoothTests: XCTestCase {
     nonisolated deinit {}
 
     // Shared connection — opened once for the whole class.
-    private static var sharedConnection: THD75LiveConnection?
-    private static var skipReason: String?
+    // nonisolated(unsafe): XCTest runs class setUp/tearDown and tests serially.
+    nonisolated(unsafe) private static var sharedConnection: THD75LiveConnection?
+    nonisolated(unsafe) private static var skipReason: String?
 
     // MARK: - Class-level fixture (runs once before all tests)
 

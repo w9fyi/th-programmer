@@ -33,7 +33,7 @@ final class DPlusAuthenticator: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.th-programmer.dplus-auth")
 
     /// Diagnostic callback — fires with log messages for debugging.
-    var onDiagnostic: ((String) -> Void)?
+    var onDiagnostic: (@Sendable (String) -> Void)?
 
     init(callsign: String) {
         self.callsign = callsign
@@ -43,7 +43,7 @@ final class DPlusAuthenticator: @unchecked Sendable {
 
     /// Run the auth flow. Calls completion on the main queue with results or nil on failure.
     /// Uses POSIX TCP sockets — NWConnection fails silently on macOS 26 for ad-hoc signed apps.
-    func authenticate(completion: @escaping (AuthResult?) -> Void) {
+    func authenticate(completion: @escaping @Sendable (AuthResult?) -> Void) {
         let diag = onDiagnostic
 
         // Capture self strongly — the auth object is short-lived and must stay

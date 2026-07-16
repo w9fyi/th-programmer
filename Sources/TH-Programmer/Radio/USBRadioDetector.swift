@@ -7,7 +7,10 @@ import IOKit.serial
 /// Watches for new USB serial ports via IOKit notifications and probes each
 /// new `usbmodem` device with the CAT `ID` command to confirm it's a TH-D74
 /// or TH-D75. Callbacks fire on the main thread.
-final class USBRadioDetector {
+/// @unchecked Sendable: all mutable state (notification port, iterators,
+/// callbacks) is only touched on the main thread; the probe closure only
+/// reads local values.
+final class USBRadioDetector: @unchecked Sendable {
 
     struct DetectedRadio: Equatable {
         let port: String

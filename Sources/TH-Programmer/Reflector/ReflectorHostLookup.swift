@@ -74,7 +74,7 @@ final class ReflectorHostLookup: @unchecked Sendable {
 
     /// Authenticate with the DPlus trust server to get REF reflector IPs.
     /// These IPs are not available in static host files — only the auth server has them.
-    func authenticateDPlus(callsign: String, diagnostic: ((String) -> Void)? = nil, completion: ((Int) -> Void)? = nil) {
+    func authenticateDPlus(callsign: String, diagnostic: (@Sendable (String) -> Void)? = nil, completion: (@Sendable (Int) -> Void)? = nil) {
         let auth = DPlusAuthenticator(callsign: callsign)
         auth.onDiagnostic = diagnostic
         auth.authenticate { [weak self] result in
@@ -103,7 +103,7 @@ final class ReflectorHostLookup: @unchecked Sendable {
     // MARK: - Fetch
 
     /// Fetch host files if not cached or cache expired.
-    func ensureLoaded(completion: (() -> Void)? = nil) {
+    func ensureLoaded(completion: (@Sendable () -> Void)? = nil) {
         queue.async { [self] in
             if let lastFetched, Date().timeIntervalSince(lastFetched) < cacheInterval, !hosts.isEmpty {
                 DispatchQueue.main.async { completion?() }
@@ -124,7 +124,7 @@ final class ReflectorHostLookup: @unchecked Sendable {
     }
 
     /// Force refresh from network.
-    func refresh(completion: (() -> Void)? = nil) {
+    func refresh(completion: (@Sendable () -> Void)? = nil) {
         queue.async { [self] in
             guard !isFetching else {
                 DispatchQueue.main.async { completion?() }
@@ -140,7 +140,7 @@ final class ReflectorHostLookup: @unchecked Sendable {
         }
     }
 
-    private func fetchAll(completion: @escaping () -> Void) {
+    private func fetchAll(completion: @escaping @Sendable () -> Void) {
         let group = DispatchGroup()
         var allParsed: [(String, String)] = []
         let lock = NSLock()

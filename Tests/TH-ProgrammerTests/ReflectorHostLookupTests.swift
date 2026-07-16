@@ -128,7 +128,7 @@ final class ReflectorHostLookupTests: XCTestCase {
         }
 
         // 15 second timeout — if it deadlocks, test fails on timeout
-        waitForExpectations(timeout: 15.0)
+        wait(for: [expectation], timeout: 15.0)
     }
 
     /// Verify that lookup works correctly after hosts have been populated.
@@ -136,7 +136,7 @@ final class ReflectorHostLookupTests: XCTestCase {
         let lookup = ReflectorHostLookup()
         let expectation = expectation(description: "Auth and lookup complete")
 
-        lookup.authenticateDPlus(callsign: "AI5OS") { count in
+        lookup.authenticateDPlus(callsign: "AI5OS", completion: { count in
             // Even if auth server is unreachable, this should not crash.
             // If it did return entries, verify lookup works.
             if count > 0 {
@@ -148,9 +148,9 @@ final class ReflectorHostLookupTests: XCTestCase {
                 }
             }
             expectation.fulfill()
-        }
+        })
 
-        waitForExpectations(timeout: 15.0)
+        wait(for: [expectation], timeout: 15.0)
     }
 
     /// Verify that isLoaded and hostCount can be called from any thread without deadlock.
@@ -168,6 +168,6 @@ final class ReflectorHostLookupTests: XCTestCase {
             }
         }
 
-        waitForExpectations(timeout: 5.0)
+        wait(for: [expectation], timeout: 5.0)
     }
 }
