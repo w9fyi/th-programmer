@@ -9,10 +9,16 @@ import Foundation
 /// Rotate: each open() call appends a fresh session header.
 final class THD75Log {
     static let path = "/tmp/thd75_swift.log"
-    private static var t0 = Date()
-    private static var handle: FileHandle? = nil
+
+    // Session state guarded by `lock` — log calls can come from any of the
+    // background clone/CAT threads.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var t0 = Date()
+    nonisolated(unsafe) private static var handle: FileHandle? = nil
 
     static func startSession(port: String) {
+        lock.lock()
+        defer { lock.unlock() }
         t0 = Date()
         let header = "\n\n=== SESSION \(Date()) port=\(port) ===\n"
         if FileManager.default.fileExists(atPath: path) {
@@ -29,6 +35,8 @@ final class THD75Log {
     }
 
     static func log(_ direction: String, _ data: Data) {
+        lock.lock()
+        defer { lock.unlock() }
         let elapsed = String(format: "+%.3fs", Date().timeIntervalSince(t0))
         let hex   = data.map { String(format: "%02X", $0) }.joined(separator: " ")
         let ascii = String(data.map { ($0 >= 0x20 && $0 < 0x7F) ? Character(UnicodeScalar($0)) : Character(".") })
@@ -38,6 +46,8 @@ final class THD75Log {
     }
 
     static func note(_ msg: String) {
+        lock.lock()
+        defer { lock.unlock() }
         let elapsed = String(format: "+%.3fs", Date().timeIntervalSince(t0))
         let line = "\(elapsed)  NOTE           \(msg)\n"
         handle?.write(line.data(using: .utf8) ?? Data())
@@ -61,10 +71,10 @@ struct CloneProgress: Sendable {
 /// Manages the serial port lifecycle and the clone-mode protocol with the radio.
 /// All public methods are safe to call from any thread; progress callbacks are
 /// invoked on the calling thread (typically a background DispatchQueue).
-final class THD75Connection {
+final class THD75Connection: @unchecked Sendable {
 
     private let portPath: String
-    private var port: SerialPort
+    private let port: any RadioByteStream
 
     // Wire protocol (CHIRP thd74.py, confirmed working): 256-byte payload per block.
     // TH-D75 image = 172,800 bytes = 675 blocks × 256 bytes.
@@ -76,16 +86,21 @@ final class THD75Connection {
 
     init(portPath: String) {
         self.portPath = portPath
-        self.port = SerialPort(path: portPath)
+        if let address = THD75BluetoothLink.address(fromPseudoPath: portPath) {
+            self.port = BluetoothLinkStream(address: address)
+        } else {
+            self.port = SerialPort(path: portPath)
+        }
     }
 
     nonisolated deinit {}
 
     // MARK: - Open / Close
 
-    /// True when the port is a Bluetooth SPP virtual port.
-    /// Bluetooth SPP has no real CTS/RTS signals, so hardware flow control must be off.
-    var isBluetooth: Bool { SerialPort.isBluetoothPort(portPath) }
+    /// True when the port is a Bluetooth connection (direct RFCOMM or SPP
+    /// virtual port). Bluetooth has no real CTS/RTS signals, so hardware
+    /// flow control must be off.
+    var isBluetooth: Bool { port.isBluetooth }
 
     /// Open the port and enter clone mode.
     /// Uses 9600 8N1 throughout (no stop-bit switch needed).
@@ -161,7 +176,7 @@ final class THD75Connection {
 
     /// Probe: open port, send "ID\r", return raw bytes as hex string (for diagnostics).
     func probe() throws -> String {
-        try port.open(baudRate: 9600, hardwareFlowControl: false)
+        try port.open(baudRate: 9600, hardwareFlowControl: false, twoStopBits: false)
         defer { port.close() }
         Thread.sleep(forTimeInterval: 0.25)
         try port.write(Data([0x0D, 0x0D]))

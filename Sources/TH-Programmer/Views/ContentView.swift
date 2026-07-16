@@ -175,7 +175,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(detected.model) detected")
                     .font(.callout.weight(.medium))
-                Text(URL(fileURLWithPath: detected.port).lastPathComponent)
+                Text(THD75BluetoothLink.displayName(forPortPath: detected.port))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -185,7 +185,7 @@ struct ContentView: View {
             Button("Select Port") { store.selectDetectedRadio() }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .accessibilityLabel("Select \(detected.model) on \(URL(fileURLWithPath: detected.port).lastPathComponent)")
+                .accessibilityLabel("Select \(detected.model) on \(THD75BluetoothLink.displayName(forPortPath: detected.port))")
 
             Button {
                 store.dismissDetectedRadio()
@@ -200,7 +200,7 @@ struct ContentView: View {
         .padding(.vertical, 8)
         .background(Color.accentColor.opacity(0.08))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(detected.model) detected via \(detected.via == .usb ? "USB" : "Bluetooth"), port \(URL(fileURLWithPath: detected.port).lastPathComponent)")
+        .accessibilityLabel("\(detected.model) detected via \(detected.via == .usb ? "USB" : "Bluetooth"), port \(THD75BluetoothLink.displayName(forPortPath: detected.port))")
     }
 
     // MARK: - Status bar

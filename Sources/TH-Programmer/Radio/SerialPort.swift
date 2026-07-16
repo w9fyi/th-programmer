@@ -5,13 +5,18 @@ import Foundation
 import IOKit
 import IOKit.serial
 
-final class SerialPort {
+/// @unchecked Sendable: fd and termios state are only touched by one
+/// consumer thread at a time (enforced by TIOCEXCL + the calling protocol
+/// state machines, which are strictly sequential).
+final class SerialPort: RadioByteStream, @unchecked Sendable {
 
     let path: String
     private var fd: Int32 = -1
     private var originalTermios = termios()
 
     var isOpen: Bool { fd >= 0 }
+
+    var isBluetooth: Bool { Self.isBluetoothPort(path) }
 
     init(path: String) {
         self.path = path
@@ -293,6 +298,8 @@ final class SerialPort {
 
     /// True when the port path looks like a Bluetooth SPP virtual port rather than USB.
     static func isBluetoothPort(_ path: String) -> Bool {
+        // Direct RFCOMM pseudo-path (unified Bluetooth stack)
+        if THD75BluetoothLink.isPseudoPath(path) { return true }
         let name = URL(fileURLWithPath: path).lastPathComponent.lowercased()
         // Positive match for known BT patterns — TH-D75/D74 SPP ports appear as
         // cu.TH-D75 or cu.TH-D75-SerialPort. Also match generic BT indicators.

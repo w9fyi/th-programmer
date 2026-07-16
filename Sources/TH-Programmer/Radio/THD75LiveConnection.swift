@@ -227,19 +227,23 @@ extension ChannelMemory {
 final class THD75LiveConnection: @unchecked Sendable {
 
     private let portPath: String
-    private var port: SerialPort
+    private let port: any RadioByteStream
 
     /// Called on the background I/O thread whenever a $GP* sentence is received
     /// interleaved with CAT responses. RadioStore sets this after connecting.
     var nmeaHandler: ((String) -> Void)?
 
     init(portPath: String) {
-        self.portPath  = portPath
-        self.port      = SerialPort(path: portPath)
+        self.portPath = portPath
+        if let address = THD75BluetoothLink.address(fromPseudoPath: portPath) {
+            self.port = BluetoothLinkStream(address: address)
+        } else {
+            self.port = SerialPort(path: portPath)
+        }
     }
 
     /// Whether this is a Bluetooth connection (affects reconnect behavior).
-    var isBluetooth: Bool { SerialPort.isBluetoothPort(portPath) }
+    var isBluetooth: Bool { port.isBluetooth }
 
     /// Non-blocking health check — returns false if the port fd is dead.
     func isHealthy() -> Bool { port.isHealthy() }

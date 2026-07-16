@@ -50,14 +50,11 @@ struct CommunicationSettingsView: View {
                 .help("Refresh available serial ports")
             }
 
-            if !store.portPath.isEmpty {
-                let name = URL(fileURLWithPath: store.portPath).lastPathComponent
-                if name.lowercased().contains("th-d75") || name.lowercased().contains("th-d74") {
-                    Label("This appears to be a Bluetooth port. Use the USB cable for cloning.", systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Warning: Bluetooth port selected. Use USB cable port for downloading and uploading.")
-                }
+            if !store.portPath.isEmpty, SerialPort.isBluetoothPort(store.portPath) {
+                Label("Bluetooth port selected. USB is faster and more reliable for full cloning.", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel("Warning: Bluetooth port selected. USB cable is faster for downloading and uploading.")
             }
         }
     }
@@ -306,10 +303,13 @@ struct CommunicationSettingsView: View {
     // MARK: - Helpers
 
     private func portLabel(_ path: String) -> String {
+        if THD75BluetoothLink.isPseudoPath(path) {
+            return "TH-D75 Bluetooth (direct)"
+        }
         let name = URL(fileURLWithPath: path).lastPathComponent
         if name.contains("usbmodem") { return "\(name)  ← TH-D75 USB (recommended)" }
         if name.lowercased() == "cu.th-d75" || name.lowercased() == "cu.th-d74" {
-            return "\(name)  (Bluetooth — not for cloning)"
+            return "\(name)  (Bluetooth virtual port — prefer direct)"
         }
         return name
     }

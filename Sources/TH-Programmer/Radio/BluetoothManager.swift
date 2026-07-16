@@ -15,9 +15,12 @@ struct BluetoothRadio: Identifiable, Equatable {
 
     var statusLabel: String {
         if let path = portPath {
+            if THD75BluetoothLink.isPseudoPath(path) {
+                return "Ready — direct Bluetooth"
+            }
             return "Ready — \(URL(fileURLWithPath: path).lastPathComponent)"
         }
-        return isConnected ? "Connected (waiting for serial port…)" : "Not connected"
+        return isConnected ? "Connected" : "Not connected"
     }
 }
 
@@ -38,20 +41,6 @@ final class BluetoothManager: NSObject, ObservableObject {
     var onRadioConnected: ((BluetoothRadio) -> Void)?
 
     private var connectNotification: IOBluetoothUserNotification?
-
-    /// Keep RFCOMM channel alive so the virtual serial port persists.
-    /// If this is released, macOS may tear down /dev/cu.TH-D75.
-    private(set) var rfcommChannel: IOBluetoothRFCOMMChannel?
-
-    /// Release the held RFCOMM channel so RFCOMMTransport can open channel 2 directly.
-    /// Called before direct RFCOMM MMDVM connection — the virtual serial port may disappear.
-    func releaseRFCOMMChannel() {
-        if let ch = rfcommChannel {
-            _ = ch.close()
-            ch.setDelegate(nil)
-        }
-        rfcommChannel = nil
-    }
 
     nonisolated deinit {}
 
@@ -199,136 +188,39 @@ final class BluetoothManager: NSObject, ObservableObject {
         inquiry?.stop()
     }
 
-    /// Open a Bluetooth connection to the device, establishing the SPP serial port.
-    /// Returns the /dev/cu.* path on success, nil on failure.
-    ///
-    /// Flow:
-    ///   1. Open ACL connection
-    ///   2. Find SPP service and open RFCOMM channel (triggers /dev/cu.* creation)
-    ///   3. Poll up to 10s for the virtual serial port to appear
+    /// Open a Bluetooth connection to the device via the shared RFCOMM link.
+    /// Returns the rfcomm:// pseudo-path on success, nil on failure.
+    /// Radios detected only via /dev (no usable MAC) keep their serial path.
     func connect(_ radio: BluetoothRadio) async -> String? {
-        guard let device = ioBluetoothDevice(for: radio) else {
-            connectStatus = "Cannot find device"
+        guard radio.addressString != "detected-from-dev" else {
+            // IOBluetooth unavailable (TCC) — fall back to the virtual serial port.
+            return radio.portPath
+        }
+
+        connectStatus = "Opening Bluetooth connection…"
+        let link = THD75BluetoothLink.shared(for: radio.addressString)
+
+        // link.connect() blocks and sleeps between retries — run it off the
+        // main thread so IOBluetooth can deliver events on the main run loop.
+        let failure: String? = await withCheckedContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try link.connect()
+                    cont.resume(returning: nil)
+                } catch {
+                    cont.resume(returning: error.localizedDescription)
+                }
+            }
+        }
+
+        updateRadios(from: activePairedDevices())
+
+        if let failure {
+            connectStatus = "Bluetooth connection failed: \(failure)"
             return nil
         }
-
-        // Step 1: Open ACL connection if not already connected.
-        // If device reports connected but no serial port exists, the baseband
-        // connection is stale (radio was power-cycled). Close it first.
-        if device.isConnected() && findPort(for: device) == nil {
-            connectStatus = "Closing stale Bluetooth connection…"
-            device.closeConnection()
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-        }
-
-        if !device.isConnected() {
-            connectStatus = "Opening Bluetooth connection…"
-            let result = device.openConnection()
-            if result != kIOReturnSuccess {
-                connectStatus = "ACL connection failed (error \(result))"
-                updateRadios(from: activePairedDevices())
-                return nil
-            }
-            // Give macOS time to complete the ACL handshake
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-        }
-
-        // Step 2: Try to open RFCOMM channel for SPP to trigger serial port creation
-        connectStatus = "Opening serial port service…"
-        await openSPPChannel(device: device)
-
-        // Step 3: Poll for the /dev/cu.* port (up to 10s)
-        connectStatus = "Waiting for serial port…"
-        for attempt in 1...20 {
-            if let path = findPort(for: device) {
-                connectStatus = "Connected — \(URL(fileURLWithPath: path).lastPathComponent)"
-                updateRadios(from: activePairedDevices())
-                return path
-            }
-            if attempt % 4 == 0 {
-                connectStatus = "Waiting for serial port… (\(attempt / 2)s)"
-            }
-            try? await Task.sleep(nanoseconds: 500_000_000)
-        }
-
-        connectStatus = "Serial port did not appear. Try turning the radio off and on."
-        updateRadios(from: activePairedDevices())
-        return nil
-    }
-
-    // MARK: - RFCOMM / SPP
-
-    /// Find the SPP service on the device and open an RFCOMM channel.
-    /// This triggers macOS to create the /dev/cu.* virtual serial port.
-    private nonisolated func openSPPChannel(device: IOBluetoothDevice) async {
-        // SPP UUID = 0x1101
-        let sppUUID = IOBluetoothSDPUUID(uuid16: 0x1101)
-
-        // Try to find SPP in the device's service records
-        var channelID: BluetoothRFCOMMChannelID = 0
-        var foundChannel = false
-
-        if let services = device.services as? [IOBluetoothSDPServiceRecord] {
-            for service in services {
-                if service.hasService(from: [sppUUID as Any]) {
-                    if service.getRFCOMMChannelID(&channelID) == kIOReturnSuccess {
-                        foundChannel = true
-                        break
-                    }
-                }
-            }
-        }
-
-        // If we couldn't find SPP in cached SDP records, try performing an SDP query
-        if !foundChannel {
-            device.performSDPQuery(nil)
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-
-            if let services = device.services as? [IOBluetoothSDPServiceRecord] {
-                for service in services {
-                    if service.hasService(from: [sppUUID as Any]) {
-                        if service.getRFCOMMChannelID(&channelID) == kIOReturnSuccess {
-                            foundChannel = true
-                            break
-                        }
-                    }
-                }
-            }
-        }
-
-        // If still no SPP record found, use channel 2 — the TH-D75 uses
-        // RFCOMM channel 2 for its data connection (confirmed via d75link binary).
-        if !foundChannel {
-            channelID = 2
-        }
-
-        // Open the RFCOMM channel
-        var channel: IOBluetoothRFCOMMChannel?
-        var openResult = device.openRFCOMMChannelSync(
-            &channel,
-            withChannelID: channelID,
-            delegate: nil
-        )
-
-        // If we get NotPermitted, the macOS TCC Bluetooth permission prompt
-        // may be showing. Wait 1s for the user to click Allow, then retry once.
-        if openResult != kIOReturnSuccess && openResult == IOReturn(kIOReturnNotPermitted) {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            channel = nil
-            openResult = device.openRFCOMMChannelSync(
-                &channel,
-                withChannelID: channelID,
-                delegate: nil
-            )
-        }
-
-        if openResult == kIOReturnSuccess, let channel {
-            await MainActor.run {
-                self.rfcommChannel = channel
-            }
-        }
-        // Even if RFCOMM open fails, the ACL connection may have triggered
-        // the port creation on some macOS versions. Continue polling.
+        connectStatus = "Connected — direct Bluetooth"
+        return THD75BluetoothLink.pseudoPath(for: radio.addressString)
     }
 
     // MARK: - Helpers
@@ -355,11 +247,20 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private func updateRadios(from devices: [IOBluetoothDevice]) {
         radios = devices.map { device in
-            BluetoothRadio(
+            let address = device.addressString ?? ""
+            let portPath: String?
+            if device.isConnected(), !address.isEmpty {
+                // Unified stack: connected radios are reachable via the
+                // shared RFCOMM link, no virtual serial port needed.
+                portPath = THD75BluetoothLink.pseudoPath(for: address)
+            } else {
+                portPath = findPort(for: device)
+            }
+            return BluetoothRadio(
                 name: device.name ?? "TH-D75",
-                addressString: device.addressString ?? "",
+                addressString: address,
                 isConnected: device.isConnected(),
-                portPath: findPort(for: device)
+                portPath: portPath
             )
         }
     }
@@ -403,30 +304,29 @@ final class BluetoothManager: NSObject, ObservableObject {
 
 extension BluetoothManager {
     /// Fires on the main thread when any Bluetooth device connects.
-    /// Filtered to TH-D74/75 only; waits for the virtual serial port then
-    /// calls `onRadioConnected`.
+    /// Filtered to TH-D74/75 only; announces the radio via `onRadioConnected`.
     @objc nonisolated func bluetoothDeviceConnected(
         _ notification: IOBluetoothUserNotification,
         device: IOBluetoothDevice
     ) {
         guard Self.isSupportedRadio(device) else { return }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
+        // IOBluetooth delivers connect notifications on the main thread, so
+        // handing the (non-Sendable) device to MainActor code is safe.
+        nonisolated(unsafe) let device = device
+        MainActor.assumeIsolated {
             updateRadios(from: activePairedDevices())
-            // Poll up to 10s for the virtual serial port to appear
-            for _ in 0..<20 {
-                if let path = findPort(for: device) {
-                    let radio = BluetoothRadio(
-                        name: device.name ?? "TH-D75",
-                        addressString: device.addressString ?? "",
-                        isConnected: true,
-                        portPath: path
-                    )
-                    onRadioConnected?(radio)
-                    return
-                }
-                try? await Task.sleep(nanoseconds: 500_000_000)
-            }
+            // Unified stack: the radio is immediately reachable via the
+            // shared RFCOMM link — no waiting for a virtual serial port.
+            let address = device.addressString ?? ""
+            let radio = BluetoothRadio(
+                name: device.name ?? "TH-D75",
+                addressString: address,
+                isConnected: true,
+                portPath: address.isEmpty
+                    ? findPort(for: device)
+                    : THD75BluetoothLink.pseudoPath(for: address)
+            )
+            onRadioConnected?(radio)
         }
     }
 }
@@ -442,9 +342,12 @@ extension BluetoothManager: IOBluetoothDeviceInquiryDelegate {
     nonisolated func deviceInquiryDeviceFound(_ sender: IOBluetoothDeviceInquiry!,
                                               device: IOBluetoothDevice!) {
         guard let device, Self.isSupportedRadio(device) else { return }
-        Task { @MainActor in
-            if !foundDevices.contains(device) {
-                foundDevices.append(device)
+        // IOBluetooth delivers inquiry callbacks on the main thread, so
+        // handing the (non-Sendable) device to MainActor code is safe.
+        nonisolated(unsafe) let found = device
+        MainActor.assumeIsolated {
+            if !foundDevices.contains(found) {
+                foundDevices.append(found)
             }
             updateRadios(from: foundDevices + activePairedDevices())
             scanStatus = "Found \(radios.count) device(s)…"

@@ -86,8 +86,9 @@ final class RadioStore: ObservableObject {
     // MARK: - Init
 
     init() {
-        availablePorts = SerialPort.availablePorts()
-        portPath = Self.preferredPort(from: availablePorts)
+        // refreshPorts() (not a bare availablePorts scan) so paired Bluetooth
+        // radios contribute their rfcomm:// pseudo-ports to the initial pick.
+        refreshPorts()
         startDetection()
     }
 
@@ -162,7 +163,7 @@ final class RadioStore: ObservableObject {
         guard let detected = detectedRadio else { return }
         portPath = detected.port
         detectedRadio = nil
-        statusMessage = "\(detected.model) selected on \(URL(fileURLWithPath: detected.port).lastPathComponent)."
+        statusMessage = "\(detected.model) selected on \(THD75BluetoothLink.displayName(forPortPath: detected.port))."
         announceAccessibility("\(detected.model) selected.")
     }
 
@@ -174,18 +175,42 @@ final class RadioStore: ObservableObject {
     // MARK: - Refresh port list
 
     func refreshPorts() {
-        availablePorts = SerialPort.availablePorts()
         bluetooth.refreshPaired()
+        var ports = SerialPort.availablePorts()
+        // Unified Bluetooth stack: paired radios are reachable directly over
+        // the shared RFCOMM link via an rfcomm:// pseudo-port. The link opens
+        // the connection on demand, so the port is offered even before the
+        // radio's ACL connection is up.
+        for radio in bluetooth.radios
+        where !radio.addressString.isEmpty && radio.addressString != "detected-from-dev" {
+            let pseudo = THD75BluetoothLink.pseudoPath(for: radio.addressString)
+            if !ports.contains(pseudo) {
+                ports.append(pseudo)
+            }
+        }
+        availablePorts = ports
         if !availablePorts.contains(portPath) {
             portPath = Self.preferredPort(from: availablePorts)
         }
+        // The Bluetooth virtual serial port (/dev/cu.TH-D75) conflicts with
+        // the shared RFCOMM link — both want the radio's only RFCOMM channel.
+        // When the direct link is available, upgrade the selection to it.
+        if SerialPort.isBluetoothPort(portPath),
+           !THD75BluetoothLink.isPseudoPath(portPath),
+           let direct = availablePorts.first(where: { THD75BluetoothLink.isPseudoPath($0) }) {
+            portPath = direct
+        }
     }
 
-    /// Pick the best default port. Prefer a port explicitly named for the
-    /// radio (the Bluetooth port enumerates as /dev/cu.TH-D75 or TH-D74), since
-    /// other USB CDC gadgets (audio interfaces, TNCs, hotspots) also enumerate
-    /// as "usbmodem" and must not be auto-selected over the actual radio.
+    /// Pick the best default port. Prefer the direct Bluetooth link, then a
+    /// port explicitly named for the radio (the legacy Bluetooth virtual port
+    /// enumerates as /dev/cu.TH-D75), since other USB CDC gadgets (audio
+    /// interfaces, TNCs, hotspots) also enumerate as "usbmodem" and must not
+    /// be auto-selected over the actual radio.
     private static func preferredPort(from ports: [String]) -> String {
+        if let direct = ports.first(where: { THD75BluetoothLink.isPseudoPath($0) }) {
+            return direct
+        }
         if let named = ports.first(where: {
             let n = $0.lowercased()
             return n.contains("th-d75") || n.contains("th-d74") || n.contains("th-d7")
@@ -207,7 +232,7 @@ final class RadioStore: ObservableObject {
         if let path = await bluetooth.connect(radio) {
             refreshPorts()
             portPath = path
-            statusMessage = "Bluetooth connected — \(URL(fileURLWithPath: path).lastPathComponent)"
+            statusMessage = "Bluetooth connected — \(THD75BluetoothLink.displayName(forPortPath: path))"
             announceAccessibility("Bluetooth connected.")
         } else {
             errorMessage = "Could not find serial port for \(radio.name). " +

@@ -26,7 +26,31 @@ final class BluetoothManagerTests: XCTestCase {
             isConnected: true,
             portPath: nil
         )
-        XCTAssertEqual(radio.statusLabel, "Connected (waiting for serial port…)")
+        XCTAssertEqual(radio.statusLabel, "Connected")
+    }
+
+    func testStatusLabel_directBluetoothPseudoPath() {
+        let radio = BluetoothRadio(
+            name: "TH-D75",
+            addressString: "AA:BB:CC:DD:EE:FF",
+            isConnected: true,
+            portPath: THD75BluetoothLink.pseudoPath(for: "AA:BB:CC:DD:EE:FF")
+        )
+        XCTAssertEqual(radio.statusLabel, "Ready — direct Bluetooth")
+    }
+
+    func testPseudoPath_roundtrip() {
+        let path = THD75BluetoothLink.pseudoPath(for: "AA:BB:CC:DD:EE:FF")
+        XCTAssertEqual(path, "rfcomm://aa-bb-cc-dd-ee-ff")
+        XCTAssertEqual(THD75BluetoothLink.address(fromPseudoPath: path), "aa-bb-cc-dd-ee-ff")
+        XCTAssertNil(THD75BluetoothLink.address(fromPseudoPath: "/dev/cu.TH-D75"))
+        XCTAssertNil(THD75BluetoothLink.address(fromPseudoPath: "rfcomm://"))
+    }
+
+    func testPseudoPath_isBluetoothPort() {
+        XCTAssertTrue(SerialPort.isBluetoothPort("rfcomm://aa-bb-cc-dd-ee-ff"))
+        XCTAssertTrue(SerialPort.isBluetoothPort("/dev/cu.TH-D75"))
+        XCTAssertFalse(SerialPort.isBluetoothPort("/dev/cu.usbmodem1101"))
     }
 
     func testStatusLabel_notConnected() {

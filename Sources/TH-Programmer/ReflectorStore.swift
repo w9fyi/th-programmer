@@ -344,13 +344,8 @@ final class ReflectorStore: ObservableObject {
         if let btRadio = selectedBluetoothRadio,
            btRadio.addressString != "detected-from-dev" {
             diagLog("Taking DIRECT RFCOMM path for \(btRadio.addressString)")
-            // Release BluetoothManager's held RFCOMM channel so RFCOMMTransport
-            // can open channel 2 directly. The radio only supports one RFCOMM session.
-            let hadChannel = bluetoothManager.rfcommChannel != nil
-            bluetoothManager.releaseRFCOMMChannel()
-            diagLog("Released BluetoothManager RFCOMM channel (had=\(hadChannel))")
-
-            // Direct RFCOMM — bypass virtual serial port
+            // Unified stack: RFCOMMTransport leases the shared THD75BluetoothLink,
+            // which already owns RFCOMM channel 2 — no channel handoff needed.
             let rfcomm = RFCOMMTransport(address: btRadio.addressString)
             transport = rfcomm
             port = rfcomm.syntheticPort
@@ -526,6 +521,16 @@ final class ReflectorStore: ObservableObject {
 
     // MARK: - Reflector Connect / Disconnect
 
+    /// Write a connection event to both the UI log and the diagnostic file.
+    private func connLog(_ msg: String) {
+        connectionLog.append(msg)
+        let line = "\(ISO8601DateFormatter().string(from: Date())) Connect: \(msg)\n"
+        if let data = line.data(using: .utf8),
+           let h = FileHandle(forWritingAtPath: "/Users/justinmann/Desktop/rfcomm_connect.log") {
+            h.seekToEndOfFile(); h.write(data); h.closeFile()
+        }
+    }
+
     func connect(to target: ReflectorTarget) {
         guard connectionState == .disconnected else { return }
         guard target.isValid else {
@@ -549,16 +554,6 @@ final class ReflectorStore: ObservableObject {
         connectedReflector = target
         connectionLog = []
         favoritesManager.updateLastUsed(target: target)
-
-        // Helper to write connection events to both UI log and diagnostic file
-        func connLog(_ msg: String) {
-            connectionLog.append(msg)
-            let line = "\(ISO8601DateFormatter().string(from: Date())) Connect: \(msg)\n"
-            if let data = line.data(using: .utf8),
-               let h = FileHandle(forWritingAtPath: "/Users/justinmann/Desktop/rfcomm_connect.log") {
-                h.seekToEndOfFile(); h.write(data); h.closeFile()
-            }
-        }
 
         // Create the appropriate reflector client
         let client = makeReflectorClient(for: target)
@@ -591,19 +586,21 @@ final class ReflectorStore: ObservableObject {
                     }
                 }
             }) { [weak self] count in
-                guard let self else { return }
-                connLog("DPlus auth returned \(count) reflector IPs")
-                if let ip = self.hostLookup.lookup(target: target),
-                   ReflectorHostLookup.isIPAddress(ip) {
-                    connLog("Resolved \(reflectorName) → \(ip)")
-                    self.performConnect(client: client, target: target, hostname: ip, reflectorName: reflectorName)
-                } else if let hostname = self.hostLookup.lookup(target: target), !hostname.isEmpty {
-                    connLog("Auth failed — falling back to hostname \(hostname)")
-                    self.performConnect(client: client, target: target, hostname: hostname, reflectorName: reflectorName)
-                } else {
-                    let fallback = ReflectorHostLookup.fallbackHostname(type: target.type, number: target.number)
-                    connLog("Auth failed, no host file entry — trying fallback \(fallback)")
-                    self.performConnect(client: client, target: target, hostname: fallback, reflectorName: reflectorName)
+                Task { @MainActor in
+                    guard let self, let client = self.reflectorClient else { return }
+                    self.connLog("DPlus auth returned \(count) reflector IPs")
+                    if let ip = self.hostLookup.lookup(target: target),
+                       ReflectorHostLookup.isIPAddress(ip) {
+                        self.connLog("Resolved \(reflectorName) → \(ip)")
+                        self.performConnect(client: client, target: target, hostname: ip, reflectorName: reflectorName)
+                    } else if let hostname = self.hostLookup.lookup(target: target), !hostname.isEmpty {
+                        self.connLog("Auth failed — falling back to hostname \(hostname)")
+                        self.performConnect(client: client, target: target, hostname: hostname, reflectorName: reflectorName)
+                    } else {
+                        let fallback = ReflectorHostLookup.fallbackHostname(type: target.type, number: target.number)
+                        self.connLog("Auth failed, no host file entry — trying fallback \(fallback)")
+                        self.performConnect(client: client, target: target, hostname: fallback, reflectorName: reflectorName)
+                    }
                 }
             }
             return
