@@ -492,11 +492,16 @@ final class RadioStore: ObservableObject {
     func disconnectLive() {
         isReconnecting = false  // cancel any in-progress reconnect
         stopPolling()
-        liveConnection?.disconnect()
+        let connectionToClose = liveConnection
         liveConnection = nil
         liveConnected = false
         liveState = nil
         radioInfo = nil
+        if let connectionToClose {
+            Task.detached(priority: .userInitiated) {
+                connectionToClose.disconnect()
+            }
+        }
         txPowerA = 0
         txPowerB = 0
         reflectorStatus = ""
@@ -914,10 +919,15 @@ final class RadioStore: ObservableObject {
         let wasBluetooth = liveConnection?.isBluetooth ?? false
         let savedPortPath = portPath
 
-        liveConnection?.disconnect()
+        let connectionToClose = liveConnection
         liveConnection = nil
         liveConnected = false
         liveState = nil
+        if let connectionToClose {
+            Task.detached(priority: .userInitiated) {
+                connectionToClose.closeAfterLinkLoss()
+            }
+        }
 
         if wasBluetooth && !isReconnecting {
             statusMessage = "Bluetooth disconnected — reconnecting…"
@@ -942,12 +952,13 @@ final class RadioStore: ObservableObject {
         let delay = min(Double(1 << attempt), 16.0)  // 2, 4, 8, 16, 16
         statusMessage = "Reconnecting (\(attempt)/5) in \(Int(delay))s…"
 
-        Task {
+        Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard isReconnecting else { return }  // user may have manually reconnected
+            guard let self, self.isReconnecting else { return }  // user may have manually reconnected
 
-            // Check if the BT port still exists in /dev
-            let portExists = FileManager.default.fileExists(atPath: portPath)
+            // Direct Bluetooth uses an rfcomm:// pseudo-port, not a /dev node.
+            let portExists = THD75BluetoothLink.isPseudoPath(portPath)
+                || FileManager.default.fileExists(atPath: portPath)
             guard portExists else {
                 statusMessage = "Waiting for radio… (\(attempt)/5)"
                 announceAccessibility("Waiting for radio to reconnect.")

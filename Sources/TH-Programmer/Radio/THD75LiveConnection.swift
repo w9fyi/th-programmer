@@ -307,6 +307,10 @@ final class THD75LiveConnection: @unchecked Sendable {
         port.close()
     }
 
+    func closeAfterLinkLoss() {
+        port.close()
+    }
+
     // MARK: - VFO State
 
     /// Query the full VFO state via the FO command.
