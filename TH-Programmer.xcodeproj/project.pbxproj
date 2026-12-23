@@ -58,6 +58,7 @@
 		731FDFAC3C4BFDFCA9BA86D4 /* TMD750Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704532EA908C92535013A32B /* TMD750Memory.swift */; };
 		75BD8B9E5A30F4C6FD5E00C6 /* GatewayMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF1ED748E3BCEEE73D70E56 /* GatewayMode.swift */; };
 		79327A2C6DDECB361653F7EA /* ReflectorTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D84661A9CD96AD135470CF /* ReflectorTarget.swift */; };
+		7BBE2B81175136183866E01A /* CloneEchoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692497F0D0175D1EE84A039A /* CloneEchoTests.swift */; };
 		7FF0AA4891A2C4A4F9F86F5E /* ReflectorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 209CB45ECA780828F2ACE530 /* ReflectorStore.swift */; };
 		802CA79E195A9B302868BFF2 /* MMDVMTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23835E758FBA2252B0D9F444 /* MMDVMTransport.swift */; };
 		80DCD3621B22FA63CE564BDD /* DCSProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF74353C616F7A519D8D93AE /* DCSProtocol.swift */; };
@@ -187,6 +188,7 @@
 		618F77202B883241885B943E /* TerminalModeProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalModeProtocol.swift; sourceTree = "<group>"; };
 		63CF3DA91605E63CDBD43E40 /* THD75LiveConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = THD75LiveConnection.swift; sourceTree = "<group>"; };
 		69180C84C57403BBA341F547 /* AMBEDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBEDiagnostics.swift; sourceTree = "<group>"; };
+		692497F0D0175D1EE84A039A /* CloneEchoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloneEchoTests.swift; sourceTree = "<group>"; };
 		6927321EF873A4E46CC8A0A7 /* USBRadioDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBRadioDetector.swift; sourceTree = "<group>"; };
 		69D5A8C36ABC0CC8CB32CBBD /* MMDVMProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMProtocol.swift; sourceTree = "<group>"; };
 		69E485B095268EC19FA1397A /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
@@ -319,6 +321,7 @@
 				13BE197B7CB8B0C2DEFED683 /* BluetoothStabilityTests.swift */,
 				29587BA7D68B6D8199603970 /* ChannelMemoryTests.swift */,
 				347F02467535C64EDF4DF1CB /* CloneDownloadLiveTests.swift */,
+				692497F0D0175D1EE84A039A /* CloneEchoTests.swift */,
 				1F121863CEB2219C450634C9 /* DCSProtocolTests.swift */,
 				2AAE025D7192A27D3165F0F4 /* DExtraFixTests.swift */,
 				F3077A7F80E896500A93C293 /* DExtraProtocolTests.swift */,
@@ -702,6 +705,7 @@
 				A7F11FD6ADA023F6FADF3045 /* BluetoothStabilityTests.swift in Sources */,
 				CBFB36F0BB71B96EA2771464 /* ChannelMemoryTests.swift in Sources */,
 				2D21FCCA85B690F975730CD6 /* CloneDownloadLiveTests.swift in Sources */,
+				7BBE2B81175136183866E01A /* CloneEchoTests.swift in Sources */,
 				46387DA490FC117EC49D5DA5 /* DCSProtocolTests.swift in Sources */,
 				1F9C6C26037FE5EAACF60079 /* DExtraFixTests.swift in Sources */,
 				68C94556B3955D204BAC1334 /* DExtraProtocolTests.swift in Sources */,
