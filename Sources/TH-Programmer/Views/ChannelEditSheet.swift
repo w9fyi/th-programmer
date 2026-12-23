@@ -12,7 +12,7 @@ struct ChannelEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            ChannelEditView(channel: $draft)
+            ChannelEditView(channel: $draft, model: store.model)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") {

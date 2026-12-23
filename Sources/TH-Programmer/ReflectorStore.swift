@@ -139,7 +139,7 @@ final class ReflectorStore: ObservableObject {
             bluetoothManager.refreshPaired()
         }
 
-        bluetoothManager.onRadioConnected = { [weak self] radio in
+        bluetoothManager.onHandheldConnected = { [weak self] radio in
             Task { @MainActor in
                 guard let self else { return }
                 self.selectedBluetoothRadio = radio
@@ -323,8 +323,8 @@ final class ReflectorStore: ObservableObject {
 
         diagLog("=== connectMMDVM() called ===")
         diagLog("selectedBluetoothRadio: \(selectedBluetoothRadio?.name ?? "nil") addr=\(selectedBluetoothRadio?.addressString ?? "nil")")
-        diagLog("bluetoothManager.radios count: \(bluetoothManager.radios.count)")
-        for (i, r) in bluetoothManager.radios.enumerated() {
+        diagLog("bluetoothManager.handheldRadios count: \(bluetoothManager.handheldRadios.count)")
+        for (i, r) in bluetoothManager.handheldRadios.enumerated() {
             diagLog("  radio[\(i)]: \(r.name) addr=\(r.addressString) connected=\(r.isConnected) port=\(r.portPath ?? "nil")")
         }
         diagLog("selectedSerialPort: \(selectedSerialPort?.path ?? "nil")")
@@ -336,7 +336,7 @@ final class ReflectorStore: ObservableObject {
 
         // If no BT radio explicitly selected, auto-select the first paired one
         if selectedBluetoothRadio == nil,
-           let firstPaired = bluetoothManager.radios.first {
+           let firstPaired = bluetoothManager.handheldRadios.first {
             selectedBluetoothRadio = firstPaired
             diagLog("Auto-selected BT radio: \(firstPaired.name) addr=\(firstPaired.addressString)")
         }
@@ -928,7 +928,7 @@ final class ReflectorStore: ObservableObject {
     // MARK: - Accessibility
 
     func announceAccessibility(_ message: String) {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        guard let app = NSApp, let window = app.keyWindow ?? app.mainWindow else { return }
         NSAccessibility.post(
             element: window,
             notification: .announcementRequested,

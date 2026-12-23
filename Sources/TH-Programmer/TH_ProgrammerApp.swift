@@ -80,6 +80,14 @@ struct TH_ProgrammerApp: App {
                 .keyboardShortcut("u", modifiers: [.command, .shift])
                 .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
 
+                Button("Copy Channels from TH-D75 File…") { copyHandheldPanel() }
+                    .disabled(store.model != .tmd750 || store.isBusy)
+
+                Button("Show TM-D750 Backups in Finder") {
+                    try? FileManager.default.createDirectory(at: ChannelBackups.folder, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(ChannelBackups.folder)
+                }
+
                 Divider()
 
                 Button("Find Repeaters…") {
@@ -116,10 +124,20 @@ struct TH_ProgrammerApp: App {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = []
         panel.allowsOtherFileTypes = true
-        panel.message = "Open a TH-D74 or TH-D75 memory file (.d74 / .d75)"
+        panel.message = "Open a TH-D74, TH-D75 or TM-D750 memory file"
         panel.prompt = "Open"
         if panel.runModal() == .OK, let url = panel.url {
             store.loadFile(url: url)
+        }
+    }
+
+    private func copyHandheldPanel() {
+        let panel = NSOpenPanel()
+        panel.allowsOtherFileTypes = true
+        panel.message = "Choose a TH-D74 or TH-D75 file to copy channels from"
+        panel.prompt = "Copy Channels"
+        if panel.runModal() == .OK, let url = panel.url {
+            store.copyHandheldChannels(from: url)
         }
     }
 
@@ -127,7 +145,7 @@ struct TH_ProgrammerApp: App {
         let panel = NSSavePanel()
         panel.allowedContentTypes = []
         panel.allowsOtherFileTypes = true
-        panel.nameFieldStringValue = "memory.d75"
+        panel.nameFieldStringValue = store.model == .tmd750 ? "memory.d750ch" : "memory.d75"
         panel.message = "Save memory image"
         panel.prompt = "Save"
         if panel.runModal() == .OK, let url = panel.url {

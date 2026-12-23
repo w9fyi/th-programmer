@@ -64,7 +64,7 @@ struct CommunicationSettingsView: View {
     private var bluetoothSection: some View {
         Section("Bluetooth") {
             if store.bluetooth.radios.isEmpty && !store.bluetooth.isScanning {
-                Text("No paired TH-D75 found.")
+                Text("No paired radio found.")
                     .foregroundStyle(.secondary)
                     .font(.caption)
             } else {
@@ -110,9 +110,9 @@ struct CommunicationSettingsView: View {
                 Button {
                     store.bluetooth.startScan()
                 } label: {
-                    Label("Scan for TH-D75…", systemImage: "antenna.radiowaves.left.and.right")
+                    Label("Scan for Radios…", systemImage: "antenna.radiowaves.left.and.right")
                 }
-                .accessibilityLabel("Scan for nearby TH-D75 Bluetooth devices")
+                .accessibilityLabel("Scan for nearby Kenwood Bluetooth radios")
                 .accessibilityHint("Searches for unpaired TH-D75 radios. Paired devices appear automatically.")
 
                 if !store.bluetooth.scanStatus.isEmpty {
@@ -135,7 +135,7 @@ struct CommunicationSettingsView: View {
             }
             .disabled(store.portPath.isEmpty || store.isBusy)
             .accessibilityLabel("Download memory from radio")
-            .accessibilityHint("Reads all channel memories from the TH-D75 via USB or Bluetooth")
+            .accessibilityHint("Reads all channel memories from the connected radio")
 
             Button {
                 Task { await store.diagnoseRadio() }
@@ -155,7 +155,7 @@ struct CommunicationSettingsView: View {
             }
             .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
             .accessibilityLabel("Upload memory to radio")
-            .accessibilityHint("Writes all channel memories to the TH-D75 via USB or Bluetooth")
+            .accessibilityHint("Writes channel memories to the connected radio")
 
             if store.isBusy, let p = store.progress {
                 ProgressView(value: p.fraction) {
@@ -304,10 +304,10 @@ struct CommunicationSettingsView: View {
 
     private func portLabel(_ path: String) -> String {
         if THD75BluetoothLink.isPseudoPath(path) {
-            return "TH-D75 Bluetooth (direct)"
+            return THD75BluetoothLink.displayName(forPortPath: path)
         }
         let name = URL(fileURLWithPath: path).lastPathComponent
-        if name.contains("usbmodem") { return "\(name)  ← TH-D75 USB (recommended)" }
+        if name.contains("usbmodem") { return "\(name)  ← USB (recommended)" }
         if name.lowercased() == "cu.th-d75" || name.lowercased() == "cu.th-d74" {
             return "\(name)  (Bluetooth virtual port — prefer direct)"
         }
@@ -327,7 +327,7 @@ struct CommunicationSettingsView: View {
     private func saveFilePanel() {
         let panel = NSSavePanel()
         panel.allowsOtherFileTypes = true
-        panel.nameFieldStringValue = "memory.d75"
+        panel.nameFieldStringValue = store.model == .tmd750 ? "memory.d750ch" : "memory.d75"
         panel.message = "Save memory image"
         panel.prompt = "Save"
         if panel.runModal() == .OK, let url = panel.url {

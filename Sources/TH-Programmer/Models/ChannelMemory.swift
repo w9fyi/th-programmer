@@ -53,7 +53,7 @@ struct ChannelMemory: Identifiable, Equatable {
 
     /// Display frequency as MHz string
     var freqMHz: String {
-        String(format: "%.6g", Double(freq) / 1_000_000.0)
+        String(format: "%.10g", Double(freq) / 1_000_000.0)
     }
 
     /// Display offset as kHz string

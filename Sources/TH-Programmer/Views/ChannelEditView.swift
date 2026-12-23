@@ -5,6 +5,7 @@ import AppKit
 
 struct ChannelEditView: View {
     @Binding var channel: ChannelMemory
+    var model: RadioModel = .handheld
 
     // Local freq text field state
     @State private var freqText: String = ""
@@ -105,7 +106,7 @@ struct ChannelEditView: View {
             // Mode
             if !channel.immutable.contains("mode") {
                 Picker("Mode", selection: $channel.mode) {
-                    ForEach(RadioMode.allCases) { mode in
+                    ForEach(model.modes) { mode in
                         Text(mode.label).tag(mode)
                     }
                 }
@@ -133,15 +134,17 @@ struct ChannelEditView: View {
 
             // Tuning step
             Picker("Tuning Step", selection: $channel.tuningStep) {
-                ForEach(TUNE_STEPS, id: \.self) { step in
+                ForEach(model.tuningSteps, id: \.self) { step in
                     Text(stepLabel(step)).tag(step)
                 }
             }
             .accessibilityLabel("Tuning step")
 
-            // Narrow
-            Toggle("Narrow", isOn: $channel.narrow)
-                .accessibilityLabel("Narrow bandwidth")
+            // Narrow (the TM-D750 uses the NFM mode for this instead)
+            if model == .handheld {
+                Toggle("Narrow", isOn: $channel.narrow)
+                    .accessibilityLabel("Narrow bandwidth")
+            }
         }
     }
 
@@ -249,30 +252,30 @@ struct ChannelEditView: View {
 
     private func syncFromChannel() {
         let mhz = Double(channel.freq) / 1_000_000.0
-        freqText = String(format: "%.6g", mhz)
+        freqText = String(format: "%.10g", mhz)
         let khz = Double(channel.offset) / 1_000.0
-        offsetText = String(format: "%.4g", khz)
+        offsetText = String(format: "%.10g", khz)
     }
 
     private func commitFreq() {
-        if let mhz = Double(freqText), mhz > 0 {
-            channel.freq = UInt32(mhz * 1_000_000.0)
+        if let mhz = Double(freqText), mhz > 0, mhz < 4_000 {
+            channel.freq = UInt32((mhz * 1_000_000.0).rounded())
             announceToVoiceOver("Frequency set to \(freqText) megahertz")
         } else {
             // Restore to current value on invalid input
             let mhz = Double(channel.freq) / 1_000_000.0
-            freqText = String(format: "%.6g", mhz)
+            freqText = String(format: "%.10g", mhz)
             announceToVoiceOver("Invalid frequency. Restored to \(freqText) megahertz")
         }
     }
 
     private func commitOffset() {
-        if let khz = Double(offsetText), khz >= 0 {
-            channel.offset = UInt32(khz * 1_000.0)
+        if let khz = Double(offsetText), khz >= 0, khz < 4_000_000 {
+            channel.offset = UInt32((khz * 1_000.0).rounded())
             announceToVoiceOver("Offset set to \(offsetText) kilohertz")
         } else {
             let khz = Double(channel.offset) / 1_000.0
-            offsetText = String(format: "%.4g", khz)
+            offsetText = String(format: "%.10g", khz)
             announceToVoiceOver("Invalid offset. Restored to \(offsetText) kilohertz")
         }
     }
@@ -286,7 +289,7 @@ struct ChannelEditView: View {
     }
 
     private func announceToVoiceOver(_ message: String) {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        guard let app = NSApp, let window = app.keyWindow ?? app.mainWindow else { return }
         NSAccessibility.post(
             element: window,
             notification: .announcementRequested,
