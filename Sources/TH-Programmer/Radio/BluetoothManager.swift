@@ -40,9 +40,40 @@ final class BluetoothManager: NSObject, ObservableObject {
     /// Called on the main thread when a paired TH-D74/75 comes in range and connects.
     var onRadioConnected: ((BluetoothRadio) -> Void)?
 
+    /// The same for the reflector gateway, which shares this manager. Never
+    /// called for a TM-D750.
+    var onHandheldConnected: ((BluetoothRadio) -> Void)?
+
+    /// The radios the reflector gateway can use.
+    var handheldRadios: [BluetoothRadio] { Self.handhelds(in: radios) }
+
+    nonisolated static func handhelds(in radios: [BluetoothRadio]) -> [BluetoothRadio] {
+        radios.filter { RadioModel(bluetoothName: $0.name) != .tmd750 }
+    }
+
+    /// macOS can report one paired radio twice.
+    nonisolated static func withoutRepeats(_ radios: [BluetoothRadio]) -> [BluetoothRadio] {
+        var seen = Set<String>()
+        return radios.filter { seen.insert($0.addressString.lowercased()).inserted }
+    }
+
     private var connectNotification: IOBluetoothUserNotification?
 
+    /// The TM-D750 is only listed for memory programming: the reflector
+    /// gateway drives a TH-D74/D75's terminal mode.
+    private let includesTMD750: Bool
+
+    init(includesTMD750: Bool = false) {
+        self.includesTMD750 = includesTMD750
+        super.init()
+    }
+
     nonisolated deinit {}
+
+    private func isListed(_ device: IOBluetoothDevice) -> Bool {
+        guard let model = RadioModel(bluetoothName: device.name ?? "") else { return false }
+        return model == .handheld || includesTMD750
+    }
 
     // MARK: - Public API
 
@@ -52,9 +83,9 @@ final class BluetoothManager: NSObject, ObservableObject {
     func refreshPaired() {
         let allPaired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
 
-        let supported = allPaired.filter { Self.isSupportedRadio($0) }
+        let supported = allPaired.filter { isListed($0) }
         if !supported.isEmpty {
-            connectStatus = "Found \(supported.count) TH-D74/D75 device(s)"
+            connectStatus = "Found \(supported.count) paired radio\(supported.count == 1 ? "" : "s")"
             updateRadios(from: supported)
             return
         }
@@ -225,15 +256,19 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     // MARK: - Helpers
 
+    /// The TM-D750 sometimes gives its processor board's name instead.
+    private static func displayName(of device: IOBluetoothDevice) -> String {
+        let name = device.name ?? "TH-D75"
+        return RadioModel(bluetoothName: name) == .tmd750 ? "TM-D750" : name
+    }
+
     nonisolated static func isSupportedRadio(_ device: IOBluetoothDevice) -> Bool {
         isSupportedRadioName(device.name ?? "")
     }
 
     /// Pure string test — exposed for unit testing.
     nonisolated static func isSupportedRadioName(_ name: String) -> Bool {
-        let upper = name.uppercased()
-        return upper.contains("TH-D75") || upper.contains("THD75")
-            || upper.contains("TH-D74") || upper.contains("THD74")
+        RadioModel(bluetoothName: name) != nil
     }
 
     private func ioBluetoothDevice(for radio: BluetoothRadio) -> IOBluetoothDevice? {
@@ -242,14 +277,18 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private func activePairedDevices() -> [IOBluetoothDevice] {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        return paired.filter { Self.isSupportedRadio($0) }
+        return paired.filter { isListed($0) }
     }
 
     private func updateRadios(from devices: [IOBluetoothDevice]) {
-        radios = devices.map { device in
+        radios = Self.withoutRepeats(devices.filter { isListed($0) }.map { device in
             let address = device.addressString ?? ""
+            if let model = RadioModel(bluetoothName: device.name ?? "") {
+                THD75BluetoothLink.setModel(model, for: address)
+            }
             let portPath: String?
-            if device.isConnected(), !address.isEmpty {
+            if !address.isEmpty,
+               Self.usesDirectLink(name: device.name ?? "", isConnected: device.isConnected()) {
                 // Unified stack: connected radios are reachable via the
                 // shared RFCOMM link, no virtual serial port needed.
                 portPath = THD75BluetoothLink.pseudoPath(for: address)
@@ -257,12 +296,18 @@ final class BluetoothManager: NSObject, ObservableObject {
                 portPath = findPort(for: device)
             }
             return BluetoothRadio(
-                name: device.name ?? "TH-D75",
+                name: Self.displayName(of: device),
                 addressString: address,
                 isConnected: device.isConnected(),
                 portPath: portPath
             )
-        }
+        })
+    }
+
+    /// The TM-D750 is always used over the direct link, which opens on demand.
+    /// Looking up a serial port for it would find a paired TH-D75's instead.
+    nonisolated static func usesDirectLink(name: String, isConnected: Bool) -> Bool {
+        isConnected || RadioModel(bluetoothName: name) == .tmd750
     }
 
     /// Find the /dev/cu.* path for a Bluetooth device by matching its name
@@ -310,16 +355,18 @@ extension BluetoothManager {
         device: IOBluetoothDevice
     ) {
         guard Self.isSupportedRadio(device) else { return }
-        // IOBluetooth delivers connect notifications on the main thread, so
-        // handing the (non-Sendable) device to MainActor code is safe.
+        // This arrives on the main thread while registering, but on one of
+        // IOBluetooth's own queues for later connections. The device is only
+        // handed over, not used here again.
         nonisolated(unsafe) let device = device
-        MainActor.assumeIsolated {
+        Task { @MainActor in
+            guard isListed(device) else { return }
             updateRadios(from: activePairedDevices())
             // Unified stack: the radio is immediately reachable via the
             // shared RFCOMM link — no waiting for a virtual serial port.
             let address = device.addressString ?? ""
             let radio = BluetoothRadio(
-                name: device.name ?? "TH-D75",
+                name: Self.displayName(of: device),
                 addressString: address,
                 isConnected: true,
                 portPath: address.isEmpty
@@ -327,6 +374,7 @@ extension BluetoothManager {
                     : THD75BluetoothLink.pseudoPath(for: address)
             )
             onRadioConnected?(radio)
+            if !Self.handhelds(in: [radio]).isEmpty { onHandheldConnected?(radio) }
         }
     }
 }
@@ -342,10 +390,9 @@ extension BluetoothManager: IOBluetoothDeviceInquiryDelegate {
     nonisolated func deviceInquiryDeviceFound(_ sender: IOBluetoothDeviceInquiry!,
                                               device: IOBluetoothDevice!) {
         guard let device, Self.isSupportedRadio(device) else { return }
-        // IOBluetooth delivers inquiry callbacks on the main thread, so
-        // handing the (non-Sendable) device to MainActor code is safe.
+        // Not guaranteed to arrive on the main thread; see above.
         nonisolated(unsafe) let found = device
-        MainActor.assumeIsolated {
+        Task { @MainActor in
             if !foundDevices.contains(found) {
                 foundDevices.append(found)
             }
@@ -366,7 +413,7 @@ extension BluetoothManager: IOBluetoothDeviceInquiryDelegate {
                 }
                 .values
             updateRadios(from: Array(all))
-            scanStatus = radios.isEmpty ? "No TH-D75 devices found." :
+            scanStatus = radios.isEmpty ? "No supported radios found." :
                          "Found \(radios.count) device(s)."
         }
     }

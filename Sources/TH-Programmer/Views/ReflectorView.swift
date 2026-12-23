@@ -134,7 +134,7 @@ struct ReflectorView: View {
                         reflectorStore.connectMMDVM()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(reflectorStore.selectedSerialPort == nil && reflectorStore.selectedBluetoothRadio == nil && reflectorStore.bluetoothManager.radios.isEmpty || reflectorStore.mmdvmState != .idle)
+                    .disabled(reflectorStore.selectedSerialPort == nil && reflectorStore.selectedBluetoothRadio == nil && reflectorStore.bluetoothManager.handheldRadios.isEmpty || reflectorStore.mmdvmState != .idle)
                     .accessibilityLabel("Connect MMDVM")
                     .accessibilityHint("Connect to the TH-D75 in terminal mode via direct Bluetooth RFCOMM. Radio must be paired and Menu 650 set to Reflector TERM Mode.")
 
@@ -187,12 +187,12 @@ struct ReflectorView: View {
                 .font(.subheadline.bold())
                 .accessibilityAddTraits(.isHeader)
 
-            if reflectorStore.bluetoothManager.radios.isEmpty {
+            if reflectorStore.bluetoothManager.handheldRadios.isEmpty {
                 Text("No paired TH-D75 found. Pair your radio in macOS System Settings \u{2192} Bluetooth first, then return here to connect.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(reflectorStore.bluetoothManager.radios) { radio in
+                ForEach(reflectorStore.bluetoothManager.handheldRadios) { radio in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(radio.name)

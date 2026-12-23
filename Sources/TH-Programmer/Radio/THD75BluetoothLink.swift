@@ -58,9 +58,30 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
         path.hasPrefix(pseudoPathScheme)
     }
 
+    // Which model is at each address, noted when paired radios are listed.
+    nonisolated(unsafe) private static var models: [String: RadioModel] = [:]
+
+    static func setModel(_ model: RadioModel, for address: String) {
+        registryLock.lock()
+        defer { registryLock.unlock() }
+        models[normalizedAddress(address)] = model
+    }
+
+    static func model(forAddress address: String) -> RadioModel {
+        registryLock.lock()
+        defer { registryLock.unlock() }
+        return models[normalizedAddress(address)] ?? .handheld
+    }
+
+    static func model(forPseudoPath path: String) -> RadioModel {
+        address(fromPseudoPath: path).map(model(forAddress:)) ?? .handheld
+    }
+
     /// Human-readable name for a port path (pseudo or /dev).
     static func displayName(forPortPath path: String) -> String {
-        if isPseudoPath(path) { return "TH-D75 Bluetooth (direct)" }
+        if isPseudoPath(path) {
+            return model(forPseudoPath: path) == .tmd750 ? "TM-D750 Bluetooth" : "TH-D75 Bluetooth (direct)"
+        }
         return URL(fileURLWithPath: path).lastPathComponent
     }
 
@@ -149,7 +170,27 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
         return isChannelOpen && channel != nil
     }
 
-    /// Open the ACL connection and RFCOMM channel 2. Idempotent — returns
+    /// The channel to open. Fixed on the TH-D75; the TM-D750 is asked for the
+    /// channel of its Serial Port service, since it isn't documented.
+    private func serialChannel(of device: IOBluetoothDevice) -> BluetoothRFCOMMChannelID? {
+        guard Self.model(forAddress: address) == .tmd750 else { return Self.channelID }
+        func lookUp() -> BluetoothRFCOMMChannelID? {
+            for record in (device.services as? [IOBluetoothSDPServiceRecord]) ?? [] {
+                var id: BluetoothRFCOMMChannelID = 0
+                if record.matchesUUID16(0x1101), record.getRFCOMMChannelID(&id) == kIOReturnSuccess { return id }
+            }
+            return nil
+        }
+        if let id = lookUp() { return id }
+        log("asking for services: 0x\(String(format: "%08X", device.performSDPQuery(nil)))")
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.25)
+            if let id = lookUp() { return id }
+        }
+        return nil
+    }
+
+    /// Open the ACL connection and the serial RFCOMM channel. Idempotent — returns
     /// immediately if already connected. Blocking (sleeps between retries):
     /// call from a background thread, never from the main thread (IOBluetooth
     /// needs the main run loop free to deliver events).
@@ -188,10 +229,16 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 Thread.sleep(forTimeInterval: 2.0)
             }
 
+            guard let channelID = serialChannel(of: btDevice) else {
+                lastError = "the radio did not list its serial service"
+                log("attempt \(attempt): \(lastError)")
+                continue
+            }
+
             var rfcommChannel: IOBluetoothRFCOMMChannel?
             let openResult = btDevice.openRFCOMMChannelSync(
                 &rfcommChannel,
-                withChannelID: Self.channelID,
+                withChannelID: channelID,
                 delegate: self
             )
             log("attempt \(attempt): openRFCOMMChannelSync=0x\(String(format: "%08X", openResult))")
@@ -203,7 +250,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 isChannelOpen = true
                 rxBuffer.removeAll()
                 cond.unlock()
-                log("SUCCESS: RFCOMM ch\(Self.channelID) open")
+                log("SUCCESS: RFCOMM ch\(channelID) open")
                 return
             }
 
@@ -216,7 +263,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 lastError = "RFCOMM channel in exclusive use — close /dev/cu.TH-D75 users"
                 Thread.sleep(forTimeInterval: 1.0)
             } else {
-                lastError = "RFCOMM ch\(Self.channelID) failed (0x\(String(format: "%08X", openResult)))"
+                lastError = "RFCOMM ch\(channelID) failed (0x\(String(format: "%08X", openResult)))"
             }
             log("attempt \(attempt): \(lastError)")
         }
@@ -438,6 +485,10 @@ final class BluetoothLinkStream: RadioByteStream, @unchecked Sendable {
     func close() {
         link.endLease(owner: owner)
     }
+
+    /// Close the channel too. The TM-D750 restarts after a session, so its
+    /// connection can't be reused. Call before `close()`.
+    func disconnect() { link.disconnect() }
 
     func write(_ data: Data) throws { try link.write(data) }
 

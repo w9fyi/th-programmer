@@ -289,7 +289,7 @@ struct ChannelEditView: View {
     }
 
     private func announceToVoiceOver(_ message: String) {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        guard let app = NSApp, let window = app.keyWindow ?? app.mainWindow else { return }
         NSAccessibility.post(
             element: window,
             notification: .announcementRequested,

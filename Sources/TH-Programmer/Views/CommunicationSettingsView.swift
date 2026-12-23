@@ -64,7 +64,7 @@ struct CommunicationSettingsView: View {
     private var bluetoothSection: some View {
         Section("Bluetooth") {
             if store.bluetooth.radios.isEmpty && !store.bluetooth.isScanning {
-                Text("No paired TH-D75 found.")
+                Text("No paired radio found.")
                     .foregroundStyle(.secondary)
                     .font(.caption)
             } else {
@@ -110,9 +110,9 @@ struct CommunicationSettingsView: View {
                 Button {
                     store.bluetooth.startScan()
                 } label: {
-                    Label("Scan for TH-D75…", systemImage: "antenna.radiowaves.left.and.right")
+                    Label("Scan for Radios…", systemImage: "antenna.radiowaves.left.and.right")
                 }
-                .accessibilityLabel("Scan for nearby TH-D75 Bluetooth devices")
+                .accessibilityLabel("Scan for nearby Kenwood Bluetooth radios")
                 .accessibilityHint("Searches for unpaired TH-D75 radios. Paired devices appear automatically.")
 
                 if !store.bluetooth.scanStatus.isEmpty {
@@ -304,10 +304,10 @@ struct CommunicationSettingsView: View {
 
     private func portLabel(_ path: String) -> String {
         if THD75BluetoothLink.isPseudoPath(path) {
-            return "TH-D75 Bluetooth (direct)"
+            return THD75BluetoothLink.displayName(forPortPath: path)
         }
         let name = URL(fileURLWithPath: path).lastPathComponent
-        if name.contains("usbmodem") { return "\(name)  ← TH-D75 USB (recommended)" }
+        if name.contains("usbmodem") { return "\(name)  ← USB (recommended)" }
         if name.lowercased() == "cu.th-d75" || name.lowercased() == "cu.th-d74" {
             return "\(name)  (Bluetooth virtual port — prefer direct)"
         }

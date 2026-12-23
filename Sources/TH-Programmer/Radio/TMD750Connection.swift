@@ -102,10 +102,22 @@ final class TMD750Connection: @unchecked Sendable {
 
     private func session<T>(_ body: () throws -> T) throws -> T {
         try port.open(baudRate: 9600, hardwareFlowControl: false, twoStopBits: false)
-        defer { port.close() }
+        var entered = false
+        defer {
+            if let link = port as? BluetoothLinkStream {
+                // Let the restart begin before dropping the connection.
+                if entered { Thread.sleep(forTimeInterval: 5) }
+                link.disconnect()
+            }
+            port.close()
+        }
         Thread.sleep(forTimeInterval: 0.3)
         port.flushInput()
-        try RadioIdentity.require(.tmd750, on: port)
+        // Over Bluetooth the radio holds its first answer: for about 5 seconds
+        // after an earlier connection, and 20 or more after a restart. Ask
+        // once and wait, so late answers can't pile up.
+        try RadioIdentity.require(.tmd750, on: port,
+                                  attempts: port.isBluetooth ? 1 : 3, timeout: port.isBluetooth ? 35 : 1)
 
         let version = try reply(to: "FV", prefix: "FV ")
         guard TMD750.testedFirmware.contains(version) else { throw TMD750Error.untestedFirmware(version) }
@@ -115,6 +127,7 @@ final class TMD750Connection: @unchecked Sendable {
         let answer = try port.readLine(timeout: 3)
         guard answer == "0M" else { throw TMD750Error.programmingModeRefused(answer) }
         inProgrammingMode = true
+        entered = true
 
         do {
             let result = try body()
@@ -244,9 +257,17 @@ final class TMD750Connection: @unchecked Sendable {
 // MARK: - Async wrappers
 
 extension TMD750Connection {
+    private convenience init(portPath: String) {
+        if let address = THD75BluetoothLink.address(fromPseudoPath: portPath) {
+            self.init(port: BluetoothLinkStream(address: address))
+        } else {
+            self.init(port: SerialPort(path: portPath))
+        }
+    }
+
     static func asyncDownload(portPath: String, onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> MemoryMap {
         try await Task.detached(priority: .userInitiated) {
-            try TMD750Connection(port: SerialPort(path: portPath)).download(progress: onProgress)
+            try TMD750Connection(portPath: portPath).download(progress: onProgress)
         }.value
     }
 
@@ -255,7 +276,7 @@ extension TMD750Connection {
         // Work on a copy so edits made while uploading can't change what is sent.
         let copy = MemoryMap(data: map.raw, model: map.model)
         return try await Task.detached(priority: .userInitiated) {
-            try TMD750Connection(port: SerialPort(path: portPath))
+            try TMD750Connection(portPath: portPath)
                 .upload(copy, baseline: baseline, backup: backup, progress: onProgress)
         }.value
     }

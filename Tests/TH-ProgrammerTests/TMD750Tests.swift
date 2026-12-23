@@ -19,7 +19,8 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
     private var programming = false, dead = false
     private var input = Data(), output = Data()
 
-    var isBluetooth: Bool { false }
+    var isBluetooth = false
+    private(set) var idRequests = 0
     func open(baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
     func setBaudRate(_ baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
     func close() {}
@@ -40,7 +41,7 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
             input = Data(input[(end + 1)...])
             output += noise
             switch line {
-            case "ID": if !identity.isEmpty { output += Data((identity + "\r").utf8) }
+            case "ID": idRequests += 1; if !identity.isEmpty { output += Data((identity + "\r").utf8) }
             case "FV": output += Data((firmware + "\r").utf8)
             case "0M PROGRAM": programming = true; programmingEntered += 1; output += Data("0M\r".utf8)
             default: output += Data("?\r".utf8)
@@ -224,6 +225,37 @@ final class TMD750Tests: XCTestCase {
         XCTAssertEqual(RadioStore.preferredPort(from: ports, usbRadios: ["/dev/cu.gone"]), direct)
     }
 
+    // MARK: Bluetooth
+
+    @MainActor
+    func testAnnouncingBeforeTheAppHasStartedDoesNotCrash() {
+        XCTAssertNil(NSApp, "this test needs a process with no running app")
+        RadioStore.announce("TM-D750 detected")
+    }
+
+    func testBluetoothNamesAndPortsKnowTheirModel() {
+        XCTAssertEqual(RadioModel(bluetoothName: "TM-D750"), .tmd750)
+        XCTAssertEqual(RadioModel(bluetoothName: "stm32mp1-ex5240"), .tmd750)
+        XCTAssertEqual(RadioModel(bluetoothName: "TH-D75"), .handheld)
+        XCTAssertNil(RadioModel(bluetoothName: "AirPods Pro"))
+
+        let d750 = THD75BluetoothLink.pseudoPath(for: "AA:00:00:00:00:01")
+        THD75BluetoothLink.setModel(.tmd750, for: "aa-00-00-00-00-01")
+        XCTAssertEqual(THD75BluetoothLink.model(forPseudoPath: d750), .tmd750)
+        XCTAssertEqual(THD75BluetoothLink.displayName(forPortPath: d750), "TM-D750 Bluetooth")
+        XCTAssertEqual(THD75BluetoothLink.model(forPseudoPath: "rfcomm://aa-00-00-00-00-02"), .handheld)
+        XCTAssertTrue(SerialPort.isBluetoothPort("/dev/cu.TM-D750"))
+    }
+
+    func testBluetoothAsksForIdentityOnlyOnce() {
+        let radio = FakeRadio()
+        radio.isBluetooth = true
+        radio.identity = "ID TH-D75"
+        XCTAssertThrowsError(try TMD750Connection(port: radio).download())
+        XCTAssertEqual(radio.idRequests, 1)
+        XCTAssertEqual(radio.programmingEntered, 0)
+    }
+
     // MARK: Radio check
 
     func testIdentityIsFoundAmongOtherLines() throws {
@@ -357,5 +389,22 @@ final class TMD750Tests: XCTestCase {
         }
         XCTAssertEqual(radio.bytesAfterFailure, 0)
         XCTAssertTrue(MemoryMap(data: radio.image, model: .tmd750).channel(number: 0).empty)
+    }
+
+    // MARK: - Bluetooth list
+
+    func testBluetoothListShowsEachRadioOnceAndKeepsTheD750OutOfTheReflector() {
+        let d75 = BluetoothRadio(name: "TH-D75", addressString: "00-00-00-00-00-01", isConnected: true)
+        let d750 = BluetoothRadio(name: "TM-D750", addressString: "00-00-00-00-00-0a", isConnected: true)
+        let again = BluetoothRadio(name: "TM-D750", addressString: "00-00-00-00-00-0A", isConnected: true)
+        XCTAssertEqual(BluetoothManager.withoutRepeats([d75, d750, again]), [d75, d750])
+        XCTAssertEqual(BluetoothManager.handhelds(in: [d750, d75]), [d75])
+    }
+
+    func testAnIdleD750IsNeverGivenTheD75SerialPort() {
+        XCTAssertTrue(BluetoothManager.usesDirectLink(name: "TM-D750", isConnected: false))
+        XCTAssertTrue(BluetoothManager.usesDirectLink(name: "stm32mp1-ex5240", isConnected: false))
+        XCTAssertFalse(BluetoothManager.usesDirectLink(name: "TH-D75", isConnected: false))
+        XCTAssertTrue(BluetoothManager.usesDirectLink(name: "TH-D75", isConnected: true))
     }
 }

@@ -36,6 +36,19 @@ enum RadioModel: Equatable, Sendable {
         }
     }
 
+    /// Match the name a radio gives over Bluetooth. A TM-D750 can also appear
+    /// under the name of its processor board.
+    init?(bluetoothName: String) {
+        let name = bluetoothName.uppercased()
+        if name.contains("TM-D750") || name.contains("STM32MP1-EX5240") {
+            self = .tmd750
+        } else if ["TH-D75", "THD75", "TH-D74", "THD74"].contains(where: name.contains) {
+            self = .handheld
+        } else {
+            return nil
+        }
+    }
+
     /// Find the model in a reply to the CAT `ID` command. Nil when the bytes
     /// name no supported radio, which callers must treat as "do not proceed".
     init?(idReply: String) {

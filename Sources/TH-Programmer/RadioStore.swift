@@ -97,7 +97,7 @@ final class RadioStore: ObservableObject {
     private var restartTask: Task<Void, Never>?
     private static let restartTime: TimeInterval = 30
 
-    let bluetooth = BluetoothManager()
+    let bluetooth = BluetoothManager(includesTMD750: true)
 
     // Progress milestone tracking — reset at start of each operation
     private var progressMilestone = -1
@@ -177,8 +177,16 @@ final class RadioStore: ObservableObject {
         bluetooth.onRadioConnected = { [weak self] radio in
             guard let self, let port = radio.portPath else { return }
             guard self.detectedRadio?.port != port else { return }
-            self.detectedRadio = RadioDetection(port: port, model: radio.name, via: .bluetooth)
             self.refreshPorts()
+            if self.portPath == port {
+                self.announceAccessibility("\(radio.name) connected via Bluetooth.")
+                return
+            }
+            // USB comes first: don't suggest Bluetooth while a USB radio is in use,
+            // or every restart after programming would bring the banner back.
+            guard self.portPath != self.restartingPort,
+                  !USBRadioDetector.connectedRadioPorts().contains(self.portPath) else { return }
+            self.detectedRadio = RadioDetection(port: port, model: radio.name, via: .bluetooth)
             self.announceAccessibility("\(radio.name) detected via Bluetooth. Activate the banner to select it.")
         }
         bluetooth.startMonitoringConnections()
@@ -202,12 +210,15 @@ final class RadioStore: ObservableObject {
 
     func refreshPorts() {
         bluetooth.refreshPaired()
-        var ports = SerialPort.availablePorts()
+        // The TM-D750 is offered over the direct link below. Its own serial
+        // port entry stops answering after the first use.
+        var ports = SerialPort.availablePorts().filter { !$0.lowercased().contains("cu.tm-d750") }
         // Unified Bluetooth stack: paired radios are reachable directly over
         // the shared RFCOMM link via an rfcomm:// pseudo-port. The link opens
         // the connection on demand, so the port is offered even before the
         // radio's ACL connection is up.
-        for radio in bluetooth.radios
+        // Connected radios come first, so they win the automatic choice.
+        for radio in bluetooth.radios.filter(\.isConnected) + bluetooth.radios.filter({ !$0.isConnected })
         where !radio.addressString.isEmpty && radio.addressString != "detected-from-dev" {
             let pseudo = THD75BluetoothLink.pseudoPath(for: radio.addressString)
             if !ports.contains(pseudo) {
@@ -217,9 +228,13 @@ final class RadioStore: ObservableObject {
         if let restartingPort, !ports.contains(restartingPort) { ports.append(restartingPort) }
         availablePorts = ports
         if !availablePorts.contains(portPath) || portPath == automaticPort {
-            portPath = Self.preferredPort(from: availablePorts, 
-                                          usbRadios: USBRadioDetector.connectedRadioPorts() + [restartingPort].compactMap { $0 })
-            automaticPort = portPath
+            let onUSB = USBRadioDetector.connectedRadioPorts() + [restartingPort].compactMap { $0 }
+            // A Bluetooth choice stays put until a radio is plugged in: radios
+            // drop the link when idle, and the choice must not follow that.
+            if !availablePorts.contains(portPath) || !onUSB.isEmpty {
+                portPath = Self.preferredPort(from: availablePorts, usbRadios: onUSB)
+                automaticPort = portPath
+            }
         }
         // The Bluetooth virtual serial port (/dev/cu.TH-D75) conflicts with
         // the shared RFCOMM link — both want the radio's only RFCOMM channel.
@@ -338,7 +353,7 @@ final class RadioStore: ObservableObject {
             statusMessage = "Downloaded from \(model.displayName)."
             progress = nil
             announceAccessibility(model == .tmd750
-                ? "Download complete. The TM-D750 is restarting, which takes about 12 seconds."
+                ? "Download complete. The TM-D750 is restarting."
                 : "Download complete.")
         } catch {
             errorMessage = error.localizedDescription
@@ -390,7 +405,10 @@ final class RadioStore: ObservableObject {
         errorMessage = nil
         do {
             let port = portPath   // the selection may change while this runs
-            if map.model == .tmd750, SerialPort.isBluetoothPort(port) { throw RadioIdentityError.usbNeeded }
+            if map.model == .tmd750, SerialPort.isBluetoothPort(port),
+               THD75BluetoothLink.model(forPseudoPath: port) != .tmd750 {
+                throw RadioIdentityError.otherRadioSelected
+            }
             let connected = try await identifyRadio(on: port)
             guard connected == map.model else {
                 throw RadioIdentityError.wrongRadio(connected: connected, expected: map.model)
@@ -427,7 +445,7 @@ final class RadioStore: ObservableObject {
                 summary = written.isEmpty
                     ? "The TM-D750 already had these channels. Nothing was written."
                     : "\(written.count) channel\(written.count == 1 ? "" : "s") written to the TM-D750 and checked."
-                summary += " The radio is restarting, which takes about 12 seconds."
+                summary += " The radio is restarting."
             }
             modifiedChannels = []
             statusMessage = summary
@@ -1128,8 +1146,13 @@ final class RadioStore: ObservableObject {
 
     // MARK: - Helpers
 
-    func announceAccessibility(_ message: String) {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+    func announceAccessibility(_ message: String) { Self.announce(message) }
+
+    /// Does nothing until the app has a window. A radio that is already
+    /// connected is reported while the app is still starting, before NSApp
+    /// exists.
+    static func announce(_ message: String) {
+        guard let app = NSApp, let window = app.keyWindow ?? app.mainWindow else { return }
         NSAccessibility.post(
             element: window,
             notification: .announcementRequested,

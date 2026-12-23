@@ -3,15 +3,15 @@
 import Foundation
 
 enum RadioIdentityError: Error, LocalizedError, Equatable {
-    case usbNeeded
+    case otherRadioSelected
     case noIdentity(String)
     case wrongRadio(connected: RadioModel, expected: RadioModel)
 
     var errorDescription: String? {
         switch self {
-        case .usbNeeded:
-            return "These are TM-D750 channels, but a Bluetooth port is selected. "
-                + "Connect the TM-D750 by USB, wait for it to start, then try again. Nothing was read or written."
+        case .otherRadioSelected:
+            return "These are TM-D750 channels, but a different radio is selected. "
+                + "Choose the TM-D750 under Communication in Settings, then try again. Nothing was read or written."
         case .noIdentity(let got):
             let detail = got.isEmpty ? "It did not answer." : "It answered “\(got)”."
             return "Could not confirm which radio is connected. \(detail) Nothing was read or written. "
@@ -42,20 +42,21 @@ enum RadioIdentity {
         throw RadioIdentityError.noIdentity(String(heard.prefix(40)))
     }
 
-    static func require(_ expected: RadioModel, on port: any RadioByteStream) throws {
-        let connected = try read(from: port)
+    static func require(_ expected: RadioModel, on port: any RadioByteStream,
+                        attempts: Int = 3, timeout: TimeInterval = 1.0) throws {
+        let connected = try read(from: port, attempts: attempts, timeout: timeout)
         guard connected == expected else {
             throw RadioIdentityError.wrongRadio(connected: connected, expected: expected)
         }
     }
 
-    /// Identify the radio on a port. Bluetooth is left to the clone session,
-    /// which makes its own check: closing and reopening that link here would
-    /// leave the TH-D75 silent, and only the handhelds are offered over it.
+    /// Identify the radio on a port. Over Bluetooth the paired name is enough
+    /// here, because every session checks the radio's own answer before going
+    /// further, and closing and reopening the link can leave a radio silent.
     ///
     /// - Parameter patience: how long to keep trying a radio that is restarting.
     static func detect(portPath: String, patience: TimeInterval = 0) async throws -> RadioModel {
-        if SerialPort.isBluetoothPort(portPath) { return .handheld }
+        if SerialPort.isBluetoothPort(portPath) { return THD75BluetoothLink.model(forPseudoPath: portPath) }
         let deadline = Date().addingTimeInterval(patience)
         while Date() < deadline {
             if FileManager.default.fileExists(atPath: portPath),
