@@ -135,7 +135,7 @@ struct CommunicationSettingsView: View {
             }
             .disabled(store.portPath.isEmpty || store.isBusy)
             .accessibilityLabel("Download memory from radio")
-            .accessibilityHint("Reads all channel memories from the TH-D75 via USB or Bluetooth")
+            .accessibilityHint("Reads all channel memories from the connected radio")
 
             Button {
                 Task { await store.diagnoseRadio() }
@@ -155,7 +155,7 @@ struct CommunicationSettingsView: View {
             }
             .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
             .accessibilityLabel("Upload memory to radio")
-            .accessibilityHint("Writes all channel memories to the TH-D75 via USB or Bluetooth")
+            .accessibilityHint("Writes channel memories to the connected radio")
 
             if store.isBusy, let p = store.progress {
                 ProgressView(value: p.fraction) {
@@ -327,7 +327,7 @@ struct CommunicationSettingsView: View {
     private func saveFilePanel() {
         let panel = NSSavePanel()
         panel.allowsOtherFileTypes = true
-        panel.nameFieldStringValue = "memory.d75"
+        panel.nameFieldStringValue = store.model == .tmd750 ? "memory.d750ch" : "memory.d75"
         panel.message = "Save memory image"
         panel.prompt = "Save"
         if panel.runModal() == .OK, let url = panel.url {

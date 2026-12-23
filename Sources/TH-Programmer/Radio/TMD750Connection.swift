@@ -1,0 +1,262 @@
+// TMD750Connection.swift — TM-D750 programming session
+//
+// Unlike the TH-D75, the TM-D750 stays at one line speed and is read and
+// written a page at a time by address:
+//   R addr24 len → W addr24 len data, then 0x06 each way (len 0 means 256)
+//   W addr24 len data → 0x06
+//   E → 0x06, after which the radio restarts (about 12 seconds)
+//
+// Only pages holding regular channels are written, and only when a channel in
+// them changed. Every page written is read back and compared.
+
+import Foundation
+
+enum TMD750Error: Error, LocalizedError, Equatable {
+    case untestedFirmware(String)
+    case programmingModeRefused(String)
+    case lostSync(String)
+    case verifyFailed(Int)
+    case changedOnRadio([Int])
+    case frequencyOutOfRange([Int])
+
+    var errorDescription: String? {
+        switch self {
+        case .untestedFirmware(let version):
+            return "This TM-D750 has firmware \(version), which this app has not been checked against. Nothing was read or written."
+        case .programmingModeRefused(let got):
+            return "The TM-D750 did not enter programming mode (\(got.isEmpty ? "no answer" : got)). Nothing was written."
+        case .lostSync(let detail):
+            return "Contact with the TM-D750 was lost (\(detail)). Turn the radio off and on, then download again to see what it holds."
+        case .verifyFailed(let address):
+            return "The TM-D750 did not store the page at \(String(address, radix: 16)) correctly. "
+                + "The channels from before this upload are in the backup folder."
+        case .changedOnRadio(let channels):
+            return "These channels were changed on the radio since you downloaded: \(Self.list(channels)). "
+                + "Nothing was written. Download again, then redo your edits."
+        case .frequencyOutOfRange(let channels):
+            return "These channels are outside the TM-D750’s 108 to 524 megahertz range: \(Self.list(channels)). Nothing was written."
+        }
+    }
+
+    private static func list(_ channels: [Int]) -> String {
+        let shown = channels.prefix(10).map(String.init).joined(separator: ", ")
+        return channels.count > 10 ? "\(shown), and \(channels.count - 10) more" : shown
+    }
+}
+
+final class TMD750Connection: @unchecked Sendable {
+
+    private let port: any RadioByteStream
+    private var inProgrammingMode = false
+
+    init(port: any RadioByteStream) { self.port = port }
+
+    nonisolated deinit {}
+
+    // MARK: - Operations
+
+    /// Read every regular channel.
+    func download(progress: ((CloneProgress) -> Void)? = nil) throws -> MemoryMap {
+        try session {
+            MemoryMap(data: try readChannels(message: "Reading from TM-D750", progress), model: .tmd750)
+        }
+    }
+
+    /// Write the channels that differ, and return their numbers.
+    ///
+    /// - Parameters:
+    ///   - baseline: the image last read from this radio. Only channels edited
+    ///     since then are written, and an edit is refused if the radio's copy
+    ///     has changed too. Nil (an image from a file) writes every difference.
+    ///   - backup: receives the radio's channels before anything is written.
+    ///     If it throws, nothing is written.
+    func upload(_ map: MemoryMap, baseline: Data?, backup: (MemoryMap) throws -> Void,
+                progress: ((CloneProgress) -> Void)? = nil) throws -> [Int] {
+        precondition(map.model == .tmd750)
+        return try session {
+            let current = try readChannels(message: "Checking TM-D750", progress)
+            let different = TMD750.changedSlots(from: current, to: map.raw)
+            let slots: [Int]
+            if let baseline {
+                let edited = Set(TMD750.changedSlots(from: baseline, to: map.raw))
+                slots = different.filter(edited.contains)
+                let conflicts = slots.filter { TMD750.slot($0, in: baseline) != TMD750.slot($0, in: current) }
+                guard conflicts.isEmpty else { throw TMD750Error.changedOnRadio(conflicts) }
+            } else {
+                slots = different
+            }
+            let outOfRange = slots.filter {
+                let channel = map.channel(number: $0)
+                return !channel.empty && !(108_000_000...524_000_000).contains(channel.freq)
+            }
+            guard outOfRange.isEmpty else { throw TMD750Error.frequencyOutOfRange(outOfRange) }
+            guard !slots.isEmpty else { return [] }
+
+            try backup(MemoryMap(data: current, model: .tmd750))
+            try write(slots, from: map.raw, over: current, progress)
+            return slots
+        }
+    }
+
+    // MARK: - Session
+
+    private func session<T>(_ body: () throws -> T) throws -> T {
+        try port.open(baudRate: 9600, hardwareFlowControl: false, twoStopBits: false)
+        defer { port.close() }
+        Thread.sleep(forTimeInterval: 0.3)
+        port.flushInput()
+        try RadioIdentity.require(.tmd750, on: port)
+
+        let version = try reply(to: "FV", prefix: "FV ")
+        guard TMD750.testedFirmware.contains(version) else { throw TMD750Error.untestedFirmware(version) }
+
+        port.flushInput()
+        try port.write(Data("0M PROGRAM\r".utf8))
+        let answer = try port.readLine(timeout: 3)
+        guard answer == "0M" else { throw TMD750Error.programmingModeRefused(answer) }
+        inProgrammingMode = true
+
+        do {
+            let result = try body()
+            try leave()
+            return result
+        } catch {
+            // After lost sync the radio may still be waiting for page bytes, so
+            // sending more could be taken as data. `leave` is a no-op then.
+            try? leave()
+            throw error
+        }
+    }
+
+    private func reply(to command: String, prefix: String) throws -> String {
+        try port.write(Data((command + "\r").utf8))
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline {
+            let line = try port.readLine(timeout: max(0.05, deadline.timeIntervalSinceNow))
+            if line.hasPrefix(prefix) { return String(line.dropFirst(prefix.count)) }
+        }
+        return "unknown"
+    }
+
+    private func leave() throws {
+        guard inProgrammingMode else { return }
+        inProgrammingMode = false
+        try framed("ending the session") {
+            try port.write(Data([UInt8(ascii: "E")]))
+            try expectACK()
+        }
+    }
+
+    /// Run one exchange; any failure inside it means framing can't be trusted.
+    private func framed<T>(_ what: String, _ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch {
+            inProgrammingMode = false
+            throw TMD750Error.lostSync("\(what): \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Pages
+
+    private static func header(_ letter: Character, _ address: Int) -> Data {
+        precondition(address % 256 == 0 && TMD750.readRanges.contains { $0.contains(address) },
+                     "Address outside the TM-D750 channel area")
+        return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF), 0, 0])
+    }
+
+    private func expectACK() throws {
+        let byte = try port.read(count: 1, timeout: 3)
+        guard byte.first == 0x06 else { throw CloneError.unexpectedResponse("06", byte.map { String($0, radix: 16) }.joined()) }
+    }
+
+    private func readPage(_ address: Int) throws -> Data {
+        let request = Self.header("R", address)
+        return try framed("reading \(String(address, radix: 16))") {
+            try port.write(request)
+            let head = try port.read(count: 5, timeout: 3)
+            let kind = head.first
+            guard head.dropFirst().elementsEqual(request.dropFirst()),
+                  kind == UInt8(ascii: "W") || kind == UInt8(ascii: "Z") else {
+                throw CloneError.unexpectedBlockResponse(address / 256, head)
+            }
+            // "Z" is a page filled with a single repeated byte.
+            let page = kind == UInt8(ascii: "W")
+                ? try port.read(count: 256, timeout: 3)
+                : Data(repeating: try port.read(count: 1, timeout: 3).first!, count: 256)
+            try port.write(Data([0x06]))
+            try expectACK()
+            return page
+        }
+    }
+
+    private func writePage(_ address: Int, _ page: Data) throws {
+        precondition(page.count == 256)
+        let head = Self.header("W", address)
+        try framed("writing \(String(address, radix: 16))") {
+            try port.write(head + page)
+            try expectACK()
+        }
+        guard try readPage(address) == page else { throw TMD750Error.verifyFailed(address) }
+    }
+
+    private func readChannels(message: String, _ progress: ((CloneProgress) -> Void)?) throws -> Data {
+        let pages = TMD750.readRanges.flatMap { stride(from: $0.lowerBound, to: $0.upperBound, by: 256) }
+        var image = Data(repeating: 0xFF, count: TMD750.imageSize)
+        for (done, address) in pages.enumerated() {
+            image.replaceSubrange(address..<address + 256, with: try readPage(address))
+            progress?(CloneProgress(message: message, current: done + 1, total: pages.count))
+        }
+        return image
+    }
+
+    private func write(_ slots: [Int], from new: Data, over current: Data,
+                       _ progress: ((CloneProgress) -> Void)?) throws {
+        // Three passes, so an interruption never leaves a used slot pointing at
+        // half-written data: free cleared slots, write contents, mark used.
+        func image(_ base: Data, _ slots: [Int], _ parts: [Int]) -> Data {
+            slots.reduce(into: base) { image, slot in
+                let ranges = TMD750.slotRanges(slot)
+                for part in parts { image.replaceSubrange(ranges[part], with: new.subdata(in: ranges[part])) }
+            }
+        }
+        let cleared = slots.filter { new[TMD750.slotRanges($0)[0].lowerBound] == 0xFF }
+        let first = image(current, cleared, [0])
+        let second = image(first, slots, [1, 2])
+        let third = image(second, slots, [0])
+
+        var work: [(Int, Data)] = []
+        for (before, after) in [(current, first), (first, second), (second, third)] {
+            for range in TMD750.readRanges {
+                for address in stride(from: range.lowerBound, to: range.upperBound, by: 256) {
+                    let page = after.subdata(in: address..<address + 256)
+                    if page != before.subdata(in: address..<address + 256) { work.append((address, page)) }
+                }
+            }
+        }
+        for (done, item) in work.enumerated() {
+            try writePage(item.0, item.1)
+            progress?(CloneProgress(message: "Writing to TM-D750", current: done + 1, total: work.count))
+        }
+    }
+}
+
+// MARK: - Async wrappers
+
+extension TMD750Connection {
+    static func asyncDownload(portPath: String, onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> MemoryMap {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(port: SerialPort(path: portPath)).download(progress: onProgress)
+        }.value
+    }
+
+    static func asyncUpload(portPath: String, map: MemoryMap, baseline: Data?, backup: @escaping @Sendable (MemoryMap) throws -> Void,
+                            onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> [Int] {
+        // Work on a copy so edits made while uploading can't change what is sent.
+        let copy = MemoryMap(data: map.raw, model: map.model)
+        return try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(port: SerialPort(path: portPath))
+                .upload(copy, baseline: baseline, backup: backup, progress: onProgress)
+        }.value
+    }
+}

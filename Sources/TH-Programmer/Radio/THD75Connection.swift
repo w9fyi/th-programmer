@@ -118,8 +118,17 @@ final class THD75Connection: @unchecked Sendable {
         // Give the USB CDC-ACM driver time to settle.
         Thread.sleep(forTimeInterval: 0.5)
 
-        // ID / TY / FV — ComInfo entries 0–2.  Read until \r, ignore content.
-        for cmd in ["ID", "TY", "FV"] {
+        // Never enter clone mode on a radio that has not named itself: block
+        // addresses mean something else on a TM-D750, and it can hang.
+        do {
+            try RadioIdentity.require(.handheld, on: port)
+        } catch {
+            THD75Log.note("identity check failed: \(error.localizedDescription)")
+            throw error
+        }
+
+        // TY / FV — ComInfo entries 1–2.  Read until \r, ignore content.
+        for cmd in ["TY", "FV"] {
             let tx = Data((cmd + "\r").utf8)
             try port.write(tx)
             THD75Log.log("TX \(cmd)", tx)

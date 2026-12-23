@@ -22,6 +22,13 @@ final class RadioStore: ObservableObject {
     // Dirty-tracking: set is numbers of channels modified since last upload
     @Published private(set) var modifiedChannels: Set<Int> = []
 
+    /// The image as last read from or written to a TM-D750. Uploads compare
+    /// against it so only edited channels are written.
+    private var d750Baseline: Data?
+
+    /// Set when an upload would replace a TM-D750's channels with a file's.
+    @Published var confirmingFileUpload = false
+
     @Published var showingRadioSettings = false
     @Published var showingRepeaterBook  = false
 
@@ -78,6 +85,18 @@ final class RadioStore: ObservableObject {
 
     private let usbDetector = USBRadioDetector()
 
+    /// The port this app chose by itself. While it is still selected, the
+    /// choice is made again as radios come and go; a port the user picked is
+    /// left alone.
+    private var automaticPort: String?
+
+    /// A TM-D750 leaves USB for a few seconds after every download or upload.
+    /// Its port is kept in the list meanwhile, so the selection doesn't jump
+    /// to another radio.
+    private var restartingPort: String?
+    private var restartTask: Task<Void, Never>?
+    private static let restartTime: TimeInterval = 30
+
     let bluetooth = BluetoothManager()
 
     // Progress milestone tracking — reset at start of each operation
@@ -95,6 +114,8 @@ final class RadioStore: ObservableObject {
     nonisolated deinit {}
 
     // MARK: - Computed
+
+    var model: RadioModel { memoryMap?.model ?? .handheld }
 
     var channels: [ChannelMemory] {
         guard let map = memoryMap else { return [] }
@@ -134,10 +155,15 @@ final class RadioStore: ObservableObject {
             guard let self else { return }
             // Don't re-announce if we already show this port
             guard self.detectedRadio?.port != radio.port else { return }
-            self.detectedRadio = RadioDetection(port: radio.port, model: radio.model, via: .usb)
             self.refreshPorts()
+            if self.portPath == radio.port {
+                self.announceAccessibility("\(radio.model) connected via USB.")
+                return
+            }
+            self.detectedRadio = RadioDetection(port: radio.port, model: radio.model, via: .usb)
             self.announceAccessibility("\(radio.model) detected via USB. Activate the banner to select it.")
         }
+        usbDetector.onAdded = { [weak self] in self?.refreshPorts() }
         usbDetector.onRemoved = { [weak self] in
             guard let self else { return }
             self.refreshPorts()
@@ -188,9 +214,12 @@ final class RadioStore: ObservableObject {
                 ports.append(pseudo)
             }
         }
+        if let restartingPort, !ports.contains(restartingPort) { ports.append(restartingPort) }
         availablePorts = ports
-        if !availablePorts.contains(portPath) {
-            portPath = Self.preferredPort(from: availablePorts)
+        if !availablePorts.contains(portPath) || portPath == automaticPort {
+            portPath = Self.preferredPort(from: availablePorts, 
+                                          usbRadios: USBRadioDetector.connectedRadioPorts() + [restartingPort].compactMap { $0 })
+            automaticPort = portPath
         }
         // The Bluetooth virtual serial port (/dev/cu.TH-D75) conflicts with
         // the shared RFCOMM link — both want the radio's only RFCOMM channel.
@@ -199,15 +228,19 @@ final class RadioStore: ObservableObject {
            !THD75BluetoothLink.isPseudoPath(portPath),
            let direct = availablePorts.first(where: { THD75BluetoothLink.isPseudoPath($0) }) {
             portPath = direct
+            automaticPort = direct
         }
     }
 
-    /// Pick the best default port. Prefer the direct Bluetooth link, then a
+    /// Pick the best default port. Prefer a radio plugged in by USB: a paired
+    /// TH-D75 is always listed over Bluetooth, even when it is switched off.
+    /// After that prefer the direct Bluetooth link, then a
     /// port explicitly named for the radio (the legacy Bluetooth virtual port
     /// enumerates as /dev/cu.TH-D75), since other USB CDC gadgets (audio
     /// interfaces, TNCs, hotspots) also enumerate as "usbmodem" and must not
     /// be auto-selected over the actual radio.
-    private static func preferredPort(from ports: [String]) -> String {
+    static func preferredPort(from ports: [String], usbRadios: [String] = []) -> String {
+        if let usb = ports.first(where: usbRadios.contains) { return usb }
         if let direct = ports.first(where: { THD75BluetoothLink.isPseudoPath($0) }) {
             return direct
         }
@@ -218,6 +251,30 @@ final class RadioStore: ObservableObject {
             return named
         }
         return ports.first { $0.contains("usbmodem") } ?? ports.first ?? ""
+    }
+
+    // MARK: - TM-D750 restarts
+
+    private func identifyRadio(on port: String) async throws -> RadioModel {
+        guard port == restartingPort else { return try await RadioIdentity.detect(portPath: port) }
+        progress = CloneProgress(message: "Waiting for the TM-D750 to restart…", current: 0, total: 1)
+        announceAccessibility("Waiting for the TM-D750 to restart.")
+        return try await RadioIdentity.detect(portPath: port, patience: Self.restartTime)
+    }
+
+    /// Run a TM-D750 session. The radio restarts afterwards, even on failure.
+    private func withRestart<T>(of port: String, _ session: () async throws -> T) async throws -> T {
+        restartTask?.cancel()
+        restartingPort = port
+        defer {
+            restartTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.restartTime))
+                guard !Task.isCancelled, let self else { return }
+                self.restartingPort = nil
+                self.refreshPorts()
+            }
+        }
+        return try await session()
     }
 
     // MARK: - Bluetooth connect
@@ -254,7 +311,9 @@ final class RadioStore: ObservableObject {
         progress = CloneProgress(message: "Connecting…", current: 0, total: 1)
         errorMessage = nil
         do {
-            let map = try await THD75Connection.asyncDownload(portPath: portPath) { [weak self] p in
+            let port = portPath   // the selection may change while this runs
+            let model = try await identifyRadio(on: port)
+            let onProgress: @Sendable (CloneProgress) -> Void = { [weak self] p in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.progress = p
@@ -265,11 +324,22 @@ final class RadioStore: ObservableObject {
                     }
                 }
             }
+            let map: MemoryMap
+            switch model {
+            case .handheld: map = try await THD75Connection.asyncDownload(portPath: port, onProgress: onProgress)
+            case .tmd750:
+                map = try await withRestart(of: port) {
+                    try await TMD750Connection.asyncDownload(portPath: port, onProgress: onProgress)
+                }
+            }
             memoryMap = map
+            d750Baseline = model == .tmd750 ? map.raw : nil
             modifiedChannels = []
-            statusMessage = "Downloaded from radio at \(portPath)."
+            statusMessage = "Downloaded from \(model.displayName)."
             progress = nil
-            announceAccessibility("Download complete.")
+            announceAccessibility(model == .tmd750
+                ? "Download complete. The TM-D750 is restarting, which takes about 12 seconds."
+                : "Download complete.")
         } catch {
             errorMessage = error.localizedDescription
             statusMessage = "Download failed."
@@ -303,7 +373,9 @@ final class RadioStore: ObservableObject {
 
     // MARK: - Upload to radio
 
-    func uploadToRadio() async {
+    /// - Parameter confirmed: true once the user has agreed to replace a
+    ///   TM-D750's channels with those from a file.
+    func uploadToRadio(confirmed: Bool = false) async {
         guard !portPath.isEmpty else {
             errorMessage = "No serial port selected."
             return
@@ -317,7 +389,19 @@ final class RadioStore: ObservableObject {
         progress = CloneProgress(message: "Connecting…", current: 0, total: 1)
         errorMessage = nil
         do {
-            try await THD75Connection.asyncUpload(portPath: portPath, map: map) { [weak self] p in
+            let port = portPath   // the selection may change while this runs
+            if map.model == .tmd750, SerialPort.isBluetoothPort(port) { throw RadioIdentityError.usbNeeded }
+            let connected = try await identifyRadio(on: port)
+            guard connected == map.model else {
+                throw RadioIdentityError.wrongRadio(connected: connected, expected: map.model)
+            }
+            if map.model == .tmd750, d750Baseline == nil, !confirmed {
+                progress = nil
+                isBusy = false
+                confirmingFileUpload = true
+                return
+            }
+            let onProgress: @Sendable (CloneProgress) -> Void = { [weak self] p in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.progress = p
@@ -328,10 +412,27 @@ final class RadioStore: ObservableObject {
                     }
                 }
             }
+            var summary = "Upload complete."
+            switch map.model {
+            case .handheld:
+                try await THD75Connection.asyncUpload(portPath: port, map: map, onProgress: onProgress)
+            case .tmd750:
+                let sent = map.raw   // edits made during the upload stay pending
+                let written = try await withRestart(of: port) {
+                    try await TMD750Connection.asyncUpload(
+                        portPath: port, map: map, baseline: d750Baseline,
+                        backup: { _ = try ChannelBackups.save($0) }, onProgress: onProgress)
+                }
+                d750Baseline = sent
+                summary = written.isEmpty
+                    ? "The TM-D750 already had these channels. Nothing was written."
+                    : "\(written.count) channel\(written.count == 1 ? "" : "s") written to the TM-D750 and checked."
+                summary += " The radio is restarting, which takes about 12 seconds."
+            }
             modifiedChannels = []
-            statusMessage = "Uploaded to radio at \(portPath)."
+            statusMessage = summary
             progress = nil
-            announceAccessibility("Upload complete.")
+            announceAccessibility(summary)
         } catch {
             errorMessage = error.localizedDescription
             statusMessage = "Upload failed."
@@ -346,6 +447,7 @@ final class RadioStore: ObservableObject {
         do {
             let map = try MemoryMap.load(from: url)
             memoryMap = map
+            d750Baseline = nil
             modifiedChannels = []
             statusMessage = "Loaded \(url.lastPathComponent)."
             announceAccessibility("File loaded.")
@@ -368,6 +470,33 @@ final class RadioStore: ObservableObject {
         }
     }
 
+    // MARK: - Copy TH-D74/D75 channels into a TM-D750 image
+
+    func copyHandheldChannels(from url: URL) {
+        guard let map = memoryMap, map.model == .tmd750 else { return }
+        do {
+            let source = try MemoryMap.load(from: url)
+            guard source.model == .handheld else {
+                errorMessage = "\(url.lastPathComponent) is a TM-D750 file. Choose a TH-D74 or TH-D75 file."
+                return
+            }
+            let result = map.copyChannels(fromHandheld: source)
+            memoryMap = map
+            modifiedChannels.formUnion(result.copied)
+            var parts = ["\(result.copied.count) channel\(result.copied.count == 1 ? "" : "s") copied."]
+            if result.alreadyThere > 0 { parts.append("\(result.alreadyThere) already there.") }
+            if !result.slotInUse.isEmpty { parts.append("\(result.slotInUse.count) skipped because the slot is in use.") }
+            if !result.unsupportedMode.isEmpty {
+                parts.append("\(result.unsupportedMode.count) skipped because the TM-D750 has no sideband or CW.")
+            }
+            if !result.copied.isEmpty { parts.append("Upload to send them to the radio.") }
+            statusMessage = parts.joined(separator: " ")
+            announceAccessibility(statusMessage)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: - Radio Settings
 
     /// Commit an edited channel draft back to the memory map and mark it modified.
@@ -377,7 +506,7 @@ final class RadioStore: ObservableObject {
         statusMessage = "Channel \(channel.number) updated."
         announceAccessibility("Channel \(channel.number) saved.")
 
-        if liveConnected, !channel.empty, !channel.isExtended {
+        if liveConnected, model == .handheld, !channel.empty, !channel.isExtended {
             Task { await liveWriteChannel(channel) }
         }
     }
@@ -394,21 +523,21 @@ final class RadioStore: ObservableObject {
     }
 
     func applyRadioSettings(_ settings: RadioSettings) {
-        guard memoryMap != nil else { return }
+        guard memoryMap?.model == .handheld else { return }
         memoryMap?.setRadioSettings(settings)
         statusMessage = "Radio settings updated."
         announceAccessibility("Radio settings saved to image.")
     }
 
     func applyAPRSSettings(_ settings: APRSSettings) {
-        guard memoryMap != nil else { return }
+        guard memoryMap?.model == .handheld else { return }
         memoryMap?.setAPRSSettings(settings)
         statusMessage = "APRS settings updated."
         announceAccessibility("APRS settings saved to image.")
     }
 
     func applyDSTARSettings(_ settings: DSTARSettings) {
-        guard memoryMap != nil else { return }
+        guard memoryMap?.model == .handheld else { return }
         memoryMap?.setDSTARSettings(settings)
         statusMessage = "D-STAR settings updated."
         announceAccessibility("D-STAR settings saved to image.")
@@ -446,6 +575,7 @@ final class RadioStore: ObservableObject {
             ch.rtone     = entry.ctcssHz > 0 ? entry.ctcssHz : 88.5
             ch.empty     = false
             map.setChannel(ch)
+            modifiedChannels.insert(slot)
             imported += 1
         }
         memoryMap = map

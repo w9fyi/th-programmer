@@ -1,0 +1,361 @@
+// TMD750Tests.swift — TM-D750 channel layout, radio check and programming session
+
+import XCTest
+@testable import TH_Programmer
+
+/// A TM-D750 (or a radio with another identity) on the end of a byte stream.
+private final class FakeRadio: RadioByteStream, @unchecked Sendable {
+    var identity = "ID TM-D750"
+    var firmware = "FV 1.03"
+    var image = Data(repeating: 0xFF, count: TMD750.imageSize)
+    var noise = Data()
+    var corruptWrites = false
+    var failWriteAt: Int?
+    private(set) var writes: [Int] = []
+    private(set) var reads: [Int] = []
+    private(set) var programmingEntered = 0
+    private(set) var exits = 0
+    private(set) var bytesAfterFailure = 0
+    private var programming = false, dead = false
+    private var input = Data(), output = Data()
+
+    var isBluetooth: Bool { false }
+    func open(baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
+    func setBaudRate(_ baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
+    func close() {}
+    func flushInput() { output.removeAll() }
+    func isHealthy() -> Bool { true }
+
+    func write(_ data: Data) throws {
+        if dead { bytesAfterFailure += data.count; return }
+        input.append(data)
+        while step() {}
+    }
+
+    private func step() -> Bool {
+        guard let first = input.first else { return false }
+        if !programming {
+            guard let end = input.firstIndex(of: 0x0D) else { return false }
+            let line = String(decoding: input[input.startIndex..<end], as: UTF8.self)
+            input = Data(input[(end + 1)...])
+            output += noise
+            switch line {
+            case "ID": if !identity.isEmpty { output += Data((identity + "\r").utf8) }
+            case "FV": output += Data((firmware + "\r").utf8)
+            case "0M PROGRAM": programming = true; programmingEntered += 1; output += Data("0M\r".utf8)
+            default: output += Data("?\r".utf8)
+            }
+            return true
+        }
+        switch first {
+        case 0x06: input = Data(input.dropFirst()); output.append(0x06); return true
+        case UInt8(ascii: "E"):
+            input = Data(input.dropFirst()); output.append(0x06); exits += 1; programming = false; return true
+        case UInt8(ascii: "R"):
+            guard input.count >= 5 else { return false }
+            let head = [UInt8](input.prefix(5)); input = Data(input.dropFirst(5))
+            let address = Int(head[1]) << 16 | Int(head[2]) << 8 | Int(head[3])
+            reads.append(address)
+            let page = image.subdata(in: address..<address + 256)
+            if Set(page).count == 1 {
+                output += Data([UInt8(ascii: "Z")] + head[1...] + [page.first!])
+            } else {
+                output += Data([UInt8(ascii: "W")] + head[1...]) + page
+            }
+            return true
+        case UInt8(ascii: "W"):
+            guard input.count >= 261 else { return false }
+            let head = [UInt8](input.prefix(5))
+            var page = input.subdata(in: 5..<261); input = Data(input.dropFirst(261))
+            let address = Int(head[1]) << 16 | Int(head[2]) << 8 | Int(head[3])
+            if failWriteAt == writes.count { dead = true; return false }
+            writes.append(address)
+            if corruptWrites { page[0] ^= 0x55 }
+            image.replaceSubrange(address..<address + 256, with: page)
+            output.append(0x06)
+            return true
+        default: XCTFail("unexpected byte \(first)"); return false
+        }
+    }
+
+    func read(count: Int, timeout: TimeInterval) throws -> Data {
+        guard output.count >= count else { throw SerialError.timeout(output.count, count) }
+        defer { output = Data(output.dropFirst(count)) }
+        return Data(output.prefix(count))
+    }
+    func readAvailable(maxCount: Int, timeout: TimeInterval) throws -> Data {
+        try read(count: min(maxCount, output.count), timeout: timeout)
+    }
+    func readLine(timeout: TimeInterval) throws -> String {
+        guard let end = output.firstIndex(of: 0x0D) else { Thread.sleep(forTimeInterval: min(timeout, 0.02)); return "" }
+        defer { output = Data(output[(end + 1)...]) }
+        return String(decoding: output[output.startIndex..<end], as: UTF8.self)
+    }
+}
+
+final class TMD750Tests: XCTestCase {
+
+    private func blank() -> MemoryMap { MemoryMap(data: Data(repeating: 0xFF, count: TMD750.imageSize), model: .tmd750) }
+
+    private func repeater(_ number: Int, _ name: String = "K5SOC", hz: UInt32 = 146_860_000) -> ChannelMemory {
+        var ch = ChannelMemory(number: number)
+        ch.empty = false; ch.name = name; ch.freq = hz; ch.offset = 600_000
+        ch.duplex = .minus; ch.toneMode = .tone; ch.rtone = 100.0
+        return ch
+    }
+
+    private func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
+
+    // MARK: Channel layout
+
+    func testAnalogRecordBytes() {
+        let map = blank()
+        map.setChannel(repeater(7))
+        let slot = TMD750.slotRanges(7).map { hex(map.raw.subdata(in: $0)) }
+        XCTAssertEqual(slot[0], "05000000")
+        // 146.86 MHz, 0.6 offset, 5 kHz steps, FM, tone + minus, tone 12, defaults
+        XCTAssertEqual(slot[1], "e0e7c008c02709002200820c0800" + "0c" + hex(TMD750.defaultCalls))
+        XCTAssertEqual(slot[2], hex(Data("K5SOC".utf8) + Data(count: 11)))
+    }
+
+    func testRoundTripEveryModeAndBand() {
+        let map = blank()
+        for (i, mode) in TMD750.modes.enumerated() {
+            var ch = repeater(i, "CH \(i)", hz: [118_300_000, 146_520_000, 223_500_000, 441_312_500, 475_000_000][i])
+            ch.mode = mode
+            if mode.isDigital { ch.dvURCall = "CQCQCQ  "; ch.dvRPT1Call = "K5SOC  B"; ch.dvRPT2Call = "K5SOC  G"; ch.dvRepeaterMode = mode == .dr }
+            ch.group = i; ch.skip = i % 2 == 1
+            map.setChannel(ch)
+            var got = map.channel(number: i)
+            XCTAssertEqual(got.mode, mode)
+            XCTAssertEqual(got.freq % UInt32(got.tuningStep * 1000), 0)
+            got.tuningStep = ch.tuningStep; got.splitTuningStep = ch.splitTuningStep; got.narrow = ch.narrow
+            XCTAssertEqual(got, ch)
+        }
+        XCTAssertEqual((0..<5).map { map.usedByte(for: $0) }, [4, 5, 2, 8, 9])
+    }
+
+    func testWritingBackAnUnchangedChannelKeepsEveryByte() {
+        let map = blank()
+        map.setChannel(repeater(3))
+        let ranges = TMD750.slotRanges(3)
+        map.raw[ranges[0].lowerBound + 3] = 0xAA         // bits the app doesn't model
+        map.raw[ranges[1].lowerBound + 12] |= 0xC0
+        map.raw[ranges[1].lowerBound + 10] |= 0x08
+        let before = map.raw
+        map.setChannel(map.channel(number: 3))
+        XCTAssertEqual(map.raw, before)
+
+        var renamed = map.channel(number: 3)
+        renamed.name = "NEW"
+        map.setChannel(renamed)
+        XCTAssertEqual(map.raw.subdata(in: ranges[0]), before.subdata(in: ranges[0]))
+        XCTAssertEqual(map.raw.subdata(in: ranges[1]), before.subdata(in: ranges[1]))
+        XCTAssertEqual(map.channel(number: 3).name, "NEW")
+    }
+
+    func testClearingRestoresTheRadiosEmptyPattern() {
+        let map = blank()
+        map.setChannel(repeater(412))
+        map.setChannel(.empty(number: 412))
+        XCTAssertTrue(map.channel(number: 412).empty)
+        let slot = TMD750.slotRanges(412).map { hex(map.raw.subdata(in: $0)) }
+        XCTAssertEqual(slot[0], "ff0004ff")
+        XCTAssertEqual(slot[1], String(repeating: "ff", count: 15) + hex(TMD750.defaultCalls))
+        XCTAssertEqual(slot[2], String(repeating: "00", count: 16))
+    }
+
+    func testSpecialChannelsAreNeverTouched() {
+        let map = blank(), before = map.raw
+        map.setChannel(repeater(1101))
+        XCTAssertEqual(map.raw, before)
+        XCTAssertTrue(map.channel(number: 1101).empty)
+    }
+
+    func testStepIsChosenToFitTheFrequency() {
+        XCTAssertEqual(TMD750.step(5, fitting: 146_520_000), 5)
+        XCTAssertEqual(TMD750.step(5, fitting: 441_312_500), 12.5)
+        XCTAssertEqual(TMD750.step(5, fitting: 441_306_250), 6.25)
+        XCTAssertEqual(TMD750.step(8.33, fitting: 118_300_000), 8.33)
+        XCTAssertEqual(TMD750.step(9, fitting: 146_520_000), 5)
+    }
+
+    // MARK: Files
+
+    func testFileRoundTripAndModelDetection() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let map = blank()
+        map.setChannel(repeater(1))
+        let url = try ChannelBackups.save(map, in: dir)
+        let loaded = try MemoryMap.load(from: url)
+        XCTAssertEqual(loaded.model, .tmd750)
+        XCTAssertEqual(loaded.raw, map.raw)
+
+        let handheld = dir.appending(path: "a.d75")
+        try MemoryMap().save(to: handheld)
+        XCTAssertEqual(try MemoryMap.load(from: handheld).model, .handheld)
+    }
+
+    // MARK: Copying from a handheld
+
+    func testCopySkipsUsedSlotsAndSideband() {
+        let source = MemoryMap()
+        source.setChannel(repeater(0)); source.setChannel(repeater(1)); source.setChannel(repeater(2))
+        var leftover = repeater(2); leftover.fineStep = 2; source.setChannel(leftover)   // fine tuning is off
+        var ssb = repeater(3); ssb.mode = .usb; source.setChannel(ssb)
+        let map = blank()
+        map.setChannel(repeater(1, "MINE", hz: 147_000_000))
+        map.setChannel(repeater(2))
+        let result = map.copyChannels(fromHandheld: source)
+        XCTAssertEqual(result, ChannelCopyResult(copied: [0], alreadyThere: 1, slotInUse: [1], unsupportedMode: [3]))
+        XCTAssertEqual(map.channel(number: 1).name, "MINE")
+        XCTAssertEqual(map.channel(number: 0).freq, 146_860_000)
+    }
+
+    // MARK: Port choice
+
+    @MainActor
+    func testRadioOnUSBIsChosenOverAPairedHandheld() {
+        let direct = THD75BluetoothLink.pseudoPath(for: "00-11-22-33-44-55")
+        let ports = ["/dev/cu.TH-D75", "/dev/cu.usbmodem0x001", "/dev/cu.usbmodem9", direct]
+        XCTAssertEqual(RadioStore.preferredPort(from: ports, usbRadios: ["/dev/cu.usbmodem9"]), "/dev/cu.usbmodem9")
+        XCTAssertEqual(RadioStore.preferredPort(from: ports), direct, "an unknown USB device is not chosen")
+        XCTAssertEqual(RadioStore.preferredPort(from: ports, usbRadios: ["/dev/cu.gone"]), direct)
+    }
+
+    // MARK: Radio check
+
+    func testIdentityIsFoundAmongOtherLines() throws {
+        let radio = FakeRadio()
+        radio.noise = Data("$GPRMC,1\r\n".utf8)
+        XCTAssertEqual(try RadioIdentity.read(from: radio), .tmd750)
+        radio.identity = "ID TH-D75"
+        XCTAssertEqual(try RadioIdentity.read(from: radio), .handheld)
+    }
+
+    func testUnknownOrSilentRadioIsRefused() {
+        let radio = FakeRadio()
+        for identity in ["", "ID TS-890S"] {
+            radio.identity = identity
+            XCTAssertThrowsError(try RadioIdentity.read(from: radio, attempts: 2, timeout: 0.05)) {
+                XCTAssertEqual($0 as? RadioIdentityError, .noIdentity(identity))
+            }
+        }
+    }
+
+    func testWrongRadioIsRefusedBeforeProgrammingMode() {
+        let radio = FakeRadio()
+        radio.identity = "ID TH-D75"
+        XCTAssertThrowsError(try TMD750Connection(port: radio).download()) {
+            XCTAssertEqual($0 as? RadioIdentityError, .wrongRadio(connected: .handheld, expected: .tmd750))
+        }
+        XCTAssertEqual(radio.programmingEntered, 0)
+        XCTAssertThrowsError(try RadioIdentity.require(.handheld, on: FakeRadio()))
+    }
+
+    func testUntestedFirmwareIsRefused() {
+        let radio = FakeRadio()
+        radio.firmware = "FV 2.00"
+        XCTAssertThrowsError(try TMD750Connection(port: radio).download()) {
+            XCTAssertEqual($0 as? TMD750Error, .untestedFirmware("2.00"))
+        }
+        XCTAssertEqual(radio.programmingEntered, 0)
+    }
+
+    // MARK: Session
+
+    func testDownloadReadsOnlyTheChannelAreaAndExits() throws {
+        let radio = FakeRadio(), source = blank()
+        source.setChannel(repeater(500)); radio.image = source.raw
+        let map = try TMD750Connection(port: radio).download()
+        XCTAssertEqual(map.channel(number: 500), source.channel(number: 500))
+        XCTAssertTrue(radio.reads.allSatisfy { a in TMD750.readRanges.contains { $0.contains(a) } })
+        XCTAssertEqual(radio.exits, 1)
+        XCTAssertTrue(radio.writes.isEmpty)
+    }
+
+    func testUploadWritesOnlyTheEditedChannel() throws {
+        let radio = FakeRadio()
+        radio.image = Data((0..<TMD750.imageSize).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ $0 >> 8) })
+        let original = radio.image
+        let map = try TMD750Connection(port: radio).download()
+        let baseline = map.raw
+        map.setChannel(repeater(20))
+        var saved: Data?
+        let written = try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { saved = $0.raw })
+        XCTAssertEqual(written, [20])
+        XCTAssertEqual(saved, baseline)
+        var expected = original
+        for range in TMD750.slotRanges(20) { expected.replaceSubrange(range, with: map.raw.subdata(in: range)) }
+        XCTAssertEqual(radio.image, expected)
+        XCTAssertEqual(radio.writes.last, 0x2000, "the used flag goes last")
+        XCTAssertEqual(radio.exits, 2)
+    }
+
+    func testUploadWithNoChangesWritesNothing() throws {
+        let radio = FakeRadio()
+        let map = try TMD750Connection(port: radio).download()
+        let written = try TMD750Connection(port: radio).upload(map, baseline: map.raw, backup: { _ in XCTFail("no backup needed") })
+        XCTAssertEqual(written, [])
+        XCTAssertTrue(radio.writes.isEmpty)
+    }
+
+    func testChangeMadeOnTheRadioIsNotOverwritten() throws {
+        let radio = FakeRadio()
+        let map = try TMD750Connection(port: radio).download()
+        let baseline = map.raw
+        let onRadio = MemoryMap(data: radio.image, model: .tmd750)
+        onRadio.setChannel(repeater(5, "RADIO")); onRadio.setChannel(repeater(6, "RADIO"))
+        radio.image = onRadio.raw
+
+        map.setChannel(repeater(5, "MAC"))
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in })) {
+            XCTAssertEqual($0 as? TMD750Error, .changedOnRadio([5]))
+        }
+        XCTAssertTrue(radio.writes.isEmpty)
+
+        // An unrelated edit goes through and leaves the radio's own change alone.
+        map.raw = baseline
+        map.setChannel(repeater(8, "MAC"))
+        XCTAssertEqual(try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in }), [8])
+        XCTAssertEqual(MemoryMap(data: radio.image, model: .tmd750).channel(number: 6).name, "RADIO")
+    }
+
+    func testNothingIsWrittenIfTheBackupFailsOrAFrequencyIsOutOfRange() throws {
+        struct Full: Error {}
+        let radio = FakeRadio()
+        let map = blank()
+        map.setChannel(repeater(0))
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in throw Full() }))
+        map.setChannel(repeater(0, hz: 927_000_000))
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in })) {
+            XCTAssertEqual($0 as? TMD750Error, .frequencyOutOfRange([0]))
+        }
+        XCTAssertTrue(radio.writes.isEmpty)
+        XCTAssertEqual(radio.exits, 2)
+    }
+
+    func testBadStoreIsReportedAndTheSessionStillEnds() {
+        let radio = FakeRadio()
+        radio.corruptWrites = true
+        let map = blank()
+        map.setChannel(repeater(0))
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in })) {
+            guard case .verifyFailed = $0 as? TMD750Error else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(radio.exits, 1)
+    }
+
+    func testLostContactSendsNothingMoreAndLeavesTheSlotUnused() {
+        let radio = FakeRadio()
+        radio.failWriteAt = 1
+        let map = blank()
+        map.setChannel(repeater(0))
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in })) {
+            guard case .lostSync = $0 as? TMD750Error else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(radio.bytesAfterFailure, 0)
+        XCTAssertTrue(MemoryMap(data: radio.image, model: .tmd750).channel(number: 0).empty)
+    }
+}

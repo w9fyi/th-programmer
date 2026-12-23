@@ -158,6 +158,78 @@ final class ChannelMemoryTests: XCTestCase {
         XCTAssertEqual(ch2.name.trimmingCharacters(in: .whitespaces), "TEST")
     }
 
+    // MARK: - Bit order, checked against bytes a TH-D75 stored
+
+    /// Put bytes 8 to 14 of a channel record, as read from a radio, into channel 0.
+    private func mapWithRecord(freq: UInt32, _ bytes: [UInt8]) -> MemoryMap {
+        let map = MemoryMap()
+        map.raw[FLAGS_OFFSET] = 0x00
+        map.raw[FLAGS_OFFSET + 1] = 0x00
+        map.raw[FLAGS_OFFSET + 2] = 0x00
+        for i in 0..<MEMORY_STRUCT_SIZE { map.raw[MEMORIES_OFFSET + i] = 0x00 }
+        for i in 0..<4 { map.raw[MEMORIES_OFFSET + i] = UInt8((freq >> (8 * UInt32(i))) & 0xFF) }
+        for (i, b) in bytes.enumerated() { map.raw[MEMORIES_OFFSET + 8 + i] = b }
+        return map
+    }
+
+    func testDecodesMinusShiftWithCTCSS() {
+        // A 146.86 MHz repeater: minus shift, CTCSS.
+        let ch = mapWithRecord(freq: 146_860_000, [0x00, 0x00, 0x42, 0x17, 0x17, 0x00, 0x0C]).channel(number: 0)
+        XCTAssertEqual(ch.duplex, .minus)
+        XCTAssertEqual(ch.toneMode, .tsql)
+        XCTAssertEqual(ch.mode, .fm)
+    }
+
+    func testDecodesPlusShiftWithTone() {
+        let ch = mapWithRecord(freq: 441_875_000, [0x00, 0x00, 0x81, 0x08, 0x08, 0x00, 0x0C]).channel(number: 0)
+        XCTAssertEqual(ch.duplex, .plus)
+        XCTAssertEqual(ch.toneMode, .tone)
+    }
+
+    func testDecodesCrossTone() {
+        let ch = mapWithRecord(freq: 145_110_000, [0x00, 0x00, 0x12, 0x0D, 0x08, 0x00, 0x3C]).channel(number: 0)
+        XCTAssertEqual(ch.duplex, .minus)
+        XCTAssertEqual(ch.toneMode, .cross)
+        XCTAssertEqual(ch.crossMode, .toneTone)
+        XCTAssertEqual(ch.digSquelch, 0)
+    }
+
+    func testDecodesDSTARRepeater() {
+        let ch = mapWithRecord(freq: 443_400_000, [0x00, 0x70, 0x01, 0x08, 0x08, 0x00, 0x08]).channel(number: 0)
+        XCTAssertTrue(ch.mode.isDigital)
+        XCTAssertTrue(ch.dvRepeaterMode)
+        XCTAssertEqual(ch.duplex, .plus)
+    }
+
+    func testDecodesTuningStepFromHighBits() {
+        // The factory 220 MHz CALL channel: 20 kHz steps.
+        let ch = mapWithRecord(freq: 223_500_000, [0x77, 0x00, 0x00, 0x08, 0x08, 0x00, 0x0C]).channel(number: 0)
+        XCTAssertEqual(ch.tuningStep, 20.0)
+        XCTAssertEqual(ch.splitTuningStep, 20.0)
+    }
+
+    func testEncodesTheBytesTheRadioStored() {
+        let records: [[UInt8]] = [
+            [0x00, 0x00, 0x42, 0x17, 0x17, 0x00, 0x0C],
+            [0x00, 0x00, 0x81, 0x08, 0x08, 0x00, 0x0C],
+            [0x00, 0x00, 0x12, 0x0D, 0x08, 0x00, 0x3C],
+            [0x00, 0x00, 0x22, 0x08, 0x08, 0x04, 0x0C],
+            [0x00, 0x70, 0x01, 0x08, 0x08, 0x00, 0x08],
+            [0x77, 0x00, 0x00, 0x08, 0x08, 0x00, 0x0C],
+        ]
+        for record in records {
+            let map = mapWithRecord(freq: 146_000_000, record)
+            map.setChannel(map.channel(number: 0))
+            XCTAssertEqual([UInt8](map.raw[(MEMORIES_OFFSET + 8)..<(MEMORIES_OFFSET + 15)]), record)
+        }
+    }
+
+    func testEditKeepsTheReverseBit() {
+        let map = mapWithRecord(freq: 146_860_000, [0x00, 0x00, 0x4A, 0x17, 0x17, 0x00, 0x0C])
+        map.setChannel(map.channel(number: 0))
+        XCTAssertEqual(map.raw[MEMORIES_OFFSET + 10], 0x4A)
+    }
+
     func testSetChannelEmptyFlagPersists() {
         let map = MemoryMap()
         var ch = ChannelMemory(number: 5)

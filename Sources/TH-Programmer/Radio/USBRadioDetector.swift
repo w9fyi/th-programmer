@@ -19,6 +19,9 @@ final class USBRadioDetector: @unchecked Sendable {
 
     /// Called on the main thread when a matching radio is confirmed.
     var onDetected: ((DetectedRadio) -> Void)?
+    /// Called on the main thread as soon as a Kenwood radio is plugged in,
+    /// before it has answered (it may still be starting up).
+    var onAdded: (() -> Void)?
     /// Called on the main thread when any USB serial port disappears
     /// (caller should re-scan available ports).
     var onRemoved: (() -> Void)?
@@ -81,6 +84,22 @@ final class USBRadioDetector: @unchecked Sendable {
         }
     }
 
+    /// Ports of supported Kenwood radios plugged in by USB right now, found by
+    /// USB product name without opening anything.
+    static func connectedRadioPorts() -> [String] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(
+            kIOMainPortDefault, IOServiceMatching(kIOSerialBSDServiceValue), &iterator
+        ) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var ports: [String] = []
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            if let path = calloutPath(from: service), isKenwoodRadio(service) { ports.append(path) }
+            IOObjectRelease(service)
+        }
+        return ports
+    }
+
     // MARK: - IOKit callbacks
 
     private func handleAdded(_ iterator: io_iterator_t) {
@@ -104,9 +123,10 @@ final class USBRadioDetector: @unchecked Sendable {
         var service = IOIteratorNext(iterator)
         while service != 0 {
             if probe,
-               let path = calloutPath(from: service),
+               let path = Self.calloutPath(from: service),
                path.contains("usbmodem"),
-               isKenwoodRadio(service) {
+               Self.isKenwoodRadio(service) {
+                DispatchQueue.main.async { self.onAdded?() }
                 probePort(path)
             }
             IOObjectRelease(service)
@@ -116,7 +136,7 @@ final class USBRadioDetector: @unchecked Sendable {
 
     // MARK: - IOKit helpers
 
-    private func calloutPath(from service: io_object_t) -> String? {
+    private static func calloutPath(from service: io_object_t) -> String? {
         guard let val = IORegistryEntryCreateCFProperty(
             service, kIOCalloutDeviceKey as CFString, kCFAllocatorDefault, 0
         ) else { return nil }
@@ -124,9 +144,9 @@ final class USBRadioDetector: @unchecked Sendable {
     }
 
     /// Returns true only if the IOKit service's USB product name contains
-    /// a Kenwood TH-D74 or TH-D75 identifier. Searches up the parent chain
+    /// a Kenwood TH-D74, TH-D75 or TM-D750 identifier. Searches up the parent chain
     /// so we never open a port that belongs to a different USB device.
-    private func isKenwoodRadio(_ service: io_object_t) -> Bool {
+    private static func isKenwoodRadio(_ service: io_object_t) -> Bool {
         guard let val = IORegistryEntrySearchCFProperty(
             service, kIOServicePlane,
             "USB Product Name" as CFString,
@@ -136,6 +156,7 @@ final class USBRadioDetector: @unchecked Sendable {
         let name = (val as? String)?.lowercased() ?? ""
         return name.contains("th-d74") || name.contains("th-d75")
             || name.contains("thd74") || name.contains("thd75")
+            || name.contains("tm-d750") || name.contains("tm_d750")
     }
 
     // MARK: - ID probe
@@ -192,6 +213,7 @@ final class USBRadioDetector: @unchecked Sendable {
             let model: String?
             if      response.contains("TH-D75") { model = "TH-D75" }
             else if response.contains("TH-D74") { model = "TH-D74" }
+            else if response.contains("TM-D750") { model = "TM-D750" }
             else                                { model = nil }
 
             if let model {

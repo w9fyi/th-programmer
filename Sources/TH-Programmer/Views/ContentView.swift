@@ -43,15 +43,15 @@ struct ContentView: View {
                         .tabItem { Label("Memories", systemImage: Tab.memories.icon) }
                         .tag(Tab.memories)
 
-                    CallChannelView()
+                    HandheldOnly(feature: "Call channels") { CallChannelView() }
                         .tabItem { Label("Call Channels", systemImage: Tab.callChannels.icon) }
                         .tag(Tab.callChannels)
 
-                    ScanEdgeView()
+                    HandheldOnly(feature: "Scan edges") { ScanEdgeView() }
                         .tabItem { Label("Scan Edges", systemImage: Tab.scanEdges.icon) }
                         .tag(Tab.scanEdges)
 
-                    WeatherChannelView()
+                    HandheldOnly(feature: "Weather channels") { WeatherChannelView() }
                         .tabItem { Label("Weather", systemImage: Tab.weather.icon) }
                         .tag(Tab.weather)
 
@@ -67,7 +67,7 @@ struct ContentView: View {
                         .tabItem { Label("Reflector", systemImage: Tab.reflector.icon) }
                         .tag(Tab.reflector)
                 }
-                .navigationTitle("TH-D75 — \(selectedTab.title)")
+                .navigationTitle("\(store.model == .tmd750 ? "TM-D750" : "TH-D75") — \(selectedTab.title)")
                 .toolbar { globalToolbar }
             }
 
@@ -87,6 +87,18 @@ struct ContentView: View {
         }, message: {
             Text(store.errorMessage ?? "")
         })
+        .confirmationDialog(
+            "Replace the TM-D750’s channels with this file?",
+            isPresented: $store.confirmingFileUpload,
+            titleVisibility: .visible
+        ) {
+            Button("Replace Channels", role: .destructive) {
+                Task { await store.uploadToRadio(confirmed: true) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Channels that are on the radio but not in the file will be cleared. A backup is saved first.")
+        }
         .sheet(isPresented: $store.showingRepeaterBook) {
             RepeaterBookView()
                 .environmentObject(store)
@@ -122,7 +134,7 @@ struct ContentView: View {
             }
             .disabled(store.portPath.isEmpty || store.isBusy)
             .accessibilityLabel("Download memory from radio")
-            .accessibilityHint("Reads all channels from the TH-D75 via USB or Bluetooth")
+            .accessibilityHint("Reads all channels from the connected radio")
             .help("Download from radio")
 
             Button {
@@ -132,7 +144,9 @@ struct ContentView: View {
             }
             .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
             .accessibilityLabel("Upload memory to radio")
-            .accessibilityHint("Writes all channels to the TH-D75 via USB or Bluetooth")
+            .accessibilityHint(store.model == .tmd750
+                ? "Backs up the TM-D750, then writes the channels you changed"
+                : "Writes all channels to the TH-D75 via USB or Bluetooth")
             .help("Upload to radio")
 
             Divider()

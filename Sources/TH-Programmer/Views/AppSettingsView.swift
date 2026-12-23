@@ -9,13 +9,13 @@ struct AppSettingsView: View {
             CommunicationSettingsView()
                 .tabItem { Label("Communication", systemImage: "cable.connector") }
 
-            RadioSettingsTabContent()
+            HandheldOnly(feature: "Radio settings") { RadioSettingsTabContent() }
                 .tabItem { Label("Radio", systemImage: "radio") }
 
-            APRSSettingsView()
+            HandheldOnly(feature: "APRS settings") { APRSSettingsView() }
                 .tabItem { Label("APRS", systemImage: "location.circle") }
 
-            DSTARSettingsView()
+            HandheldOnly(feature: "D-STAR settings") { DSTARSettingsView() }
                 .tabItem { Label("D-STAR", systemImage: "dot.radiowaves.left.and.right") }
         }
         .frame(minWidth: 600, minHeight: 480)
