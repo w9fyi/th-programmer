@@ -44,6 +44,10 @@ final class RadioStore: ObservableObject {
 
     // MARK: - Live CAT state
     @Published private(set) var liveConnected = false
+
+    /// The hotspot list last read, and the kind of radio it came from.
+    @Published private(set) var hotspots: [Hotspot] = []
+    @Published private(set) var hotspotSource: RadioModel?
     @Published private(set) var liveState: LiveRadioState?
     @Published var showingLiveControl = false
 
@@ -360,6 +364,67 @@ final class RadioStore: ObservableObject {
             statusMessage = "Download failed."
             progress = nil
         }
+        isBusy = false
+    }
+
+    // MARK: - Hotspots
+
+    func readHotspots() async {
+        await runHotspotSession("Reading hotspots failed.") { port, model, onProgress in
+            let list: HotspotList
+            switch model {
+            case .handheld: list = try await THD75Connection.asyncReadHotspots(portPath: port, onProgress: onProgress)
+            case .tmd750:
+                list = try await self.withRestart(of: port) {
+                    try await TMD750Connection.asyncReadHotspots(portPath: port, onProgress: onProgress)
+                }
+            }
+            self.hotspots = list.hotspots
+            self.hotspotSource = model
+            let count = list.hotspots.count
+            return "\(count == 0 ? "No" : String(count)) hotspot\(count == 1 ? "" : "s") found on the \(model.displayName)."
+                + (model == .tmd750 ? " The radio is restarting." : "")
+        }
+    }
+
+    func addHotspotsToD750() async {
+        let hotspots = hotspots
+        await runHotspotSession("Adding hotspots failed.") { port, model, onProgress in
+            guard model == .tmd750 else { throw RadioIdentityError.wrongRadio(connected: model, expected: .tmd750) }
+            let added = try await self.withRestart(of: port) {
+                try await TMD750Connection.asyncAddHotspots(
+                    portPath: port, hotspots: hotspots,
+                    backup: { _ = try ChannelBackups.save(hotspotPages: $0) }, onProgress: onProgress)
+            }
+            return (added.isEmpty
+                ? "The TM-D750 already had these hotspots. Nothing was written."
+                : "\(added.count) hotspot\(added.count == 1 ? "" : "s") added to the TM-D750 and checked.")
+                + " The radio is restarting."
+        }
+    }
+
+    private func runHotspotSession(
+        _ failure: String,
+        _ body: (String, RadioModel, @escaping @Sendable (CloneProgress) -> Void) async throws -> String
+    ) async {
+        guard !portPath.isEmpty, !isBusy else { return }
+        isBusy = true
+        progress = CloneProgress(message: "Connecting…", current: 0, total: 1)
+        errorMessage = nil
+        do {
+            let port = portPath   // the selection may change while this runs
+            let summary = try await body(port, try await identifyRadio(on: port)) { [weak self] p in
+                Task { @MainActor [weak self] in
+                    if self?.isBusy == true { self?.progress = p }
+                }
+            }
+            statusMessage = summary
+            announceAccessibility(summary)
+        } catch {
+            errorMessage = error.localizedDescription
+            statusMessage = failure
+        }
+        progress = nil
         isBusy = false
     }
 

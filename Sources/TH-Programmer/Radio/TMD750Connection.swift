@@ -98,6 +98,42 @@ final class TMD750Connection: @unchecked Sendable {
         }
     }
 
+    func readHotspots(progress: ((CloneProgress) -> Void)? = nil) throws -> HotspotList {
+        try session { try HotspotList(pages: try readHotspotPages(progress)) }
+    }
+
+    /// Add the hotspots the radio doesn't have yet, and return those added.
+    /// `backup` receives the stored list first; if it throws, nothing is written.
+    func addHotspots(_ hotspots: [Hotspot], backup: (Data) throws -> Void,
+                     progress: ((CloneProgress) -> Void)? = nil) throws -> [Hotspot] {
+        try session {
+            let current = try readHotspotPages(progress)
+            let (added, steps) = try HotspotList(pages: current).adding(hotspots)
+            guard !added.isEmpty else { return [] }
+            try backup(current)
+            var stored = current
+            for step in steps {
+                for offset in stride(from: 0, to: step.count, by: 256) {
+                    let page = step.subdata(in: offset..<offset + 256)
+                    guard page != stored.subdata(in: offset..<offset + 256) else { continue }
+                    try writePage(HotspotList.addresses.lowerBound + offset, page)
+                }
+                stored = step
+            }
+            return added
+        }
+    }
+
+    private func readHotspotPages(_ progress: ((CloneProgress) -> Void)?) throws -> Data {
+        let addresses = Array(stride(from: HotspotList.addresses.lowerBound, to: HotspotList.addresses.upperBound, by: 256))
+        var pages = Data()
+        for (done, address) in addresses.enumerated() {
+            pages += try readPage(address)
+            progress?(CloneProgress(message: "Reading hotspots", current: done + 1, total: addresses.count))
+        }
+        return pages
+    }
+
     // MARK: - Session
 
     private func session<T>(_ body: () throws -> T) throws -> T {
@@ -173,8 +209,9 @@ final class TMD750Connection: @unchecked Sendable {
     // MARK: - Pages
 
     private static func header(_ letter: Character, _ address: Int) -> Data {
-        precondition(address % 256 == 0 && TMD750.readRanges.contains { $0.contains(address) },
-                     "Address outside the TM-D750 channel area")
+        precondition(address % 256 == 0
+                        && (TMD750.readRanges.contains { $0.contains(address) } || HotspotList.addresses.contains(address)),
+                     "Address outside the TM-D750 channel and hotspot areas")
         return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF), 0, 0])
     }
 
@@ -268,6 +305,19 @@ extension TMD750Connection {
     static func asyncDownload(portPath: String, onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> MemoryMap {
         try await Task.detached(priority: .userInitiated) {
             try TMD750Connection(portPath: portPath).download(progress: onProgress)
+        }.value
+    }
+
+    static func asyncReadHotspots(portPath: String, onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> HotspotList {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(portPath: portPath).readHotspots(progress: onProgress)
+        }.value
+    }
+
+    static func asyncAddHotspots(portPath: String, hotspots: [Hotspot], backup: @escaping @Sendable (Data) throws -> Void,
+                                 onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> [Hotspot] {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(portPath: portPath).addHotspots(hotspots, backup: backup, progress: onProgress)
         }.value
     }
 

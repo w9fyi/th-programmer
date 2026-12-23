@@ -407,4 +407,115 @@ final class TMD750Tests: XCTestCase {
         XCTAssertFalse(BluetoothManager.usesDirectLink(name: "TH-D75", isConnected: false))
         XCTAssertTrue(BluetoothManager.usesDirectLink(name: "TH-D75", isConnected: true))
     }
+
+    // MARK: - Hotspots
+
+    private static let emptyRecord: Data = {
+        var record = Data(repeating: 0, count: 48)
+        record += Data(repeating: 0xFF, count: 8)
+        record += Data(repeating: 0, count: 8)
+        record += Data([0xFB]) + Data(repeating: 0xFF, count: 9)
+        record += Data([0x00, 0xF0, 0xFF, 0xFF, 0xFF, 0xFF])
+        return record
+    }()
+
+    private func hotspotPages(_ records: [Int: Data] = [:], first: UInt8 = 0xFF, last: UInt8 = 0xFF) -> Data {
+        var pages = Data(repeating: 0xFF, count: 0xA00)
+        for slot in 0..<30 {
+            let start = slot / 3 * 256 + slot % 3 * 80
+            pages.replaceSubrange(start..<start + 80, with: records[slot] ?? Self.emptyRecord)
+        }
+        if first != 0xFF { pages.replaceSubrange(0x9F0..<0x9F4, with: [first, 0, last, 0]) }
+        return pages
+    }
+
+    /// Laid out as a TH-D75 stored it.
+    private func hotspotRecord(_ name: String, hz: UInt32 = 439_025_000, previous: UInt16 = 0xFFFF, next: UInt16 = 0xFFFF) -> Data {
+        var record = Data()
+        let texts: [(String, Int)] = [(name, 16), ("home", 16), ("N0CALL", 8), ("N0CALL G", 8)]
+        for (text, size) in texts {
+            record += Data(text.utf8)
+            record += Data(repeating: 0, count: size - text.utf8.count)
+        }
+        withUnsafeBytes(of: hz.littleEndian) { record.append(contentsOf: $0) }
+        record.append(Data(repeating: 0, count: 4))
+        record.append(Data(repeating: 0xFF, count: 8))
+        let tail: [UInt8] = [0, 0, 0x24, 0, 0, 0, 0, 0, 0, 0, 0, 0x0E]
+        record.append(contentsOf: tail)
+        withUnsafeBytes(of: previous.littleEndian) { record.append(contentsOf: $0) }
+        withUnsafeBytes(of: next.littleEndian) { record.append(contentsOf: $0) }
+        return record
+    }
+
+    private func fakeRadio(hotspots: Data) -> FakeRadio {
+        let radio = FakeRadio()
+        radio.image.replaceSubrange(HotspotList.addresses, with: hotspots)
+        return radio
+    }
+
+    func testAHotspotIsReadAndAddedToAnEmptyTMD750() throws {
+        let source = try HotspotList(pages: hotspotPages([0: hotspotRecord("shed")], first: 0, last: 0))
+        XCTAssertEqual(source.hotspots.map(\.name), ["shed"])
+        XCTAssertEqual(source.hotspots[0].subName, "home")
+        XCTAssertEqual(source.hotspots[0].rpt1, "N0CALL")
+        XCTAssertEqual(source.hotspots[0].rpt2, "N0CALL G")
+        XCTAssertEqual(source.hotspots[0].frequency, 439_025_000)
+
+        let radio = fakeRadio(hotspots: hotspotPages())
+        let before = radio.image
+        var saved: Data?
+        let added = try TMD750Connection(port: radio).addHotspots(source.hotspots, backup: { saved = $0 })
+        XCTAssertEqual(added.count, 1)
+        XCTAssertEqual(saved, hotspotPages())
+        XCTAssertEqual(radio.writes, [0x49400, 0x49D00], "the record goes in before the list points at it")
+        XCTAssertEqual(radio.image.subdata(in: HotspotList.addresses), source.pages)
+        XCTAssertEqual(radio.image.prefix(0x49400), before.prefix(0x49400))
+        XCTAssertEqual(radio.image.suffix(from: 0x49E00), before.suffix(from: 0x49E00))
+        XCTAssertEqual(radio.exits, 1)
+    }
+
+    func testNewHotspotsFollowTheOnesAlreadyThere() throws {
+        let radio = fakeRadio(hotspots: hotspotPages([4: hotspotRecord("a", next: 0), 0: hotspotRecord("b", previous: 4)], first: 4, last: 0))
+        let new = try HotspotList(pages: hotspotPages(
+            [0: hotspotRecord("b", next: 1), 1: hotspotRecord("c", previous: 0, next: 2), 2: hotspotRecord("d", previous: 1)], first: 0, last: 2)).hotspots
+        let added = try TMD750Connection(port: radio).addHotspots(new, backup: { _ in })
+        XCTAssertEqual(added.map(\.name), ["c", "d"])
+        let list = try HotspotList(pages: radio.image.subdata(in: HotspotList.addresses))
+        XCTAssertEqual(list.hotspots.map(\.name), ["a", "b", "c", "d"])
+
+        let writes = radio.writes.count
+        XCTAssertEqual(try TMD750Connection(port: radio).addHotspots(new, backup: { _ in XCTFail("nothing to back up") }), [])
+        XCTAssertEqual(radio.writes.count, writes)
+    }
+
+    func testNothingIsWrittenWhenAHotspotCannotBeAdded() throws {
+        let new = try HotspotList(pages: hotspotPages([0: hotspotRecord("x")], first: 0, last: 0)).hotspots
+        var full: [Int: Data] = [:]
+        for slot in 0..<30 {
+            let previous: UInt16 = slot == 0 ? 0xFFFF : UInt16(slot - 1)
+            let next: UInt16 = slot == 29 ? 0xFFFF : UInt16(slot + 1)
+            full[slot] = hotspotRecord("h\(slot)", previous: previous, next: next)
+        }
+        let high = try HotspotList(pages: hotspotPages([0: hotspotRecord("y", hz: 1_290_000_000)], first: 0, last: 0)).hotspots
+        let cases: [(Data, [Hotspot], HotspotListError)] = [
+            (hotspotPages(full, first: 0, last: 29), new, HotspotListError.full(room: 0, needed: 1)),
+            (hotspotPages(), high, .outOfRange("y")),
+            (hotspotPages([3: hotspotRecord("lost")]), new, .damaged),
+            (hotspotPages([0: hotspotRecord("loop", next: 0)], first: 0, last: 0), new, .damaged),
+            (Data(repeating: 0, count: 0xA00), new, .damaged),
+        ]
+        for (pages, hotspots, expected) in cases {
+            let radio = fakeRadio(hotspots: pages)
+            XCTAssertThrowsError(try TMD750Connection(port: radio).addHotspots(hotspots, backup: { _ in })) {
+                XCTAssertEqual($0 as? HotspotListError, expected)
+            }
+            XCTAssertEqual(radio.writes, [])
+            XCTAssertEqual(radio.exits, 1)
+        }
+
+        struct NoRoom: Error {}
+        let radio = fakeRadio(hotspots: hotspotPages())
+        XCTAssertThrowsError(try TMD750Connection(port: radio).addHotspots(new, backup: { _ in throw NoRoom() }))
+        XCTAssertEqual(radio.writes, [])
+    }
 }

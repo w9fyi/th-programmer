@@ -339,18 +339,7 @@ final class THD75Connection: @unchecked Sendable {
     ///   4. Send 'E' when done.
     ///   No handshake byte is sent before block I/O.
     func download(progress: ((CloneProgress) -> Void)? = nil) throws -> MemoryMap {
-        // ── Ready byte ───────────────────────────────────────────────────────
-        // After SET_LINE_CODING the radio sends one byte to signal it is ready
-        // for R commands. CHIRP discards it without checking. We use
-        // readAvailable() so we don't block if the byte was already consumed or
-        // if the radio sends more than one byte here.
-        // Kept short over USB: see readCloneEcho(from:timeout:).
-        let readyBytes = (try? port.readAvailable(maxCount: 16, timeout: isBluetooth ? 0.5 : 0.1)) ?? Data()
-        if readyBytes.isEmpty {
-            THD75Log.note("ready bytes: none received (proceeding anyway)")
-        } else {
-            THD75Log.log("ready bytes (discarded)", readyBytes)
-        }
+        discardReadyBytes()
 
         // ── Block loop ───────────────────────────────────────────────────────
         var raw = Data(capacity: Self.protoImageSize)
@@ -374,6 +363,34 @@ final class THD75Connection: @unchecked Sendable {
             raw = raw.prefix(Self.protoImageSize)
         }
         return MemoryMap(data: raw)
+    }
+
+    /// Read the hotspot list, which lies beyond the part `download` covers.
+    func readHotspots(progress: ((CloneProgress) -> Void)? = nil) throws -> HotspotList {
+        discardReadyBytes()
+        let blocks = HotspotList.addresses.lowerBound / 256..<HotspotList.addresses.upperBound / 256
+        var pages = Data()
+        for block in blocks {
+            pages += try readBlock(block)
+            progress?(CloneProgress(message: "Reading hotspots", current: block - blocks.lowerBound + 1, total: blocks.count))
+        }
+        try port.write(Data([UInt8(ascii: "E")]))
+        return try HotspotList(pages: pages)
+    }
+
+    private func discardReadyBytes() {
+        // ── Ready byte ───────────────────────────────────────────────────────
+        // After SET_LINE_CODING the radio sends one byte to signal it is ready
+        // for R commands. CHIRP discards it without checking. We use
+        // readAvailable() so we don't block if the byte was already consumed or
+        // if the radio sends more than one byte here.
+        // Kept short over USB: see readCloneEcho(from:timeout:).
+        let readyBytes = (try? port.readAvailable(maxCount: 16, timeout: isBluetooth ? 0.5 : 0.1)) ?? Data()
+        if readyBytes.isEmpty {
+            THD75Log.note("ready bytes: none received (proceeding anyway)")
+        } else {
+            THD75Log.log("ready bytes (discarded)", readyBytes)
+        }
     }
 
     // MARK: - Upload
@@ -541,6 +558,18 @@ extension THD75Connection {
                 }
             }
         }
+    }
+
+    static func asyncReadHotspots(
+        portPath: String,
+        onProgress: @escaping @Sendable (CloneProgress) -> Void
+    ) async throws -> HotspotList {
+        try await Task.detached(priority: .userInitiated) {
+            let conn = THD75Connection(portPath: portPath)
+            defer { conn.close() }
+            try conn.open()
+            return try conn.readHotspots(progress: onProgress)
+        }.value
     }
 
     /// Open + upload on a background thread.

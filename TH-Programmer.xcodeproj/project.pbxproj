@@ -35,6 +35,7 @@
 		34843841A9AC2245E27A2C31 /* quantize.c in Sources */ = {isa = PBXBuildFile; fileRef = 407A601752BDBC2BA354C796 /* quantize.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		37F1DFA731497825E3EE7FB3 /* TMD750Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F46A1EDA7DB2695C837D164E /* TMD750Tests.swift */; };
 		3FDE74512FEF21B01AFDC380 /* HotspotView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48199DA4CFE7A72EF57D497 /* HotspotView.swift */; };
+		409A08EE6C093139BFAE438A /* HotspotList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 531B623E89FA28B9D2FBD464 /* HotspotList.swift */; };
 		41AC195A582C5F5994C79DA2 /* AMBECodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278BDC1B1B7C1E652732CF4E /* AMBECodec.swift */; };
 		435809C07347CE9A782CEF25 /* ambe3600x2400.c in Sources */ = {isa = PBXBuildFile; fileRef = 33ADF2DFB160B97F2243BC2B /* ambe3600x2400.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		45BD05B824C5EDE144D6F634 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F2286E8053D4DDD65939EF7 /* AudioDeviceManager.swift */; };
@@ -179,6 +180,7 @@
 		4C8B72BB1C77366F5F3258AD /* ambe3600x2450.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe3600x2450.c; sourceTree = "<group>"; };
 		4CF1ED748E3BCEEE73D70E56 /* GatewayMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayMode.swift; sourceTree = "<group>"; };
 		51CFF7DC002B72A26E0E4875 /* HandheldOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldOnly.swift; sourceTree = "<group>"; };
+		531B623E89FA28B9D2FBD464 /* HotspotList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotspotList.swift; sourceTree = "<group>"; };
 		54442BEB7969A269ECC7E734 /* TH-ProgrammerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "TH-ProgrammerTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5B823F44FEC4517F9EDA8D29 /* pitch_est.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pitch_est.h; sourceTree = "<group>"; };
 		5B8678FC9DBB005AF2F3D095 /* AnnouncementPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementPlayer.swift; sourceTree = "<group>"; };
@@ -446,6 +448,7 @@
 				9209B21CA2A445E671DDEE4B /* ChannelMemory.swift */,
 				4CF1ED748E3BCEEE73D70E56 /* GatewayMode.swift */,
 				3370B543091F9AD67A31CB9E /* HeardStation.swift */,
+				531B623E89FA28B9D2FBD464 /* HotspotList.swift */,
 				3999E29455D13C2A7E92C142 /* MemoryMap.swift */,
 				3223836CB9EB7EEB6DEEE2DD /* RadioConstants.swift */,
 				3CDFF46625172D2306972B25 /* RadioModel.swift */,
@@ -633,6 +636,7 @@
 				75BD8B9E5A30F4C6FD5E00C6 /* GatewayMode.swift in Sources */,
 				CEF662526CB5DD6E5EBF4201 /* HandheldOnly.swift in Sources */,
 				5E4136534F1AD0CCAC2B1143 /* HeardStation.swift in Sources */,
+				409A08EE6C093139BFAE438A /* HotspotList.swift in Sources */,
 				3FDE74512FEF21B01AFDC380 /* HotspotView.swift in Sources */,
 				9B336A7FC8532B3FA18A50A6 /* LiveControlSheet.swift in Sources */,
 				DF7A1ADDF6C487DA0415F2B1 /* MMDVMBridge.swift in Sources */,
