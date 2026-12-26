@@ -7,7 +7,7 @@ import IOBluetooth
 
 /// Manages the D-STAR reflector internet gateway — supports two modes:
 /// 1. Software Codec: mbelib on Mac, AVAudioEngine for audio I/O
-/// 2. MMDVM Terminal: TH-D75 in terminal mode handles codec + audio, app bridges serial ↔ network
+/// 2. Terminal Mode: any radio in Terminal Mode handles codec + audio, app bridges radio ↔ network
 @MainActor
 final class ReflectorStore: ObservableObject {
 
@@ -19,9 +19,15 @@ final class ReflectorStore: ObservableObject {
     @Published var connectedReflector: ReflectorTarget?
     @Published var heardStations: [HeardStation] = []
     @Published var isPTT: Bool = false
-    @Published var myCallsign: String = ""
+    /// Entered once, in Settings.
+    @Published var myCallsign: String = UserDefaults.standard.string(forKey: "MyCallsign") ?? "" {
+        didSet {
+            let clean = String(myCallsign.uppercased().filter { !$0.isWhitespace }.prefix(8))
+            if clean != myCallsign { myCallsign = clean }
+            UserDefaults.standard.set(clean, forKey: "MyCallsign")
+        }
+    }
     @Published var statusMessage: String = "Not connected"
-    @Published var errorMessage: String?
     @Published var connectionLog: [String] = []
     @Published var rxLevel: Float = 0.0
     @Published var txLevel: Float = 0.0
@@ -53,22 +59,25 @@ final class ReflectorStore: ObservableObject {
 
     // UI state (sheets)
     @Published var showDirectory: Bool = false
-    @Published var showAddFavoriteFromMenu: Bool = false
+    @Published var showAddFavorite: Bool = false
+    @Published var showConnect: Bool = false
 
     // Gateway mode
-    @Published var gatewayMode: GatewayMode = .software
+    @Published var gatewayMode = GatewayMode(rawValue: UserDefaults.standard.string(forKey: "GatewayMode") ?? "") ?? .terminalMode {
+        didSet { UserDefaults.standard.set(gatewayMode.rawValue, forKey: "GatewayMode") }
+    }
 
-    // MMDVM / Terminal Mode state
-    @Published var availableSerialPorts: [RadioSerialPort] = []
-    @Published var selectedSerialPort: RadioSerialPort?
-    @Published var mmdvmState: MMDVMBridge.BridgeState = .idle
-    @Published var mmdvmFirmwareVersion: String?
+    // Terminal Mode: the radio
+    @Published private(set) var mmdvmState: MMDVMBridge.BridgeState = .idle
+    @Published private(set) var isFindingRadio = false
+    /// The radio in use, once it has answered.
+    @Published private(set) var radioName: String?
+    @Published private(set) var radioStatus = "No radio connected."
 
-    /// The Bluetooth radio selected for direct RFCOMM transport (nil = use serial port).
-    @Published var selectedBluetoothRadio: BluetoothRadio?
+    /// The reflector used most recently, offered again when typing one.
+    @Published private(set) var lastTarget: ReflectorTarget?
 
-    /// Whether the current MMDVM connection uses direct RFCOMM (true) or serial port (false).
-    @Published private(set) var isDirectRFCOMM: Bool = false
+    var radioReady: Bool { mmdvmState == .ready || mmdvmState == .bridging }
 
     // MARK: - Internal Components
 
@@ -88,8 +97,14 @@ final class ReflectorStore: ObservableObject {
     private var mmdvmTransport: (any MMDVMTransport)?
     private var mmdvmBridge: MMDVMBridge?
 
-    // Terminal mode client (TH-D75 in Reflector TERM Mode)
-    private var terminalModeClient: TerminalModeClient?
+    private var findTask: Task<Bool, Never>?
+    private var linkTask: Task<Void, Never>?
+    private var attempt: RadioAttempt?
+
+    /// Why the last connection ended, if it was not the user's choice.
+    private var linkProblem: String?
+
+    private var lastHeaderTime = Date.distantPast
 
     // TX timeout timer
     private var txTimeoutTimer: Timer?
@@ -139,14 +154,13 @@ final class ReflectorStore: ObservableObject {
             bluetoothManager.refreshPaired()
         }
 
-        bluetoothManager.onHandheldConnected = { [weak self] radio in
+        bluetoothManager.onHandheldConnected = { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.selectedBluetoothRadio = radio
                 self.refreshDevices()
                 if self.audioSourceMode == .radioBluetooth, self.radioBluetoothAvailable {
                     self.applyAudioSourceMode(.radioBluetooth)
-                    self.announceAccessibility("TH-D75 Bluetooth audio connected")
+                    self.announceAccessibility("Radio Bluetooth audio connected")
                 }
             }
         }
@@ -175,7 +189,7 @@ final class ReflectorStore: ObservableObject {
         // Auto-select radio devices when mode matches and device just appeared
         if audioSourceMode == .radioUSB, radioUSBAvailable, !hadUSB {
             applyAudioSourceMode(.radioUSB)
-            announceAccessibility("TH-D75 USB audio detected")
+            announceAccessibility("Radio USB audio detected")
         }
     }
 
@@ -227,330 +241,274 @@ final class ReflectorStore: ObservableObject {
         }
     }
 
-    // MARK: - Bluetooth
-
-    func scanBluetooth() {
-        bluetoothManager.startScan()
-    }
-
-    func stopBluetoothScan() {
-        bluetoothManager.stopScan()
-    }
-
-    func connectBluetooth(_ radio: BluetoothRadio) {
-        // Store the radio for direct RFCOMM transport selection
-        selectedBluetoothRadio = radio
-
-        // In MMDVM terminal mode, DON'T open the Bluetooth connection here.
-        // connectMMDVM() handles the full Bluetooth lifecycle itself, and if we
-        // connect here first, the radio hears two "connection completed" events
-        // which corrupts terminal mode state (radio enters SPP instead of MMDVM).
-        // Just record the selection and let connectMMDVM do the work.
-        if gatewayMode == .mmdvmTerminal {
-            announceAccessibility("Radio selected. Press Connect MMDVM to connect.")
-            return
-        }
-
-        Task {
-            let path = await bluetoothManager.connect(radio)
-            refreshDevices()
-            // Refresh serial ports so the new BT port appears in the MMDVM picker
-            refreshSerialPorts()
-            // Auto-select the new BT port if one appeared (fallback if direct RFCOMM fails)
-            if let path, selectedSerialPort == nil {
-                selectedSerialPort = availableSerialPorts.first { $0.path == path }
-            }
-            if radioBluetoothAvailable, audioSourceMode == .radioBluetooth {
-                applyAudioSourceMode(.radioBluetooth)
-            }
-        }
-    }
-
     // MARK: - Favorites
 
-    func addFavorite(label: String) {
-        guard let target = connectedReflector else { return }
-        favoritesManager.add(target: target, label: label)
+    func addFavorite(_ target: ReflectorTarget, label: String) {
+        let label = label.trimmingCharacters(in: .whitespaces)
+        let known = favoritesManager.favorites.contains { $0.target == target }
+        favoritesManager.add(target: target, label: label.isEmpty ? target.name : label)
+        objectWillChange.send()   // the menu lists favorites too
+        say(known ? "\(target.name) is already a favorite." : "\(target.name) added to favorites.")
     }
 
     func removeFavorite(id: UUID) {
         favoritesManager.remove(id: id)
+        objectWillChange.send()
+        announceAccessibility("Favorite removed")
     }
 
-    func connectToFavorite(_ favorite: ReflectorFavorite) {
-        connect(to: favorite.target)
-    }
+    // MARK: - Radio (Terminal Mode)
 
-    // MARK: - Serial Port Management
-
-    func refreshSerialPorts() {
-        availableSerialPorts = SerialPortDiscovery.discover()
-        if selectedSerialPort == nil, let best = availableSerialPorts.first {
-            selectedSerialPort = best
+    /// One radio being tried. Resumed once, by whichever answer comes first.
+    @MainActor private final class RadioAttempt {
+        enum Outcome { case ready, notReached, noAnswer, stopped }
+        private var continuation: CheckedContinuation<Outcome, Never>?
+        init(_ continuation: CheckedContinuation<Outcome, Never>) { self.continuation = continuation }
+        func finish(_ outcome: Outcome) {
+            continuation?.resume(returning: outcome)
+            continuation = nil
         }
     }
 
-    // MARK: - MMDVM Connect / Disconnect
+    private static let lastRadioKey = "LastTerminalRadio"
 
-    func connectMMDVM() {
-        // Guard against double-connect — only allow from idle or error states
-        switch mmdvmState {
-        case .idle, .error:
-            break  // OK to connect
-        case .probing, .ready, .bridging, .reconnecting:
-            return  // already connecting or connected
+    func connectRadio() {
+        Task { await findRadio() }
+    }
+
+    /// Connect to whichever radio is in Terminal Mode. Returns true once one
+    /// has answered. The radio's own settings are never changed.
+    @discardableResult
+    private func findRadio() async -> Bool {
+        if radioReady { return true }
+        if let findTask { return await findTask.value }
+        let task = Task { await searchForRadio() }
+        findTask = task
+        isFindingRadio = true
+        let found = await task.value
+        findTask = nil
+        isFindingRadio = false
+        return found
+    }
+
+    private func searchForRadio() async -> Bool {
+        dropBridge()
+        radioSay("Looking for a radio in Terminal Mode.")
+        bluetoothManager.refreshPaired()
+
+        var usb: [(port: String, answer: TerminalRadioFinder.USBAnswer)] = []
+        for port in USBRadioDetector.connectedRadioPorts() {
+            usb.append((port, await TerminalRadioFinder.ask(port: port)))
         }
+        guard !Task.isCancelled else { return false }
+        let plan = TerminalRadioFinder.plan(usb: usb, bluetooth: bluetoothManager.radios,
+                                            lastUsed: UserDefaults.standard.string(forKey: Self.lastRadioKey))
+        DiagnosticLog.write("Finding a radio: usb=\(usb) candidates=\(plan.candidates.map(\.name)) problems=\(plan.problems)")
 
-        // Diagnostic log to Desktop
-        let logPath = "/Users/justinmann/Desktop/rfcomm_connect.log"
-        func diagLog(_ msg: String) {
-            let line = "\(ISO8601DateFormatter().string(from: Date())) \(msg)\n"
-            if let data = line.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: logPath) {
-                    if let h = FileHandle(forWritingAtPath: logPath) {
-                        h.seekToEndOfFile(); h.write(data); h.closeFile()
+        var problems = plan.problems
+        for radio in plan.candidates {
+            radioStatus = "Trying \(radio.name)…"
+            let outcome = await tryRadio(radio)
+            DiagnosticLog.write("\(radio.name) at \(radio.path): \(outcome)")
+            guard !Task.isCancelled else { return false }
+            switch outcome {
+            case .ready:
+                radioName = radio.name.hasPrefix("the ") ? "Radio on USB" : radio.name
+                UserDefaults.standard.set(radio.path, forKey: Self.lastRadioKey)
+                radioSay("\(radioName!) connected.")
+                return true
+            case .notReached:
+                problems.append(TerminalRadioFinder.notReached(radio))
+            case .noAnswer:
+                problems.append(TerminalRadioFinder.noAnswer(from: radio))
+            case .stopped:
+                return false
+            }
+            dropBridge()
+        }
+        radioSay(problems.joined(separator: " "))
+        return false
+    }
+
+    private func tryRadio(_ radio: TerminalRadioCandidate) async -> RadioAttempt.Outcome {
+        let transport: any MMDVMTransport
+        let port: RadioSerialPort
+        if let address = THD75BluetoothLink.address(fromPseudoPath: radio.path) {
+            let rfcomm = RFCOMMTransport(address: address)
+            (transport, port) = (rfcomm, rfcomm.syntheticPort)
+        } else {
+            transport = MMDVMSerialTransport()
+            port = RadioSerialPort(path: radio.path, displayName: radio.name, transportKind: .unknown, score: 0)
+        }
+        let bridge = MMDVMBridge(transport: transport, probeTimeout: radio.patience)
+        setUpCallbacks(bridge)
+        mmdvmTransport = transport
+        mmdvmBridge = bridge
+
+        return await withCheckedContinuation { continuation in
+            let attempt = RadioAttempt(continuation)
+            self.attempt = attempt
+            // Off the main thread: IOBluetooth needs the main run loop free
+            // while a connection is being opened.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let failure: Error?
+                do { try bridge.start(port: port); failure = nil } catch { failure = error }
+                Task { @MainActor in
+                    if let failure {
+                        DiagnosticLog.write("Opening \(radio.name) failed: \(failure.localizedDescription)")
+                        attempt.finish(.notReached)
+                    } else if self.mmdvmBridge !== bridge {
+                        bridge.stop()   // given up on while it was opening
                     }
-                } else {
-                    FileManager.default.createFile(atPath: logPath, contents: data)
                 }
             }
         }
+    }
 
-        // Stop any existing bridge before creating a new one
-        mmdvmBridge?.stop()
-        mmdvmBridge = nil
-        mmdvmTransport = nil
-
-        diagLog("=== connectMMDVM() called ===")
-        diagLog("selectedBluetoothRadio: \(selectedBluetoothRadio?.name ?? "nil") addr=\(selectedBluetoothRadio?.addressString ?? "nil")")
-        diagLog("bluetoothManager.handheldRadios count: \(bluetoothManager.handheldRadios.count)")
-        for (i, r) in bluetoothManager.handheldRadios.enumerated() {
-            diagLog("  radio[\(i)]: \(r.name) addr=\(r.addressString) connected=\(r.isConnected) port=\(r.portPath ?? "nil")")
-        }
-        diagLog("selectedSerialPort: \(selectedSerialPort?.path ?? "nil")")
-
-        // Choose transport: direct RFCOMM for Bluetooth, POSIX serial for USB
-        let transport: any MMDVMTransport
-        let port: RadioSerialPort
-        let useDirectRFCOMM: Bool
-
-        // If no BT radio explicitly selected, auto-select the first paired one
-        if selectedBluetoothRadio == nil,
-           let firstPaired = bluetoothManager.handheldRadios.first {
-            selectedBluetoothRadio = firstPaired
-            diagLog("Auto-selected BT radio: \(firstPaired.name) addr=\(firstPaired.addressString)")
-        }
-
-        if let btRadio = selectedBluetoothRadio,
-           btRadio.addressString != "detected-from-dev" {
-            diagLog("Taking DIRECT RFCOMM path for \(btRadio.addressString)")
-            // Unified stack: RFCOMMTransport leases the shared THD75BluetoothLink,
-            // which already owns RFCOMM channel 2 — no channel handoff needed.
-            let rfcomm = RFCOMMTransport(address: btRadio.addressString)
-            transport = rfcomm
-            port = rfcomm.syntheticPort
-            useDirectRFCOMM = true
-        } else if let serialPort = selectedSerialPort {
-            diagLog("Taking SERIAL PORT path: \(serialPort.path)")
-            // POSIX serial — USB CDC or fallback BT serial port
-            transport = MMDVMSerialTransport()
-            port = serialPort
-            useDirectRFCOMM = false
-        } else {
-            diagLog("ERROR: No serial port or Bluetooth radio available")
-            errorMessage = "No serial port or Bluetooth radio selected"
-            return
-        }
-
-        let bridge = MMDVMBridge(transport: transport)
-
-        bridge.onStateChange = { [weak self] newState in
-            diagLog("Bridge state: \(newState)")
+    private func setUpCallbacks(_ bridge: MMDVMBridge) {
+        bridge.onStateChange = { [weak self, weak bridge] newState in
+            DiagnosticLog.write("Bridge state: \(newState)")
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, let bridge, self.mmdvmBridge === bridge else { return }
+                let wasReady = self.radioReady
                 self.mmdvmState = newState
-
                 switch newState {
                 case .ready:
-                    self.mmdvmFirmwareVersion = bridge.firmwareVersion
-                    self.statusMessage = "Radio ready — \(bridge.firmwareVersion ?? "unknown")"
-                    self.announceAccessibility("Radio connected. \(bridge.firmwareVersion ?? "").")
-                case .bridging:
-                    self.statusMessage = "Bridging active"
-                    self.announceAccessibility("Bridging active — radio and reflector connected")
-                case .error(let msg):
-                    self.errorMessage = msg
-                    self.statusMessage = msg
-                    self.announceAccessibility(msg)
-                case .reconnecting(let attempt):
-                    self.statusMessage = "Reconnecting to radio (\(attempt)/10)…"
-                    self.announceAccessibility("Reconnecting to radio, attempt \(attempt)")
-                case .idle, .probing:
+                    self.attempt?.finish(.ready)
+                case .error(let message):
+                    self.attempt?.finish(.noAnswer)
+                    if wasReady { self.radioLost(message) }
+                case .idle, .probing, .bridging:
                     break
                 }
             }
         }
 
         bridge.onHeaderReceived = { [weak self] callsign in
-            Task { @MainActor in
-                self?.addHeardStation(callsign: callsign)
-            }
+            Task { @MainActor in self?.addHeardStation(callsign: callsign) }
         }
 
         bridge.onError = { [weak self] message in
-            diagLog("Bridge error: \(message)")
-            Task { @MainActor in
-                self?.connectionLog.append("[mmdvm] \(message)")
-            }
+            DiagnosticLog.write("Bridge: \(message)")
+            Task { @MainActor in self?.log("[radio] \(message)") }
         }
 
-        // URCALL command callbacks — link/unlink/info/echo from the radio
-        bridge.onLinkRequest = { [weak self] target in
+        // Link, unlink, info and echo requests made on the radio itself
+        bridge.onLinkRequest = { [weak self, weak bridge] target in
             Task { @MainActor in
-                guard let self else { return }
-                self.connectionLog.append("[urcall] Link request: \(target.type.rawValue)\(String(format: "%03d", target.number)) module \(target.module)")
-                self.announceAccessibility("Link request: \(target.type.rawValue)\(String(format: "%03d", target.number)) module \(target.module)")
-                // Play "linking" announcement
+                guard let self, let bridge else { return }
+                self.log("[radio] Link request: \(target.name)")
                 if let player = bridge.announcementPlayer {
-                    let frames = player.linkingAnnouncement()
-                    bridge.playAnnouncement(frames, callsign: self.myCallsign)
+                    bridge.playAnnouncement(player.linkingAnnouncement(), callsign: self.myCallsign)
                 }
-                // Disconnect current if connected
-                if self.connectionState != .disconnected {
-                    self.disconnect()
-                    // Brief delay for clean disconnect
-                    try? await Task.sleep(nanoseconds: 500_000_000)
-                }
-                self.connect(to: target)
+                self.link(to: target)
             }
         }
 
         bridge.onUnlinkRequest = { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
-                self.connectionLog.append("[urcall] Unlink request")
-                self.announceAccessibility("Unlink request")
-                self.disconnect()
-                // Play "not linked" announcement after disconnect
-                if let player = bridge.announcementPlayer {
-                    let frames = player.unlinkedAnnouncement()
-                    bridge.playAnnouncement(frames, callsign: self.myCallsign)
-                }
+                self?.log("[radio] Unlink request")
+                self?.disconnect()
             }
         }
 
-        bridge.onInfoRequest = { [weak self] in
+        bridge.onInfoRequest = { [weak self, weak bridge] in
             Task { @MainActor in
-                guard let self else { return }
-                let info: String
-                if let target = self.connectedReflector {
-                    info = "Connected to \(target.type.rawValue)\(String(format: "%03d", target.number)) module \(target.module)"
-                    // Play linked announcement with reflector details
-                    if let player = bridge.announcementPlayer {
-                        let frames = player.linkedAnnouncement(
-                            type: target.type.rawValue,
-                            number: target.number,
-                            module: target.module
-                        )
-                        bridge.playAnnouncement(frames, callsign: self.myCallsign)
-                    }
-                } else {
-                    info = "Not connected to any reflector"
-                    // Play "not linked" announcement
-                    if let player = bridge.announcementPlayer {
-                        let frames = player.unlinkedAnnouncement()
-                        bridge.playAnnouncement(frames, callsign: self.myCallsign)
-                    }
+                guard let self, let bridge else { return }
+                let target = self.connectionState == .connected ? self.connectedReflector : nil
+                if let player = bridge.announcementPlayer {
+                    let frames = target.map { player.linkedAnnouncement(type: $0.type.rawValue, number: $0.number, module: $0.module) }
+                    bridge.playAnnouncement(frames ?? player.unlinkedAnnouncement(), callsign: self.myCallsign)
                 }
-                self.connectionLog.append("[urcall] Info request: \(info)")
-                self.announceAccessibility(info)
+                self.announceAccessibility(target.map { "Connected to \($0.name)" } ?? "Not connected to a reflector")
             }
         }
 
         bridge.onEchoRequest = { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
-                self.connectionLog.append("[urcall] Echo test request")
-                self.announceAccessibility("Echo test requested")
-            }
-        }
-
-        self.mmdvmTransport = transport
-        self.mmdvmBridge = bridge
-        self.isDirectRFCOMM = useDirectRFCOMM
-
-        if useDirectRFCOMM {
-            statusMessage = "Connecting via direct RFCOMM to \(port.displayName)…"
-            connectionLog.append("Opening direct RFCOMM channel 2 to \(port.displayName)")
-        } else {
-            statusMessage = "Connecting to radio on \(port.displayName)…"
-            connectionLog.append("Opening \(port.path) at 38400 baud (MMDVM protocol)")
-        }
-        announceAccessibility(statusMessage)
-
-        // Run on a background thread — IOBluetooth needs the main run loop
-        // free to process Bluetooth events during openConnection/openRFCOMMChannelSync.
-        let startPort = port
-        let startBridge = bridge
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            do {
-                try startBridge.start(port: startPort)
-            } catch {
-                Task { @MainActor in
-                    self?.errorMessage = "Failed to connect: \(error.localizedDescription)"
-                    self?.mmdvmTransport = nil
-                    self?.mmdvmBridge = nil
-                }
+                self?.log("[radio] Echo test")
+                self?.announceAccessibility("Echo test")
             }
         }
     }
 
-    func disconnectMMDVM() {
-        mmdvmBridge?.stop()
+    /// Unlink if needed and let go of the radio. Its settings stay as they are.
+    func disconnectRadio() {
+        let wasReady = radioReady
+        findTask?.cancel()
+        linkTask?.cancel()
+        disconnect()
+        dropBridge()
+        attempt?.finish(.stopped)
+        radioSay(wasReady ? "Radio disconnected. It stays in Terminal Mode until you change that on the radio." : "Stopped looking for a radio.")
+    }
+
+    private func radioLost(_ message: String) {
+        let name = radioName ?? "the radio"
+        disconnect()
+        dropBridge()
+        radioSay("Lost the connection to \(name). Check that it is on and in Terminal Mode, then press Connect Radio.")
+        DiagnosticLog.write(message)
+    }
+
+    private func dropBridge() {
+        let old = mmdvmBridge
         mmdvmBridge = nil
         mmdvmTransport = nil
-        isDirectRFCOMM = false
-        selectedBluetoothRadio = nil
-        terminalModeClient?.disconnect()
-        terminalModeClient = nil
+        old?.stop()
         mmdvmState = .idle
-        mmdvmFirmwareVersion = nil
-        statusMessage = "Radio disconnected"
-        announceAccessibility("Radio disconnected")
+        radioName = nil
+    }
+
+    private func radioSay(_ message: String) {
+        radioStatus = message
+        announceAccessibility(message)
+    }
+
+    private func say(_ message: String) {
+        statusMessage = message
+        announceAccessibility(message)
     }
 
     // MARK: - Reflector Connect / Disconnect
 
+    private func log(_ message: String) {
+        connectionLog.append(message)
+        if connectionLog.count > 100 { connectionLog.removeFirst(connectionLog.count - 100) }
+    }
+
     /// Write a connection event to both the UI log and the diagnostic file.
     private func connLog(_ msg: String) {
-        connectionLog.append(msg)
-        let line = "\(ISO8601DateFormatter().string(from: Date())) Connect: \(msg)\n"
-        if let data = line.data(using: .utf8),
-           let h = FileHandle(forWritingAtPath: "/Users/justinmann/Desktop/rfcomm_connect.log") {
-            h.seekToEndOfFile(); h.write(data); h.closeFile()
+        log(msg)
+        DiagnosticLog.write("Connect: \(msg)")
+    }
+
+    /// Connect to a reflector from wherever things stand: finds the radio
+    /// first if needed, and leaves the current reflector.
+    func link(to target: ReflectorTarget) {
+        linkTask?.cancel()
+        linkTask = Task {
+            guard !myCallsign.isEmpty else { return say("Enter your callsign in Settings first. Press Command-comma.") }
+            if gatewayMode == .terminalMode, await !findRadio() {
+                if !Task.isCancelled { statusMessage = "Not connected: no radio." }
+                return
+            }
+            if connectionState != .disconnected {
+                disconnect()
+                for _ in 0..<30 where connectionState != .disconnected { try? await Task.sleep(for: .milliseconds(100)) }
+            }
+            guard !Task.isCancelled else { return }
+            connect(to: target)
         }
     }
 
-    func connect(to target: ReflectorTarget) {
+    private func connect(to target: ReflectorTarget) {
         guard connectionState == .disconnected else { return }
-        guard target.isValid else {
-            errorMessage = "Invalid reflector target"
-            return
-        }
-        guard !myCallsign.trimmingCharacters(in: .whitespaces).isEmpty else {
-            errorMessage = "Enter your callsign before connecting"
-            return
-        }
+        guard target.isValid else { return say(ReflectorTarget.typingHelp) }
 
-        // In terminal mode, radio must be connected
-        if gatewayMode == .mmdvmTerminal {
-            guard terminalModeClient?.state == .connected ||
-                  mmdvmState == .ready || mmdvmState == .bridging else {
-                errorMessage = "Connect to radio first"
-                return
-            }
-        }
-
+        connectionState = .connecting
+        linkProblem = nil
+        lastTarget = target
         connectedReflector = target
         connectionLog = []
         favoritesManager.updateLastUsed(target: target)
@@ -572,22 +530,14 @@ final class ReflectorStore: ObservableObject {
             // The TCP auth registers our callsign+IP with the trust system.
             // Without fresh auth, the reflector may accept login but silently
             // discard voice from unregistered IPs.
-            statusMessage = "Authenticating with DPlus trust server…"
-            connLog(statusMessage)
-            announceAccessibility(statusMessage)
+            say("Connecting to \(target.name).")
+            connLog("Authenticating with DPlus trust server…")
 
             hostLookup.authenticateDPlus(callsign: myCallsign, diagnostic: { [weak self] msg in
-                Task { @MainActor in
-                    self?.connectionLog.append("[auth] \(msg)")
-                    let line = "\(ISO8601DateFormatter().string(from: Date())) Connect: [auth] \(msg)\n"
-                    if let data = line.data(using: .utf8),
-                       let h = FileHandle(forWritingAtPath: "/Users/justinmann/Desktop/rfcomm_connect.log") {
-                        h.seekToEndOfFile(); h.write(data); h.closeFile()
-                    }
-                }
+                Task { @MainActor in self?.connLog("[auth] \(msg)") }
             }) { [weak self] count in
                 Task { @MainActor in
-                    guard let self, let client = self.reflectorClient else { return }
+                    guard let self, self.reflectorClient === client else { return }   // given up meanwhile
                     self.connLog("DPlus auth returned \(count) reflector IPs")
                     if let ip = self.hostLookup.lookup(target: target),
                        ReflectorHostLookup.isIPAddress(ip) {
@@ -626,9 +576,8 @@ final class ReflectorStore: ObservableObject {
         case .dcs: port = DCSProtocol.port
         case .xrf, .xlx: port = DExtraProtocol.port
         }
-        statusMessage = "Connecting to \(reflectorName) module \(target.module) via \(hostname):\(port)…"
-        connectionLog.append(statusMessage)
-        announceAccessibility(statusMessage)
+        connLog("Connecting to \(reflectorName) module \(target.module) via \(hostname):\(port)…")
+        if target.type != .ref { say("Connecting to \(target.name).") }   // said before signing in
 
         client.connect(
             hostname: hostname,
@@ -639,18 +588,44 @@ final class ReflectorStore: ObservableObject {
     }
 
     func disconnect() {
-        guard connectionState != .disconnected else { return }
+        guard connectionState != .disconnected, connectionState != .disconnecting else { return }
 
-        if gatewayMode == .mmdvmTerminal {
+        if gatewayMode == .terminalMode {
             mmdvmBridge?.detachReflector()
         } else {
             stopTransmit()
             codec.reset()
         }
+        linkProblem = nil
+        guard let client = reflectorClient, client.state != .disconnected else {
+            // Still signing in: nothing has been opened yet.
+            return linkEnded()
+        }
+        connectionState = .disconnecting
+        client.disconnect()
+    }
 
-        reflectorClient?.disconnect()
-        statusMessage = "Disconnecting…"
-        announceAccessibility("Disconnecting from reflector")
+    private func linkEnded() {
+        let name = connectedReflector?.name
+        connectionState = .disconnected
+        // Say so on the radio too, while the bridge can still send.
+        if gatewayMode == .terminalMode, let player = mmdvmBridge?.announcementPlayer {
+            mmdvmBridge?.detachReflector()
+            mmdvmBridge?.playAnnouncement(player.unlinkedAnnouncement(), callsign: myCallsign)
+        }
+        connectedReflector = nil
+        currentRXStreamID = nil
+        reflectorClient = nil
+        appNapActivity = nil   // allow App Nap again
+        if gatewayMode == .software {
+            audioEngine.stopPlayback()
+            audioEngine.teardownCaptureEngine()
+        }
+        if let linkProblem {
+            say("Not connected to \(name ?? "the reflector"). \(linkProblem).")
+        } else {
+            say("Disconnected\(name.map { " from \($0)" } ?? "").")
+        }
     }
 
     // MARK: - PTT (Software mode only)
@@ -670,8 +645,8 @@ final class ReflectorStore: ObservableObject {
         do {
             try audioEngine.startCapture(inputDeviceID: selectedInputDeviceID)
         } catch {
-            errorMessage = "Failed to start audio capture: \(error.localizedDescription)"
             isPTT = false
+            say("Could not use the microphone: \(error.localizedDescription)")
             return
         }
 
@@ -742,15 +717,17 @@ final class ReflectorStore: ObservableObject {
     // MARK: - Client Callbacks
 
     private func setupClientCallbacks(_ client: ReflectorClientProtocol) {
-        client.onStateChange = { [weak self] newState in
+        client.onStateChange = { [weak self, weak client] newState in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, let client, self.reflectorClient === client else { return }
+                // The client reports each step after it happened, so a late one
+                // must not undo a disconnect.
+                if self.connectionState == .disconnecting, newState != .disconnected { return }
                 self.connectionState = newState
 
                 switch newState {
                 case .connected:
-                    self.statusMessage = "Connected"
-                    self.announceAccessibility("Connected to reflector")
+                    self.say("Connected to \(self.connectedReflector?.name ?? "the reflector").")
 
                     // Prevent App Nap from throttling voice frame pacing
                     self.appNapActivity = ProcessInfo.processInfo.beginActivity(
@@ -758,7 +735,7 @@ final class ReflectorStore: ObservableObject {
                         reason: "D-STAR reflector gateway — 20ms voice frame pacing"
                     )
 
-                    if self.gatewayMode == .mmdvmTerminal {
+                    if self.gatewayMode == .terminalMode {
                         // Set reflector identity for header RPT1/RPT2 fields
                         if let target = self.connectedReflector {
                             let name = "\(target.type.rawValue)\(String(format: "%03d", target.number))"
@@ -786,35 +763,10 @@ final class ReflectorStore: ObservableObject {
                     }
 
                 case .disconnected:
-                    // Play "not linked" announcement before clearing state
-                    // (bridge must still be ready/bridging to send)
-                    if self.gatewayMode == .mmdvmTerminal,
-                       let player = self.mmdvmBridge?.announcementPlayer {
-                        let frames = player.unlinkedAnnouncement()
-                        self.mmdvmBridge?.playAnnouncement(frames, callsign: self.myCallsign)
-                    }
+                    self.linkEnded()
 
-                    self.statusMessage = "Disconnected"
-                    self.connectedReflector = nil
-                    self.currentRXStreamID = nil
-                    self.reflectorClient = nil
-
-                    // Allow App Nap again
-                    self.appNapActivity = nil
-                    if self.gatewayMode == .software {
-                        self.audioEngine.stopPlayback()
-                        self.audioEngine.teardownCaptureEngine()
-                    }
-                    self.announceAccessibility("Disconnected")
-
-                case .connecting:
-                    self.statusMessage = "Connecting…"
-
-                case .registering:
-                    self.statusMessage = "Registering…"
-
-                case .disconnecting:
-                    self.statusMessage = "Disconnecting…"
+                case .connecting, .registering, .disconnecting:
+                    break
                 }
             }
         }
@@ -855,18 +807,17 @@ final class ReflectorStore: ObservableObject {
             }
         }
 
-        client.onError = { [weak self] message in
-            // Also write to diagnostic file log so we can see DPlus/DExtra/DCS events
-            let line = "\(ISO8601DateFormatter().string(from: Date())) Reflector: \(message)\n"
-            if let data = line.data(using: .utf8),
-               let h = FileHandle(forWritingAtPath: "/Users/justinmann/Desktop/rfcomm_connect.log") {
-                h.seekToEndOfFile(); h.write(data); h.closeFile()
-            }
+        client.onLog = { [weak self] message in
+            DiagnosticLog.write("Reflector: \(message)")
+            Task { @MainActor in self?.log(message) }
+        }
+
+        client.onError = { [weak self, weak client] message in
+            DiagnosticLog.write("Reflector: \(message)")
             Task { @MainActor in
-                self?.errorMessage = message
-                self?.statusMessage = message
-                self?.connectionLog.append(message)
-                self?.announceAccessibility(message)
+                guard let self, let client, self.reflectorClient === client else { return }
+                self.linkProblem = message   // spoken when the connection ends
+                self.log(message)
             }
         }
     }
@@ -910,6 +861,11 @@ final class ReflectorStore: ObservableObject {
         let trimmed = callsign.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
 
+        // Reflectors repeat the header about twice a second during one over.
+        let repeated = heardStations.first?.callsign == trimmed && Date().timeIntervalSince(lastHeaderTime) < 2
+        lastHeaderTime = Date()
+        if repeated { return }
+
         // New transmission — reset slow data decoder
         slowDataDecoder.reset()
         rxSlowDataText = ""
@@ -921,8 +877,7 @@ final class ReflectorStore: ObservableObject {
             heardStations.removeLast()
         }
 
-        statusMessage = "Hearing \(trimmed)"
-        announceAccessibility("\(trimmed) transmitting")
+        say("\(trimmed) transmitting")
     }
 
     // MARK: - Accessibility

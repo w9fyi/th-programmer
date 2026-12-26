@@ -33,6 +33,8 @@ struct ContentView: View {
         }
     }
 
+    @EnvironmentObject var reflectorStore: ReflectorStore
+    @EnvironmentObject var reflectorDirectory: ReflectorDirectory
     @State private var selectedTab: Tab = .memories
 
     var body: some View {
@@ -106,6 +108,16 @@ struct ContentView: View {
         .sheet(isPresented: $store.showingLiveControl) {
             LiveControlSheet()
                 .environmentObject(store)
+        }
+        // Here rather than on the Reflector tab, so the menu works from any tab.
+        .sheet(isPresented: $reflectorStore.showConnect) {
+            ConnectReflectorSheet().environmentObject(reflectorStore)
+        }
+        .sheet(isPresented: $reflectorStore.showAddFavorite) {
+            AddFavoriteSheet().environmentObject(reflectorStore)
+        }
+        .sheet(isPresented: $reflectorStore.showDirectory) {
+            ReflectorDirectorySheet(directory: reflectorDirectory).environmentObject(reflectorStore)
         }
         .frame(minWidth: 700, minHeight: 500)
     }

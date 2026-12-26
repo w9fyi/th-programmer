@@ -117,19 +117,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
 
     // MARK: - Diagnostics
 
-    private static let logPath = NSHomeDirectory() + "/Desktop/rfcomm_connect.log"
-
-    private func log(_ message: String) {
-        let line = "\(ISO8601DateFormatter().string(from: Date())) [link \(address)] \(message)\n"
-        guard let data = line.data(using: .utf8) else { return }
-        if let handle = FileHandle(forWritingAtPath: Self.logPath) {
-            handle.seekToEndOfFile()
-            handle.write(data)
-            handle.closeFile()
-        } else {
-            FileManager.default.createFile(atPath: Self.logPath, contents: data)
-        }
-    }
+    private func log(_ message: String) { DiagnosticLog.write("[link \(address)] \(message)") }
 
     // MARK: - Lease
 
@@ -194,7 +182,10 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
     /// immediately if already connected. Blocking (sleeps between retries):
     /// call from a background thread, never from the main thread (IOBluetooth
     /// needs the main run loop free to deliver events).
-    func connect() throws {
+    ///
+    /// - Parameter keepTrying: false gives up at once on a radio that can't be
+    ///   reached at all, which already takes the Mac about 15 seconds.
+    func connect(keepTrying: Bool = true) throws {
         connectLock.lock()
         defer { connectLock.unlock() }
 
@@ -223,6 +214,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 log("attempt \(attempt): openConnection=0x\(String(format: "%08X", aclResult))")
                 if aclResult != kIOReturnSuccess {
                     lastError = "ACL failed (0x\(String(format: "%08X", aclResult)))"
+                    if !keepTrying { break }
                     continue
                 }
                 // Give macOS time to complete the ACL handshake.

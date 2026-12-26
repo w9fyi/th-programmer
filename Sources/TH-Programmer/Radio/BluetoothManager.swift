@@ -44,13 +44,6 @@ final class BluetoothManager: NSObject, ObservableObject {
     /// called for a TM-D750.
     var onHandheldConnected: ((BluetoothRadio) -> Void)?
 
-    /// The radios the reflector gateway can use.
-    var handheldRadios: [BluetoothRadio] { Self.handhelds(in: radios) }
-
-    nonisolated static func handhelds(in radios: [BluetoothRadio]) -> [BluetoothRadio] {
-        radios.filter { RadioModel(bluetoothName: $0.name) != .tmd750 }
-    }
-
     /// macOS can report one paired radio twice.
     nonisolated static func withoutRepeats(_ radios: [BluetoothRadio]) -> [BluetoothRadio] {
         var seen = Set<String>()
@@ -59,8 +52,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private var connectNotification: IOBluetoothUserNotification?
 
-    /// The TM-D750 is only listed for memory programming: the reflector
-    /// gateway drives a TH-D74/D75's terminal mode.
+    /// Whether a paired TM-D750 is listed too.
     private let includesTMD750: Bool
 
     init(includesTMD750: Bool = false) {
@@ -374,7 +366,7 @@ extension BluetoothManager {
                     : THD75BluetoothLink.pseudoPath(for: address)
             )
             onRadioConnected?(radio)
-            if !Self.handhelds(in: [radio]).isEmpty { onHandheldConnected?(radio) }
+            if RadioModel(bluetoothName: radio.name) != .tmd750 { onHandheldConnected?(radio) }
         }
     }
 }

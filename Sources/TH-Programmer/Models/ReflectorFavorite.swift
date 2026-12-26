@@ -22,8 +22,11 @@ struct ReflectorFavorite: Identifiable, Codable, Sendable, Equatable {
 
     /// Display name like "REF001 A".
     var reflectorName: String {
-        "\(type.rawValue)\(String(format: "%03d", number)) \(module)"
+        target.name
     }
+
+    /// Its own name if it has one, and always the reflector.
+    var menuTitle: String { label == reflectorName ? label : "\(label), \(reflectorName)" }
 
     /// Convert to a ReflectorTarget.
     var target: ReflectorTarget {

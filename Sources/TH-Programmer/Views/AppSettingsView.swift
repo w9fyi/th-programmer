@@ -1,4 +1,4 @@
-// AppSettingsView.swift — Cmd+, settings window: 4 tabs
+// AppSettingsView.swift — Cmd+, settings window: 5 tabs
 
 import SwiftUI
 import Combine
@@ -6,6 +6,9 @@ import Combine
 struct AppSettingsView: View {
     var body: some View {
         TabView {
+            StationSettingsView()
+                .tabItem { Label("My Station", systemImage: "person.crop.circle") }
+
             CommunicationSettingsView()
                 .tabItem { Label("Communication", systemImage: "cable.connector") }
 

@@ -134,6 +134,30 @@ final class TMD750Connection: @unchecked Sendable {
         return pages
     }
 
+    // MARK: - Wi-Fi
+
+    func readWiFi() throws -> TMD750WiFiRecord {
+        try session { try TMD750WiFiRecord(bytes: readPage(TMD750WiFiRecord.address, count: TMD750WiFiRecord.size)) }
+    }
+
+    /// Replace the saved network. If the radio stores it wrongly, the earlier
+    /// record is put back.
+    func writeWiFi(name: String, password: String) throws {
+        try TMD750WiFiRecord.check(name: name, password: password)
+        try session {
+            let address = TMD750WiFiRecord.address
+            let old = try TMD750WiFiRecord(bytes: readPage(address, count: TMD750WiFiRecord.size))
+            let new = try old.replacing(name: name, password: password)
+            guard new != old else { return }
+            do {
+                try writePage(address, new.bytes)
+            } catch TMD750Error.verifyFailed {
+                do { try writePage(address, old.bytes) } catch TMD750Error.verifyFailed { throw TMD750WiFiError.notRestored }
+                throw TMD750WiFiError.restored
+            }
+        }
+    }
+
     // MARK: - Session
 
     private func session<T>(_ body: () throws -> T) throws -> T {
@@ -208,11 +232,13 @@ final class TMD750Connection: @unchecked Sendable {
 
     // MARK: - Pages
 
-    private static func header(_ letter: Character, _ address: Int) -> Data {
-        precondition(address % 256 == 0
-                        && (TMD750.readRanges.contains { $0.contains(address) } || HotspotList.addresses.contains(address)),
-                     "Address outside the TM-D750 channel and hotspot areas")
-        return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF), 0, 0])
+    private static func header(_ letter: Character, _ address: Int, _ count: Int) -> Data {
+        let page = count == 256 && address % 256 == 0
+            && (TMD750.readRanges.contains { $0.contains(address) } || HotspotList.addresses.contains(address))
+        let wifi = count == TMD750WiFiRecord.size && address == TMD750WiFiRecord.address
+        precondition(page || wifi, "Address outside the TM-D750 areas this app uses")
+        return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF),
+                     UInt8(address & 0xFF), UInt8(count & 0xFF)])
     }
 
     private func expectACK() throws {
@@ -220,8 +246,8 @@ final class TMD750Connection: @unchecked Sendable {
         guard byte.first == 0x06 else { throw CloneError.unexpectedResponse("06", byte.map { String($0, radix: 16) }.joined()) }
     }
 
-    private func readPage(_ address: Int) throws -> Data {
-        let request = Self.header("R", address)
+    private func readPage(_ address: Int, count: Int = 256) throws -> Data {
+        let request = Self.header("R", address, count)
         return try framed("reading \(String(address, radix: 16))") {
             try port.write(request)
             let head = try port.read(count: 5, timeout: 3)
@@ -232,8 +258,8 @@ final class TMD750Connection: @unchecked Sendable {
             }
             // "Z" is a page filled with a single repeated byte.
             let page = kind == UInt8(ascii: "W")
-                ? try port.read(count: 256, timeout: 3)
-                : Data(repeating: try port.read(count: 1, timeout: 3).first!, count: 256)
+                ? try port.read(count: count, timeout: 3)
+                : Data(repeating: try port.read(count: 1, timeout: 3).first!, count: count)
             try port.write(Data([0x06]))
             try expectACK()
             return page
@@ -241,13 +267,12 @@ final class TMD750Connection: @unchecked Sendable {
     }
 
     private func writePage(_ address: Int, _ page: Data) throws {
-        precondition(page.count == 256)
-        let head = Self.header("W", address)
+        let head = Self.header("W", address, page.count)
         try framed("writing \(String(address, radix: 16))") {
             try port.write(head + page)
             try expectACK()
         }
-        guard try readPage(address) == page else { throw TMD750Error.verifyFailed(address) }
+        guard try readPage(address, count: page.count) == page else { throw TMD750Error.verifyFailed(address) }
     }
 
     private func readChannels(message: String, _ progress: ((CloneProgress) -> Void)?) throws -> Data {
@@ -318,6 +343,16 @@ extension TMD750Connection {
                                  onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> [Hotspot] {
         try await Task.detached(priority: .userInitiated) {
             try TMD750Connection(portPath: portPath).addHotspots(hotspots, backup: backup, progress: onProgress)
+        }.value
+    }
+
+    static func asyncReadWiFi(portPath: String) async throws -> TMD750WiFiRecord {
+        try await Task.detached(priority: .userInitiated) { try TMD750Connection(portPath: portPath).readWiFi() }.value
+    }
+
+    static func asyncWriteWiFi(portPath: String, name: String, password: String) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(portPath: portPath).writeWiFi(name: name, password: password)
         }.value
     }
 

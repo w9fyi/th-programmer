@@ -11,6 +11,7 @@ struct TH_ProgrammerApp: App {
     @StateObject private var store: RadioStore
     @StateObject private var reflectorStore: ReflectorStore
     @StateObject private var reflectorDirectory = ReflectorDirectory()
+    @StateObject private var aprsStore = APRSStore()
 
     init() {
         let radioStore = RadioStore()
@@ -37,37 +38,45 @@ struct TH_ProgrammerApp: App {
             }
 
             CommandMenu("Reflector") {
-                Button("Browse Reflectors…") {
-                    reflectorStore.showDirectory = true
-                }
-                .keyboardShortcut("b")
+                Button("Connect to Reflector…") { reflectorStore.showConnect = true }
+                    .keyboardShortcut("k")
 
-                Button("Connect") {
-                    // Connect to last favorite if available
-                    if let first = reflectorStore.favoritesManager.favorites.first {
-                        reflectorStore.connectToFavorite(first)
-                    }
-                }
-                .keyboardShortcut("k")
-                .disabled(reflectorStore.connectionState != .disconnected
-                          || reflectorStore.favoritesManager.favorites.isEmpty)
+                Button("Disconnect from Reflector") { reflectorStore.disconnect() }
+                    .keyboardShortcut("d")
+                    .disabled(reflectorStore.connectionState == .disconnected)
 
-                Button("Disconnect") {
-                    reflectorStore.disconnect()
-                }
-                .keyboardShortcut("d")
-                .disabled(reflectorStore.connectionState == .disconnected)
+                Button("Browse Reflectors…") { reflectorStore.showDirectory = true }
+                    .keyboardShortcut("b")
 
                 Divider()
 
-                Button("Add to Favorites…") {
-                    reflectorStore.showAddFavoriteFromMenu = true
+                Button(reflectorStore.radioReady ? "Disconnect Radio" : reflectorStore.isFindingRadio ? "Stop Looking for a Radio" : "Connect Radio") {
+                    if reflectorStore.radioReady || reflectorStore.isFindingRadio {
+                        reflectorStore.disconnectRadio()
+                    } else {
+                        reflectorStore.connectRadio()
+                    }
                 }
-                .keyboardShortcut("f")
-                .disabled(reflectorStore.connectionState != .connected)
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(reflectorStore.gatewayMode != .terminalMode)
+
+                Divider()
+
+                Button("Add Favorite…") { reflectorStore.showAddFavorite = true }
+                    .keyboardShortcut("f")
+
+                ForEach(Array(reflectorStore.favoritesManager.favorites.enumerated()), id: \.element.id) { index, favorite in
+                    Button(favorite.menuTitle) { reflectorStore.link(to: favorite.target) }
+                        .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character("\(index + 1)"))) : nil)
+                }
             }
 
             CommandMenu("Radio") {
+                APRSMessagesCommand()
+                TMD750WiFiCommand()
+
+                Divider()
+
                 Button("Download from Radio") {
                     Task { await store.downloadFromRadio() }
                 }
@@ -112,9 +121,25 @@ struct TH_ProgrammerApp: App {
             }
         }
 
+        Window("APRS Messages", id: APRSMessagesCommand.windowID) {
+            APRSMessagesView(portPath: store.portPath, radioInUse: store.isBusy || store.liveConnected)
+                .environmentObject(aprsStore)
+                .frame(minWidth: 620, minHeight: 480)
+        }
+        .defaultSize(width: 760, height: 600)
+
+        Window("TM-D750 Wi-Fi", id: TMD750WiFiCommand.windowID) {
+            TMD750WiFiView()
+                .environmentObject(store)
+                .environmentObject(aprsStore)
+                .frame(minWidth: 460, minHeight: 400)
+        }
+        .defaultSize(width: 500, height: 440)
+
         Settings {
             AppSettingsView()
                 .environmentObject(store)
+                .environmentObject(reflectorStore)
         }
     }
 

@@ -11,6 +11,7 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
     var noise = Data()
     var corruptWrites = false
     var failWriteAt: Int?
+    var corruptWriteNumbers: Set<Int> = []
     private(set) var writes: [Int] = []
     private(set) var reads: [Int] = []
     private(set) var programmingEntered = 0
@@ -57,7 +58,8 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
             let head = [UInt8](input.prefix(5)); input = Data(input.dropFirst(5))
             let address = Int(head[1]) << 16 | Int(head[2]) << 8 | Int(head[3])
             reads.append(address)
-            let page = image.subdata(in: address..<address + 256)
+            let size = head[4] == 0 ? 256 : Int(head[4])
+            let page = image.subdata(in: address..<address + size)
             if Set(page).count == 1 {
                 output += Data([UInt8(ascii: "Z")] + head[1...] + [page.first!])
             } else {
@@ -65,14 +67,15 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
             }
             return true
         case UInt8(ascii: "W"):
-            guard input.count >= 261 else { return false }
-            let head = [UInt8](input.prefix(5))
-            var page = input.subdata(in: 5..<261); input = Data(input.dropFirst(261))
+            guard input.count >= 5 else { return false }
+            let head = [UInt8](input.prefix(5)), size = head[4] == 0 ? 256 : Int(head[4])
+            guard input.count >= 5 + size else { return false }
+            var page = input.subdata(in: 5..<5 + size); input = Data(input.dropFirst(5 + size))
             let address = Int(head[1]) << 16 | Int(head[2]) << 8 | Int(head[3])
             if failWriteAt == writes.count { dead = true; return false }
             writes.append(address)
-            if corruptWrites { page[0] ^= 0x55 }
-            image.replaceSubrange(address..<address + 256, with: page)
+            if corruptWrites || corruptWriteNumbers.contains(writes.count) { page[0] ^= 0x55 }
+            image.replaceSubrange(address..<address + size, with: page)
             output.append(0x06)
             return true
         default: XCTFail("unexpected byte \(first)"); return false
@@ -393,12 +396,11 @@ final class TMD750Tests: XCTestCase {
 
     // MARK: - Bluetooth list
 
-    func testBluetoothListShowsEachRadioOnceAndKeepsTheD750OutOfTheReflector() {
+    func testBluetoothListShowsEachRadioOnce() {
         let d75 = BluetoothRadio(name: "TH-D75", addressString: "00-00-00-00-00-01", isConnected: true)
         let d750 = BluetoothRadio(name: "TM-D750", addressString: "00-00-00-00-00-0a", isConnected: true)
         let again = BluetoothRadio(name: "TM-D750", addressString: "00-00-00-00-00-0A", isConnected: true)
         XCTAssertEqual(BluetoothManager.withoutRepeats([d75, d750, again]), [d75, d750])
-        XCTAssertEqual(BluetoothManager.handhelds(in: [d750, d75]), [d75])
     }
 
     func testAnIdleD750IsNeverGivenTheD75SerialPort() {
@@ -517,5 +519,125 @@ final class TMD750Tests: XCTestCase {
         let radio = fakeRadio(hotspots: hotspotPages())
         XCTAssertThrowsError(try TMD750Connection(port: radio).addHotspots(new, backup: { _ in throw NoRoom() }))
         XCTAssertEqual(radio.writes, [])
+    }
+
+    // MARK: - Wi-Fi
+
+    private func wifiBytes(_ name: String, _ password: String, security: UInt8 = 1) -> Data {
+        Data(name.utf8) + Data(count: 32 - name.utf8.count) + [security]
+            + Data(password.utf8) + Data(count: 64 - password.utf8.count) + [1] + Data(repeating: 0xFF, count: 30)
+    }
+
+    private func fakeRadio(wifi: Data) -> FakeRadio {
+        let radio = FakeRadio()
+        radio.image = Data(repeating: 0xFF, count: max(TMD750.imageSize, 0x52000))
+        radio.image.replaceSubrange(0x51480..<0x51500, with: wifi)
+        return radio
+    }
+
+    func testWiFiNetworkIsReadAndReplacedWithoutTouchingAnythingElse() throws {
+        let radio = fakeRadio(wifi: wifiBytes("Home", "examplepass"))
+        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().name, "Home")
+        XCTAssertEqual(radio.writes, [])
+        var expected = radio.image
+        expected.replaceSubrange(0x51480..<0x51500, with: wifiBytes("Sam\u{2019}s iPhone", "another pass!"))
+        try TMD750Connection(port: radio).writeWiFi(name: "Sam\u{2019}s iPhone", password: "another pass!")
+        XCTAssertEqual(radio.image, expected)
+        XCTAssertEqual(radio.writes, [0x51480])
+        XCTAssertEqual(radio.exits, 2)
+        try TMD750Connection(port: radio).writeWiFi(name: "Sam\u{2019}s iPhone", password: "another pass!")
+        XCTAssertEqual(radio.writes, [0x51480], "an unchanged network is not written again")
+    }
+
+    func testWiFiCanBeAddedWhenNoneIsSaved() throws {
+        let radio = fakeRadio(wifi: wifiBytes("", ""))
+        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().name, "")
+        try TMD750Connection(port: radio).writeWiFi(name: "Home", password: "examplepass")
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "examplepass"))
+    }
+
+    func testBadWiFiDetailsNeverReachTheRadio() {
+        let radio = fakeRadio(wifi: wifiBytes("Home", "examplepass"))
+        let cases: [(String, String, TMD750WiFiError)] = [
+            ("", "examplepass", .badName), (String(repeating: "x", count: 33), "examplepass", .badName),
+            ("a\tb", "examplepass", .badName), ("Home", "short", .badPassword),
+            ("Home", String(repeating: "x", count: 64), .badPassword), ("Home", "p\u{E4}ssword1", .badPassword),
+        ]
+        for (name, password, expected) in cases {
+            XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: name, password: password)) {
+                XCTAssertEqual($0 as? TMD750WiFiError, expected)
+            }
+        }
+        XCTAssertEqual(radio.programmingEntered, 0)
+    }
+
+    func testUnfamiliarWiFiRecordIsLeftAlone() {
+        for wifi in [wifiBytes("Home", "examplepass", security: 3), Data(repeating: 0xFF, count: 128), Data(count: 128)] {
+            let radio = fakeRadio(wifi: wifi)
+            XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: "New", password: "examplepass")) {
+                XCTAssertEqual($0 as? TMD750WiFiError, .unfamiliarRecord)
+            }
+            XCTAssertEqual(radio.writes, [])
+            XCTAssertEqual(radio.exits, 1)
+        }
+    }
+
+    func testEarlierWiFiIsPutBackWhenTheNewOneIsStoredWrongly() {
+        let radio = fakeRadio(wifi: wifiBytes("Home", "examplepass"))
+        radio.corruptWriteNumbers = [1]
+        XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: "New", password: "otherpassword")) {
+            XCTAssertEqual($0 as? TMD750WiFiError, .restored)
+        }
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "examplepass"))
+        XCTAssertEqual(radio.exits, 1)
+
+        radio.corruptWrites = true
+        XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: "New", password: "otherpassword")) {
+            XCTAssertEqual($0 as? TMD750WiFiError, .notRestored)
+        }
+    }
+
+    // MARK: - Terminal Mode
+
+    func testLowercaseMemoIsCapitalizedOnItsWayToTheReflector() throws {
+        final class Modem: MMDVMTransport, @unchecked Sendable {
+            var onStateChange: (@Sendable (MMDVMTransportState) -> Void)?
+            var onDataReceived: (@Sendable (Data) -> Void)?
+            func open(port: RadioSerialPort) throws {}
+            func close() {}
+            func send(_ data: Data) throws {}
+            func setDTR(_ enabled: Bool) throws {}
+        }
+        final class Reflector: ReflectorClientProtocol, @unchecked Sendable {
+            var onVoiceFrame: ((DVFrame) -> Void)?
+            var onHeaderReceived: ((String) -> Void)?
+            var onStateChange: ((ReflectorConnectionState) -> Void)?
+            var onError: ((String) -> Void)?
+            var onLog: ((String) -> Void)?
+            var state = ReflectorConnectionState.connected
+            let sent = XCTestExpectation(description: "header forwarded")
+            var header = Data()
+            func connect(hostname: String, module: Character, callsign: String, localModule: Character) {}
+            func disconnect() {}
+            func sendVoiceFrame(_ frame: DVFrame) {}
+            func sendHeader(streamID: UInt16, myCallsign: String, yourCallsign: String, rpt1Callsign: String, rpt2Callsign: String) {}
+            func sendRawHeader(streamID: UInt16, headerPayload: Data) { header = headerPayload; sent.fulfill() }
+        }
+        let modem = Modem(), reflector = Reflector(), bridge = MMDVMBridge(transport: modem)
+        let ready = expectation(description: "ready")
+        ready.assertForOverFulfill = false   // detaching returns to ready
+        bridge.onStateChange = { if $0 == .ready { ready.fulfill() } }
+        try bridge.start(port: RadioSerialPort(path: "x", displayName: "x", transportKind: .unknown, score: 0))
+        modem.onDataReceived?(MMDVMProtocol.buildFrame(command: MMDVMProtocol.getVersion, payload: Data([1]) + Data("Test".utf8)))
+        wait(for: [ready], timeout: 3)
+        bridge.attachReflector(reflector)
+        var frame = MMDVMProtocol.buildDStarHeader(myCallsign: "N0CALL K")
+        frame.replaceSubrange(38..<42, with: Data("d750".utf8))
+        modem.onDataReceived?(frame)
+        wait(for: [reflector.sent], timeout: 3)
+        XCTAssertEqual(String(decoding: reflector.header[27..<39], as: UTF8.self), "N0CALL KD750")
+        let crc = DVFrame.dstarCRC(data: reflector.header, from: 0, count: 39)
+        XCTAssertEqual([reflector.header[39], reflector.header[40]], [UInt8(crc & 0xFF), UInt8(crc >> 8)])
+        bridge.stop()
     }
 }

@@ -29,6 +29,7 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
     var onHeaderReceived: ((String) -> Void)?
     var onStateChange: ((ReflectorConnectionState) -> Void)?
     var onError: ((String) -> Void)?
+    var onLog: ((String) -> Void)?
 
     // MARK: - State
 
@@ -75,7 +76,7 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
         // because it's a gateway (needs a fixed port for return traffic), but clients
         // like DroidStar and BlueDV use ephemeral ports successfully.
         guard sock.open(host: hostname, port: DExtraProtocol.port) else {
-            onError?("Failed to open UDP socket to \(hostname):\(DExtraProtocol.port)")
+            onError?("Could not open a connection to \(hostname)")
             state = .disconnected
             return
         }
@@ -130,7 +131,7 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
         guard state == .connected, let sock = udpSocket else { return }
         let packet = frame.serializeDExtra()
         if !sock.send(packet) {
-            onError?("DExtra send error")
+            onLog?("DExtra send error")
         }
     }
 
@@ -144,7 +145,7 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
             rpt2Callsign: rpt2Callsign
         )
         if !sock.send(packet) {
-            onError?("DExtra header send error")
+            onLog?("DExtra header send error")
         }
     }
 
@@ -152,7 +153,7 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
         guard state == .connected, let sock = udpSocket else { return }
         let packet = DVFrame.buildDExtraHeaderFromRaw(streamID: streamID, headerPayload: headerPayload)
         if !sock.send(packet) {
-            onError?("DExtra raw header send error")
+            onLog?("DExtra raw header send error")
         }
     }
 
@@ -171,9 +172,9 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
             remoteModule: remoteModule
         )
         let hex = packet.map { String(format: "%02X", $0) }.joined(separator: " ")
-        onError?("DExtra link packet (\(packet.count)b): [\(hex)] call=\(callsign) local=\(remoteModule) remote=\(remoteModule)")
+        onLog?("DExtra link packet (\(packet.count)b): [\(hex)] call=\(callsign) local=\(remoteModule) remote=\(remoteModule)")
         if !sock.send(packet) {
-            onError?("DExtra registration send error")
+            onLog?("DExtra registration send error")
             teardown()
             return
         }
@@ -183,7 +184,7 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
             guard let self, self.state == .registering else { return }
             if self.registrationRetries < self.maxRegistrationRetries {
                 self.registrationRetries += 1
-                self.onError?("DExtra registration retry \(self.registrationRetries)/\(self.maxRegistrationRetries)")
+                self.onLog?("DExtra registration retry \(self.registrationRetries)/\(self.maxRegistrationRetries)")
                 self.sendRegistration()
             }
         }
@@ -197,8 +198,10 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
         let packetType = DExtraProtocol.identifyPacket(data)
 
         // Diagnostic: log every packet
-        let hex = data.prefix(20).map { String(format: "%02X", $0) }.joined(separator: " ")
-        onError?("rx \(state): \(data.count)b [\(hex)] → \(packetType)")
+        if ![.voice, .header, .keepalive].contains(packetType) {
+            let hex = data.prefix(20).map { String(format: "%02X", $0) }.joined(separator: " ")
+            onLog?("rx \(state): \(data.count)b [\(hex)] → \(packetType)")
+        }
 
         switch packetType {
         case .linkAck:
@@ -206,19 +209,19 @@ final class DExtraClient: ReflectorClientProtocol, @unchecked Sendable {
                 connectionTimeoutWork?.cancel()
                 connectionTimeoutWork = nil
                 state = .connected
-                onError?("Link ACK received — connected!")
+                onLog?("Link ACK received — connected!")
                 startKeepalive()
             }
 
         case .linkNak:
-            onError?("Link NAK — reflector refused connection (echoed packet unchanged)")
+            onError?("The reflector refused the connection. That module may not exist")
             teardown()
 
         case .keepalive:
             break
 
         case .unlink:
-            onError?("Reflector sent unlink")
+            onError?("The reflector ended the connection")
             teardown()
 
         case .header:

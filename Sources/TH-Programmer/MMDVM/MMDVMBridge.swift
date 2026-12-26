@@ -15,7 +15,6 @@ final class MMDVMBridge: @unchecked Sendable {
         case probing
         case ready
         case bridging
-        case reconnecting(attempt: Int)
         case error(String)
     }
 
@@ -65,24 +64,18 @@ final class MMDVMBridge: @unchecked Sendable {
     private var echoBuffer: [Data] = []
 
     /// Timeout for MMDVM probe response.
-    private static let probeTimeout: TimeInterval = 10.0
+    private let probeTimeout: TimeInterval
+
+    /// Time between probes.
+    private let probeInterval: TimeInterval
 
     /// Number of probe retries before giving up.
-    private static let maxProbeRetries = 5
+    private var maxProbeRetries: Int { max(5, Int(probeTimeout / probeInterval)) }
 
     /// Current probe attempt counter.
     private var probeRetryCount = 0
 
-    /// Port used for the current/last connection (needed for reconnect).
-    private var lastPort: RadioSerialPort?
-
-    /// Current reconnect attempt (0 = not reconnecting).
-    private var reconnectAttempt = 0
-
-    /// Maximum reconnect attempts before giving up.
-    private static let maxReconnectAttempts = 10
-
-    /// Whether the user explicitly stopped (suppresses reconnect).
+    /// Whether the user explicitly stopped (closing the port is then no error).
     private var userStopped = false
 
     /// Announcement player — loads pre-recorded AMBE words from disk.
@@ -109,8 +102,12 @@ final class MMDVMBridge: @unchecked Sendable {
 
     // MARK: - Init
 
-    init(transport: any MMDVMTransport) {
+    /// A TM-D750 needs a longer `probeTimeout`: over Bluetooth it holds its
+    /// first answer for 20 seconds or more after a restart.
+    init(transport: any MMDVMTransport, probeTimeout: TimeInterval = 10, probeInterval: TimeInterval = 1.5) {
         self.transport = transport
+        self.probeTimeout = probeTimeout
+        self.probeInterval = probeInterval
 
         // Try to load announcement AMBE files from known locations
         let execDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
@@ -138,9 +135,7 @@ final class MMDVMBridge: @unchecked Sendable {
     func start(port: RadioSerialPort) throws {
         parser.reset()
         probeRetryCount = 0
-        reconnectAttempt = 0
         userStopped = false
-        lastPort = port
         state = .probing
 
         transport.onDataReceived = { [weak self] data in
@@ -149,20 +144,17 @@ final class MMDVMBridge: @unchecked Sendable {
             }
         }
 
-        // Detect transport disconnect and trigger reconnect.
-        // Only reconnect AFTER initial connection succeeds (state reaches .ready).
-        // During initial open(), the transport may report errors from retry attempts
-        // which should NOT trigger reconnect (open() handles its own retries).
+        // Losing the radio only counts once it has answered: open() reports its
+        // own failures by throwing.
         transport.onStateChange = { [weak self] transportState in
             self?.bridgeQueue.async {
-                guard let self else { return }
-                guard self.state == .ready || self.state == .bridging else {
-                    return  // suppress reconnect during initial connection
-                }
-                if case .error = transportState, !self.userStopped {
-                    self.attemptReconnect()
-                } else if case .disconnected = transportState, !self.userStopped {
-                    self.attemptReconnect()
+                guard let self, !self.userStopped, self.state == .ready || self.state == .bridging else { return }
+                switch transportState {
+                case .error, .disconnected:
+                    self.stopKeepalive()
+                    self.state = .error("Lost the connection to the radio.")
+                case .connecting, .connected:
+                    break
                 }
             }
         }
@@ -179,10 +171,10 @@ final class MMDVMBridge: @unchecked Sendable {
         }
 
         // Overall timeout
-        bridgeQueue.asyncAfter(deadline: .now() + Self.probeTimeout) { [weak self] in
+        bridgeQueue.asyncAfter(deadline: .now() + probeTimeout) { [weak self] in
             guard let self, self.state == .probing else { return }
-            self.state = .error("No response from radio — is Menu 650 (Reflector TERM Mode) ON?")
-            self.onError?("MMDVM probe timed out after \(Self.maxProbeRetries) attempts.")
+            self.state = .error("The radio did not answer.")
+            self.onError?("MMDVM probe timed out after \(self.maxProbeRetries) attempts.")
         }
     }
 
@@ -198,11 +190,11 @@ final class MMDVMBridge: @unchecked Sendable {
             onError?("Probe send failed: \(error.localizedDescription)")
         }
 
-        // If no response after 1.5s, retry
-        if probeRetryCount < Self.maxProbeRetries {
-            bridgeQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        // If no response, retry
+        if probeRetryCount < maxProbeRetries {
+            bridgeQueue.asyncAfter(deadline: .now() + probeInterval) { [weak self] in
                 guard let self, self.state == .probing else { return }
-                self.onError?("Probe retry \(self.probeRetryCount + 1)/\(Self.maxProbeRetries)…")
+                self.onError?("Probe retry \(self.probeRetryCount + 1)/\(self.maxProbeRetries)…")
                 self.sendProbe()
             }
         }
@@ -254,8 +246,6 @@ final class MMDVMBridge: @unchecked Sendable {
         transport.close()
         parser.reset()
         firmwareVersion = nil
-        reconnectAttempt = 0
-        lastPort = nil
         state = .idle
     }
 
@@ -286,60 +276,12 @@ final class MMDVMBridge: @unchecked Sendable {
         keepaliveTimer = nil
     }
 
-    // MARK: - Reconnect
-
-    /// Attempt to reconnect with exponential backoff (1s → 2s → 4s … max 30s).
-    private func attemptReconnect() {
-        // Don't reconnect if already connected and working
-        guard !userStopped, let port = lastPort else { return }
-        guard state != .ready && state != .bridging else {
-            onError?("Reconnect suppressed — already in \(state)")
-            return
-        }
-
-        reconnectAttempt += 1
-        if reconnectAttempt > Self.maxReconnectAttempts {
-            state = .error("Reconnect failed after \(Self.maxReconnectAttempts) attempts")
-            onError?("Giving up reconnect after \(Self.maxReconnectAttempts) attempts.")
-            return
-        }
-
-        let delay = min(Double(1 << (reconnectAttempt - 1)), 30.0)  // 1, 2, 4, 8, 16, 30, 30…
-        state = .reconnecting(attempt: reconnectAttempt)
-        onError?("Bluetooth disconnected — reconnect attempt \(reconnectAttempt)/\(Self.maxReconnectAttempts) in \(Int(delay))s…")
-
-        bridgeQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, !self.userStopped else { return }
-
-            self.parser.reset()
-            self.probeRetryCount = 0
-            self.state = .probing
-
-            do {
-                try self.transport.open(port: port)
-                try? self.transport.setDTR(true)
-                self.bridgeQueue.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    self?.sendProbe()
-                }
-                // Probe timeout — if no response, trigger another reconnect
-                self.bridgeQueue.asyncAfter(deadline: .now() + Self.probeTimeout) { [weak self] in
-                    guard let self, self.state == .probing, !self.userStopped else { return }
-                    self.onError?("Probe timed out during reconnect attempt \(self.reconnectAttempt)")
-                    self.attemptReconnect()
-                }
-            } catch {
-                self.onError?("Reconnect open failed: \(error.localizedDescription)")
-                self.attemptReconnect()
-            }
-        }
-    }
-
     // MARK: - Serial Data Handling (radio → app)
 
     private func handleSerialData(_ data: Data) {
         // Log non-STATUS raw data to catch any unrecognized frames from the radio
         let isStatusOnly = data.count == 10 && data.starts(with: [0xE0, 0x0A, 0x01])
-        if !isStatusOnly {
+        if !isStatusOnly, state == .probing {
             let hex = data.prefix(30).map { String(format: "%02X", $0) }.joined(separator: " ")
             onError?("📨 RAW RFCOMM rx: \(data.count)b [\(hex)]")
         }
@@ -361,7 +303,6 @@ final class MMDVMBridge: @unchecked Sendable {
                 } catch {
                     onError?("Config send failed: \(error.localizedDescription)")
                 }
-                reconnectAttempt = 0
                 state = .ready
                 startKeepalive()
             }
@@ -482,6 +423,10 @@ final class MMDVMBridge: @unchecked Sendable {
         for (i, byte) in myPadded.utf8.prefix(8).enumerated() {
             rewritten[11 + i] = byte  // RPT1
         }
+
+        // Reflectors silently drop a header with lowercase letters in MY or its
+        // suffix (the Menu 651 memo). Seen with a TM-D750 on 2026-12-25.
+        for i in 27..<39 where (0x61...0x7A).contains(rewritten[i]) { rewritten[i] -= 0x20 }
 
         // Recalculate CRC-CCITT over bytes 0-38
         let crc = DVFrame.dstarCRC(data: rewritten, from: 0, count: 39)

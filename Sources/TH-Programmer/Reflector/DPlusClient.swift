@@ -21,6 +21,7 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
     var onHeaderReceived: ((String) -> Void)?
     var onStateChange: ((ReflectorConnectionState) -> Void)?
     var onError: ((String) -> Void)?
+    var onLog: ((String) -> Void)?
 
     // MARK: - State
 
@@ -68,7 +69,7 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
         }
 
         guard sock.open(host: hostname, port: DPlusProtocol.port) else {
-            onError?("Failed to open UDP socket to \(hostname):\(DPlusProtocol.port)")
+            onError?("Could not open a connection to \(hostname)")
             state = .disconnected
             return
         }
@@ -129,14 +130,14 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
 
     func sendVoiceFrame(_ frame: DVFrame) {
         guard state == .connected, let sock = udpSocket else {
-            onError?("DPlus sendVoiceFrame BLOCKED: state=\(state) sock=\(udpSocket == nil ? "nil" : "ok")")
+            onLog?("DPlus sendVoiceFrame BLOCKED: state=\(state) sock=\(udpSocket == nil ? "nil" : "ok")")
             return
         }
         let packet = frame.serializeDPlus()
         if sock.send(packet) {
             txSendCount += 1
         } else {
-            onError?("DPlus send error on frame #\(txSendCount)")
+            onLog?("DPlus send error on frame #\(txSendCount)")
         }
         if frame.isLastFrame { txSendCount = 0 }
     }
@@ -152,22 +153,22 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
             rpt2Callsign: rpt2Callsign
         )
         if !sock.send(packet) {
-            onError?("DPlus header send error")
+            onLog?("DPlus header send error")
         }
     }
 
     func sendRawHeader(streamID: UInt16, headerPayload: Data) {
         guard state == .connected, let sock = udpSocket else {
-            onError?("DPlus sendRawHeader BLOCKED: state=\(state) sock=\(udpSocket == nil ? "nil" : "ok")")
+            onLog?("DPlus sendRawHeader BLOCKED: state=\(state) sock=\(udpSocket == nil ? "nil" : "ok")")
             return
         }
         let packet = DVFrame.buildDPlusHeaderFromRaw(streamID: streamID, headerPayload: headerPayload)
         txSendCount = 0
         let hex = packet.map { String(format: "%02X", $0) }.joined(separator: " ")
         if sock.send(packet) {
-            onError?("DPlus UDP tx HEADER: \(packet.count)b [\(hex)]")
+            onLog?("DPlus UDP tx HEADER: \(packet.count)b [\(hex)]")
         } else {
-            onError?("DPlus raw header send error")
+            onLog?("DPlus raw header send error")
         }
     }
 
@@ -177,7 +178,7 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
         guard let sock = udpSocket else { return }
         let packet = DPlusProtocol.buildConnectPacket()
         if !sock.send(packet) {
-            onError?("DPlus connect send error")
+            onLog?("DPlus connect send error")
             teardown()
         }
     }
@@ -186,9 +187,9 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
         guard let sock = udpSocket else { return }
         let packet = DPlusProtocol.buildLoginPacket(callsign: callsign, module: remoteModule)
         let hex = packet.map { String(format: "%02X", $0) }.joined(separator: " ")
-        onError?("DPlus login packet (\(packet.count)b): [\(hex)]")
+        onLog?("DPlus login packet (\(packet.count)b): [\(hex)]")
         if !sock.send(packet) {
-            onError?("DPlus login send error")
+            onLog?("DPlus login send error")
             teardown()
         }
     }
@@ -201,20 +202,22 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
         let packetType = DPlusProtocol.identifyPacket(data)
 
         // Diagnostic: report every packet
-        let hex = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
-        onError?("rx \(state): \(data.count)b [\(hex)] → \(packetType)")
+        if ![.voice, .header, .keepalive, .lastVoice].contains(packetType) {
+            let hex = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
+            onLog?("rx \(state): \(data.count)b [\(hex)] → \(packetType)")
+        }
 
         switch packetType {
         case .connectEcho:
             if state == .registering, handshakePhase == .awaitingConnectEcho {
-                onError?("Connect echo received — sending login")
+                onLog?("Connect echo received — sending login")
                 handshakePhase = .awaitingLoginAck
                 sendLogin()
             }
 
         case .loginAck:
             if state == .registering, handshakePhase == .awaitingLoginAck {
-                onError?("Login accepted")
+                onLog?("Login accepted")
                 connectionTimeoutWork?.cancel()
                 connectionTimeoutWork = nil
                 state = .connected
@@ -226,7 +229,7 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
             teardown()
 
         case .disconnect:
-            onError?("Reflector sent disconnect")
+            onError?("The reflector ended the connection")
             teardown()
 
         case .keepalive:
@@ -255,7 +258,7 @@ final class DPlusClient: ReflectorClientProtocol, @unchecked Sendable {
     // MARK: - Keepalive
 
     private func startKeepalive() {
-        onError?("Starting keepalive timer (every \(DPlusProtocol.keepaliveInterval)s)")
+        onLog?("Starting keepalive timer (every \(DPlusProtocol.keepaliveInterval)s)")
         stopKeepalive()
         let timer = DispatchSource.makeTimerSource(queue: networkQueue)
         timer.schedule(

@@ -48,6 +48,11 @@ final class RadioStore: ObservableObject {
     /// The hotspot list last read, and the kind of radio it came from.
     @Published private(set) var hotspots: [Hotspot] = []
     @Published private(set) var hotspotSource: RadioModel?
+
+    /// The TM-D750's saved Wi-Fi network, once read or written.
+    @Published private(set) var wifiName: String?
+    @Published private(set) var wifiStatus = "Nothing read or written yet."
+    @Published var wifiError: String?
     @Published private(set) var liveState: LiveRadioState?
     @Published var showingLiveControl = false
 
@@ -400,6 +405,55 @@ final class RadioStore: ObservableObject {
                 ? "The TM-D750 already had these hotspots. Nothing was written."
                 : "\(added.count) hotspot\(added.count == 1 ? "" : "s") added to the TM-D750 and checked.")
                 + " The radio is restarting."
+        }
+    }
+
+    // MARK: - TM-D750 Wi-Fi
+
+    func readWiFi() async {
+        await runWiFiSession { port in
+            let name = try await TMD750Connection.asyncReadWiFi(portPath: port).name
+            self.wifiName = name.isEmpty ? "None" : name
+            return (name.isEmpty ? "The TM-D750 has no network saved." : "The TM-D750 has \(name) saved.") + " The radio is restarting."
+        }
+    }
+
+    /// Returns true once the radio has stored the network.
+    func writeWiFi(name: String, password: String) async -> Bool {
+        do {
+            try TMD750WiFiRecord.check(name: name, password: password)
+        } catch {
+            wifiError = error.localizedDescription
+            return false
+        }
+        return await runWiFiSession { port in
+            self.wifiName = nil   // unknown until the write is confirmed
+            try await TMD750Connection.asyncWriteWiFi(portPath: port, name: name, password: password)
+            self.wifiName = name
+            return "\(name) was written to the TM-D750 and checked. The radio is restarting and should join in about 30 seconds if the name and password are right."
+        }
+    }
+
+    @discardableResult
+    private func runWiFiSession(_ body: (String) async throws -> String) async -> Bool {
+        guard !portPath.isEmpty, !isBusy else { return false }
+        isBusy = true
+        progress = CloneProgress(message: "Talking to the TM-D750…", current: 0, total: 1)
+        defer {
+            progress = nil
+            isBusy = false
+        }
+        do {
+            let port = portPath
+            let model = try await identifyRadio(on: port)
+            guard model == .tmd750 else { throw RadioIdentityError.wrongRadio(connected: model, expected: .tmd750) }
+            wifiStatus = try await withRestart(of: port) { try await body(port) }
+            announceAccessibility(wifiStatus)
+            return true
+        } catch {
+            wifiStatus = "That did not work."
+            wifiError = error.localizedDescription
+            return false
         }
     }
 
