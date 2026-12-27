@@ -67,6 +67,7 @@ final class RadioStore: ObservableObject {
 
     /// Lists that lie outside the image: as last read, and as edited here.
     @Published private(set) var repeaterList: RepeaterList?
+    @Published private(set) var repeaterPlaceNames: RepeaterPlaceNames?
     @Published private(set) var fmStationList: FMStationList?
     /// The radio the repeaters were read from.
     @Published private(set) var repeaterSource: RadioModel?
@@ -80,7 +81,8 @@ final class RadioStore: ObservableObject {
     var fmStationsChanged: Bool { fmStationList != storedFMStationList }
 
     /// The TM-D750's saved Wi-Fi network, once read or written.
-    @Published private(set) var wifiName: String?
+    /// Nil until they were read.
+    @Published private(set) var wifiNetworks: [TMD750WiFiNetwork]?
     @Published private(set) var wifiStatus = "Nothing read or written yet."
     @Published var wifiError: String?
     @Published private(set) var liveState: LiveRadioState?
@@ -582,26 +584,55 @@ final class RadioStore: ObservableObject {
 
     func readWiFi() async {
         await runWiFiSession { port in
-            let name = try await TMD750Connection.asyncReadWiFi(portPath: port).name
-            self.wifiName = name.isEmpty ? "None" : name
-            return (name.isEmpty ? "The TM-D750 has no network saved." : "The TM-D750 has \(name) saved.") + " The radio is restarting."
+            let networks = try await TMD750Connection.asyncReadWiFi(portPath: port).networks
+            self.wifiNetworks = networks
+            let count = networks.count
+            return "The TM-D750 has \(count == 0 ? "no" : String(count)) network\(count == 1 ? "" : "s") saved. The radio is restarting."
         }
     }
 
     /// Returns true once the radio has stored the network.
-    func writeWiFi(name: String, password: String) async -> Bool {
+    func writeWiFi(name: String, password: String?, security: TMD750WiFiSecurity, reconnects: Bool) async -> Bool {
         do {
-            try TMD750WiFiRecord.check(name: name, password: password)
+            try TMD750WiFiRecord.check(name: name, password: password, security: security)
         } catch {
             wifiError = error.localizedDescription
             return false
         }
         return await runWiFiSession { port in
-            self.wifiName = nil   // unknown until the write is confirmed
-            try await TMD750Connection.asyncWriteWiFi(portPath: port, name: name, password: password)
-            self.wifiName = name
-            return "\(name) was written to the TM-D750 and checked. The radio is restarting and should join in about 30 seconds if the name and password are right."
+            self.wifiNetworks = nil   // unknown until the write is confirmed
+            self.wifiNetworks = try await TMD750Connection.asyncChangeWiFi(portPath: port) {
+                try $0.save(name: name, password: password, security: security, reconnects: reconnects)
+            }.networks
+            return "\(name) was written to the TM-D750 and checked. The radio is restarting"
+                + (reconnects ? " and should join in about 30 seconds if the name and password are right." : ".")
         }
+    }
+
+    func removeWiFi(name: String) async {
+        await runWiFiSession { port in
+            self.wifiNetworks = nil
+            self.wifiNetworks = try await TMD750Connection.asyncChangeWiFi(portPath: port) { try $0.remove(name: name) }.networks
+            return "\(name) was removed from the TM-D750. The radio is restarting."
+        }
+    }
+
+    // MARK: - TM-D750 clock
+
+    /// Set the clock to this Mac's date and time (Menu 950).
+    func setTMD750Clock() async {
+        await runHotspotSession("Setting the clock failed.") { port, model, _ in
+            guard model == .tmd750 else { throw RadioIdentityError.wrongRadio(connected: model, expected: .tmd750) }
+            let (before, after) = try await TMD750Connection.asyncSetClock(portPath: port)
+            return "The TM-D750’s clock was set to \(Self.clock(after)). Before, it showed \(Self.clock(before))."
+        }
+    }
+
+    /// "2026-12-27 13:05" from 261227130500.
+    static func clock(_ text: String) -> String {
+        let parts = stride(from: 0, to: 10, by: 2).map { String(text.dropFirst($0).prefix(2)) }
+        guard text.count == 12, text.allSatisfy(\.isNumber) else { return "no time" }
+        return "20\(parts[0])-\(parts[1])-\(parts[2]) \(parts[3]):\(parts[4])"
     }
 
     @discardableResult
@@ -631,18 +662,25 @@ final class RadioStore: ObservableObject {
 
     func readRepeaterList() async {
         await runListSession("Reading the repeater list failed.") { port, model, onProgress in
-            let pages: Data
+            // The names of the groups lie a little beyond the repeaters.
+            var pages: Data, names: Data
             switch model {
             case .handheld:
+                let all = RepeaterList.addresses.lowerBound..<RepeaterPlaceNames.addresses.upperBound
                 pages = try await THD75Connection.asyncReadPages(
-                    portPath: port, addresses: RepeaterList.addresses, message: "Reading repeaters", onProgress: onProgress)
+                    portPath: port, addresses: all, message: "Reading repeaters", onProgress: onProgress)
+                names = Data(pages.suffix(RepeaterPlaceNames.addresses.count))
             case .tmd750:
                 pages = try await self.withRestart(of: port) {
                     try await TMD750Connection.asyncReadList(
-                        portPath: port, at: [RepeaterList.addresses], message: "Reading repeaters", onProgress: onProgress)
+                        portPath: port, at: [RepeaterList.addresses, RepeaterPlaceNames.addresses],
+                        message: "Reading repeaters", onProgress: onProgress)
                 }
+                names = Data(pages.suffix(RepeaterPlaceNames.addresses.count))
             }
+            pages = Data(pages.prefix(RepeaterList.addresses.count))
             let list = try RepeaterList(pages: pages)
+            self.repeaterPlaceNames = RepeaterPlaceNames(pages: names)
             self.repeaterList = list
             self.storedRepeaterList = list
             self.repeaterSource = model
@@ -656,8 +694,14 @@ final class RadioStore: ObservableObject {
             guard model == source else { throw RadioIdentityError.wrongRadio(connected: model, expected: source) }
             switch model {
             case .handheld:
+                let removed = stored.removed(in: list)
                 try await THD75Connection.asyncUpdatePages(
                     portPath: port, at: RepeaterList.addresses.lowerBound, from: stored.pages, to: list.pages,
+                    checking: removed.isEmpty ? nil : (DRModeRecord.page.lowerBound, { page in
+                        if let used = removed.first(where: {
+                            DRModeRecord.uses(frequency: $0.frequency, rpt1: $0.rpt1, rpt2: $0.rpt2, page: page)
+                        }) { throw HandheldListError.repeaterInUse(used.name) }
+                    }),
                     backup: { _ = try ChannelBackups.save(listPages: $0, named: "repeaters") }, onProgress: onProgress)
             case .tmd750:
                 try await self.withRestart(of: port) {
@@ -724,7 +768,18 @@ final class RadioStore: ObservableObject {
         }
     }
 
-    func updateRepeater(_ repeater: ListedRepeater) throws { try repeaterList?.update(repeater) }
+    func updateRepeaterList(_ change: (inout RepeaterList) throws -> Void) throws {
+        guard var list = repeaterList else { return }
+        try change(&list)
+        repeaterList = list
+    }
+
+    /// "USA, W5", or an area in it when the radio's names are not known.
+    func placeName(_ place: RepeaterPlace) -> String {
+        if let name = repeaterPlaceNames?.name(of: place) { return name }
+        let member = repeaterList?.repeaters.first { $0.place == place }
+        return "Same group as \(member.map { $0.area.isEmpty ? $0.name : $0.area } ?? "the first")"
+    }
     func updateFMStation(_ station: FMStation) throws { try fmStationList?.update(station) }
 
     /// The callsign list shown: the one read from a TM-D750 while that radio is

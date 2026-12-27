@@ -15,6 +15,7 @@ enum HandheldListError: Error, LocalizedError, Equatable {
     case changedOnRadio
     case notStored
     case hotspotInUse(String)
+    case repeaterInUse(String)
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +26,8 @@ enum HandheldListError: Error, LocalizedError, Equatable {
             return "This list was changed on the radio after it was read here. Nothing was written. Read it again, then make your changes."
         case .hotspotInUse(let name):
             return "The TH-D75 uses the hotspot \(name) in DR mode, so only its name can be changed. Choose another repeater or hotspot there on the radio, then write again. Nothing was written."
+        case .repeaterInUse(let name):
+            return "The TH-D75 uses the repeater \(name) in DR mode, so it can’t be removed. Choose another repeater there on the radio, then write again. Nothing was written."
         case .notStored:
             return "The radio did not keep everything that was written. Read the list again to see what it holds. A backup was saved first."
         }
@@ -32,6 +35,32 @@ enum HandheldListError: Error, LocalizedError, Equatable {
 }
 
 // MARK: - Repeaters (Menu 210)
+
+/// The part of the list a repeater is in: indexes of a world region, a country
+/// and a group within it.
+struct RepeaterPlace: Hashable, Sendable {
+    let region: UInt8, country: UInt8, group: UInt16
+}
+
+/// What the radio calls its regions, countries and groups.
+struct RepeaterPlaceNames: Equatable, Sendable {
+    static let addresses = 0x4A000..<0x4BE00
+    private let pages: Data
+
+    init(pages: Data) { self.pages = Data(pages) }
+
+    /// "USA, W5", or nil when the names are not where they are expected.
+    func name(of place: RepeaterPlace) -> String? {
+        func text(_ start: Int, _ index: Int, _ count: Int) -> String? {
+            guard index < count, start + index * 16 + 16 <= pages.count else { return nil }
+            let text = pages.listText(at: start + index * 16, length: 16)
+            return text.isEmpty || text.unicodeScalars.contains { $0.value < 0x20 || (0x7F..<0xA0).contains($0.value) } ? nil : text
+        }
+        guard let country = text(0x100, Int(place.country), 150) else { return nil }
+        guard let group = text(0xB00, Int(place.group), 300), group != country else { return country }
+        return "\(country), \(group)"
+    }
+}
 
 struct ListedRepeater: Identifiable, Equatable, Sendable {
     /// Kenwood's list has repeaters from the 10 metre band to 23 centimetres.
@@ -44,6 +73,12 @@ struct ListedRepeater: Identifiable, Equatable, Sendable {
     var rpt2: String
     var frequency: UInt32
     var offset: UInt32
+    /// The repeater listens above the frequency it transmits on, not below it.
+    var isPlus = false
+    var place = RepeaterPlace(region: 0xFF, country: 0xFF, group: 0xFFFF)
+    /// In degrees, south and west below zero. Nil for a new repeater leaves
+    /// the position to the list.
+    var position: ListedPosition?
     var id: Int { slot }
 
     func matches(_ search: String) -> Bool {
@@ -55,7 +90,9 @@ struct ListedRepeater: Identifiable, Equatable, Sendable {
 
 /// 1,500 records of 80 bytes, three to a page, chained by slot number in the
 /// order the radio shows them. Entries are edited in place, which leaves the
-/// chain and the bytes this app gives no meaning to as they are.
+/// chain and the bytes this app gives no meaning to as they are. The radio's
+/// list has each group of a country together, so a new entry goes to the end of
+/// its group.
 struct RepeaterList: Equatable, Sendable {
     static let addresses = 0x2A000..<0x49400
     private static let capacity = 1500
@@ -80,9 +117,7 @@ struct RepeaterList: Equatable, Sendable {
         guard let index = repeaters.firstIndex(where: { $0.slot == new.slot }) else { return }
         let old = repeaters[index]
         guard new != old else { return }
-        guard !new.name.isEmpty, !new.rpt1.isEmpty else {
-            throw HandheldListError.notValid("A repeater needs a name and an RPT1 callsign.")
-        }
+        try Self.check(new)
         let start = Self.start(new.slot)
         if new.name != old.name { pages.setListText(new.name, at: start, length: 16) }
         if new.area != old.area { pages.setListText(new.area, at: start + 16, length: 16) }
@@ -90,7 +125,73 @@ struct RepeaterList: Equatable, Sendable {
         if new.rpt2 != old.rpt2 { pages.setListText(new.rpt2, at: start + 40, length: 8, fill: new.rpt2.isEmpty ? 0 : 0x20) }
         if new.frequency != old.frequency { pages.setLong(start + 48, new.frequency) }
         if new.offset != old.offset { pages.setLong(start + 52, new.offset) }
+        if new.isPlus != old.isPlus { pages[start + 67] = new.isPlus ? 2 : 1 }
+        if let position = new.position, position != old.position { pages.setPosition(position, at: start + 56) }
         repeaters[index] = Self.repeater(new.slot, in: pages)
+    }
+
+    /// The groups that have repeaters, in the order of the list.
+    var places: [RepeaterPlace] {
+        var seen = Set<RepeaterPlace>()
+        return repeaters.map(\.place).filter { seen.insert($0).inserted }
+    }
+
+    /// Adds a repeater at the end of its group. What the entry doesn't say, such
+    /// as the time zone, it takes from a repeater of the same area, or the group.
+    @discardableResult
+    mutating func add(_ new: ListedRepeater) throws -> Int {
+        try Self.check(new)
+        let group = repeaters.filter { $0.place == new.place }
+        guard let last = group.last, let model = group.first(where: { $0.area == new.area }) ?? group.first else {
+            throw HandheldListError.notValid("Choose the group of the list that the repeater goes in.")
+        }
+        guard let slot = (0..<Self.capacity).first(where: { pages[Self.start($0) + 75] & 0x10 != 0 }) else {
+            throw HandheldListError.full(Self.title)
+        }
+        let start = Self.start(slot), before = Self.start(last.slot), next = pages.word(before + 78)
+        pages.replaceSubrange(start..<start + 80, with: pages.subdata(in: Self.start(model.slot)..<Self.start(model.slot) + 80))
+        pages.setListText(new.name, at: start, length: 16)
+        pages.setListText(new.area, at: start + 16, length: 16)
+        pages.setListText(new.rpt1, at: start + 32, length: 8, fill: 0x20)
+        pages.setListText(new.rpt2, at: start + 40, length: 8, fill: new.rpt2.isEmpty ? 0 : 0x20)
+        pages.setLong(start + 48, new.frequency)
+        pages.setLong(start + 52, new.offset)
+        pages[start + 67] = new.isPlus ? 2 : 1
+        if let position = new.position { pages.setPosition(position, at: start + 56) } else { pages[start + 65] = 1 }
+        pages.setWord(start + 76, UInt16(last.slot))
+        pages.setWord(start + 78, next)
+        pages.setWord(before + 78, UInt16(slot))
+        if next == Data.noSlot { pages.setWord(Self.ends + 2, UInt16(slot)) } else { pages.setWord(Self.start(Int(next)) + 76, UInt16(slot)) }
+        self = try RepeaterList(pages: pages)
+        return slot
+    }
+
+    mutating func remove(slot: Int) throws {
+        guard repeaters.contains(where: { $0.slot == slot }) else { return }
+        guard repeaters.count > 1 else { throw HandheldListError.notValid("The last repeater of the list can’t be removed.") }
+        let start = Self.start(slot), previous = pages.word(start + 76), next = pages.word(start + 78)
+        if previous == Data.noSlot { pages.setWord(Self.ends, next) } else { pages.setWord(Self.start(Int(previous)) + 78, next) }
+        if next == Data.noSlot { pages.setWord(Self.ends + 2, previous) } else { pages.setWord(Self.start(Int(next)) + 76, previous) }
+        pages.replaceSubrange(start..<start + 80, with: Self.emptyRecord)
+        self = try RepeaterList(pages: pages)
+    }
+
+    /// The repeaters of this list that the new one no longer has.
+    func removed(in new: RepeaterList) -> [ListedRepeater] {
+        let kept = Set(new.repeaters.map(\.slot))
+        return repeaters.filter { !kept.contains($0.slot) }
+    }
+
+    private static let emptyRecord = Data(count: 48) + Data(repeating: 0xFF, count: 8) + Data(count: 8)
+        + [0xFB] + Data(repeating: 0xFF, count: 9) + [0x00, 0xF0] + Data(repeating: 0xFF, count: 4)
+
+    private static func check(_ new: ListedRepeater) throws {
+        guard !new.name.isEmpty, !new.rpt1.isEmpty else {
+            throw HandheldListError.notValid("A repeater needs a name and an RPT1 callsign.")
+        }
+        guard new.position?.isValid != false else {
+            throw HandheldListError.notValid("Enter a latitude from -90 to 90 and a longitude from -180 to 180 degrees.")
+        }
     }
 
     private static func start(_ slot: Int) -> Int { slot / 3 * 256 + slot % 3 * 80 }
@@ -101,7 +202,9 @@ struct RepeaterList: Equatable, Sendable {
                               area: pages.listText(at: start + 16, length: 16),
                               rpt1: pages.listText(at: start + 32, length: 8),
                               rpt2: pages.listText(at: start + 40, length: 8),
-                              frequency: pages.long(start + 48), offset: pages.long(start + 52))
+                              frequency: pages.long(start + 48), offset: pages.long(start + 52), isPlus: pages[start + 67] == 2,
+                              place: RepeaterPlace(region: pages[start + 70], country: pages[start + 71], group: pages.word(start + 72)),
+                              position: pages.position(at: start + 56))
     }
 }
 
@@ -298,6 +401,12 @@ enum ListMegahertz {
     }
 }
 
+/// Degrees, south and west below zero.
+struct ListedPosition: Equatable, Sendable {
+    var latitude: Double, longitude: Double
+    var isValid: Bool { abs(latitude) <= 90 && abs(longitude) <= 180 }
+}
+
 // MARK: - Stored forms
 
 private extension Data {
@@ -326,6 +435,29 @@ private extension Data {
     mutating func setListText(_ text: String, at offset: Int, length: Int, fill: UInt8 = 0) {
         let bytes = (text.data(using: .isoLatin1, allowLossyConversion: true) ?? Data()).prefix(length)
         replaceSubrange(offset..<offset + length, with: bytes + Data(repeating: fill, count: length - bytes.count))
+    }
+
+    /// Degrees, minutes and ten-thousandths of a minute, twice, then a byte with
+    /// bit 2 for south and bit 3 for west, and one for how good the position is.
+    func position(at offset: Int) -> ListedPosition {
+        func degrees(_ at: Int) -> Double {
+            Double(self[at]) + (Double(self[at + 1]) + Double(word(at + 2)) / 10_000) / 60
+        }
+        let sides = self[offset + 8]
+        return ListedPosition(latitude: degrees(offset) * (sides & 0x04 != 0 ? -1 : 1),
+                              longitude: degrees(offset + 4) * (sides & 0x08 != 0 ? -1 : 1))
+    }
+
+    /// Stored as an exact position.
+    mutating func setPosition(_ position: ListedPosition, at offset: Int) {
+        for (at, value) in [(offset, position.latitude), (offset + 4, position.longitude)] {
+            let parts = Int((abs(value) * 600_000).rounded())
+            self[at] = UInt8(parts / 600_000)
+            self[at + 1] = UInt8(parts % 600_000 / 10_000)
+            setWord(at + 2, UInt16(parts % 10_000))
+        }
+        self[offset + 8] = self[offset + 8] & ~0x0C | (position.latitude < 0 ? 0x04 : 0) | (position.longitude < 0 ? 0x08 : 0)
+        self[offset + 9] = 2
     }
 
     /// The used slots in the order of their links. Throws unless the links

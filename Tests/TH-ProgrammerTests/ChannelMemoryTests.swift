@@ -1,5 +1,6 @@
 // ChannelMemoryTests.swift — Unit tests for ChannelMemory and MemoryMap channel access
 
+import SwiftUI
 import XCTest
 @testable import TH_Programmer
 
@@ -294,5 +295,69 @@ final class ChannelMemoryTests: XCTestCase {
 
     func testMemorySizeConstant() {
         XCTAssertEqual(MEMORY_SIZE, 0x2A300)
+    }
+
+    /// A typed frequency goes into the channel as it is typed, and every stored
+    /// one is shown so that reading it back gives the same number.
+    @MainActor
+    func testTypedFrequencies() {
+        XCTAssertEqual(ChannelEditView.hertz(fromMegahertz: "146.4"), 146_400_000)
+        XCTAssertEqual(ChannelEditView.hertz(fromMegahertz: " 439.0125 "), 439_012_500)
+        XCTAssertEqual(ChannelEditView.hertz(fromKilohertz: "600"), 600_000)
+        XCTAssertEqual(ChannelEditView.hertz(fromKilohertz: "0"), 0)
+        for text in ["", "0", "-1", "4000", "146.4x", "nan", "inf"] {
+            XCTAssertNil(ChannelEditView.hertz(fromMegahertz: text), text)
+        }
+        for hertz: UInt32 in [144_390_000, 146_520_000, 162_550_000, 439_012_500, 446_006_250, 1_294_500_000, 118_008_330] {
+            XCTAssertEqual(ChannelEditView.hertz(fromMegahertz: ChannelEditView.megahertz(hertz)), hertz)
+            XCTAssertEqual(ChannelEditView.hertz(fromKilohertz: ChannelEditView.kilohertz(hertz)), hertz)
+        }
+    }
+
+    /// Types in the real form and never leaves the field, as when Done is
+    /// pressed straight away.
+    @MainActor
+    func testTypingAFrequencyIsKeptWithoutLeavingTheField() throws {
+        _ = NSApplication.shared
+        final class Box { var channel = ChannelMemory(number: 1000) }
+        let box = Box()
+        box.channel.empty = false
+        box.channel.freq = 146_000_000
+        box.channel.duplex = .plus
+        box.channel.offset = 600_000
+        struct Host: View {
+            @State var channel: ChannelMemory
+            let changed: (ChannelMemory) -> Void
+            var body: some View {
+                ChannelEditView(channel: $channel, model: .tmd750).onChange(of: channel) { _, new in changed(new) }
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: Host(channel: box.channel) { box.channel = $0 })
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        func fields(_ view: NSView) -> [NSTextField] {
+            ((view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? []) + view.subviews.flatMap(fields)
+        }
+        settle()
+        func type(_ text: String, over old: String) throws {
+            let field = try XCTUnwrap(fields(window.contentView!).first { $0.stringValue == old }, "no field shows \(old)")
+            XCTAssertTrue(window.makeFirstResponder(field))
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            for letter in text {
+                editor.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            settle()
+        }
+        try type("146.4", over: "146")
+        XCTAssertEqual(box.channel.freq, 146_400_000)
+        try type("1000", over: "600")
+        XCTAssertEqual(box.channel.offset, 1_000_000)
+        XCTAssertEqual(box.channel.freq, 146_400_000)
+        // Not a number: the last good value stays.
+        try type("abc", over: "146.4")
+        XCTAssertEqual(box.channel.freq, 146_400_000)
     }
 }

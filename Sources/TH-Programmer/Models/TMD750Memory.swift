@@ -1,10 +1,9 @@
 // TMD750Memory.swift — TM-D750 channel layout (firmware 1.03)
 //
 // Flags, records and names sit at the same addresses as on the TH-D75, but
-// steps, modes, band codes and padding differ. Regular channels 0–999 and the
-// six CALL channels are handled: the special channels after 1100 are numbered
-// one higher than on the TH-D75, so the app's TH-D75 tables must not be used
-// for them.
+// steps, modes, band codes and padding differ. The special channels after 1100
+// are numbered one higher than on the TH-D75, because of the APRS channel, so
+// the app's TH-D75 tables must not be used for them.
 
 import Foundation
 
@@ -35,8 +34,81 @@ enum TMD750 {
         ("VHF", 136_000_000..<174_000_000), ("220 MHz", 216_000_000..<260_000_000), ("UHF", 410_000_000..<470_000_000),
     ]
 
-    /// "VHF Call (FM)", or the number of a regular channel.
+    // MARK: Program scan, priority, APRS and weather channels (Menu 200)
+
+    /// L0, U0, L1, U1 and so on to U49.
+    static let scanLimits = 1000..<1100
+    static let priorityChannel = 1100
+    static let aprsChannel = 1101
+    static let weatherChannels = 1102..<1112
+    static let specialChannels = 1000..<1112
+
+    /// The memory group of each kind, which the radio keeps for them alone. It
+    /// is there for an empty channel too.
+    private static func fixedGroup(_ number: Int) -> UInt8 {
+        switch number {
+        case scanLimits:      return 30
+        case priorityChannel: return 31
+        case aprsChannel:     return 35
+        default:              return 32
+        }
+    }
+
+    /// Whether the image holds the special channels. Files saved by earlier
+    /// versions of the app don't. Weather channels exist in some countries only.
+    static func hasSpecialChannels(_ image: Data) -> Bool {
+        (scanLimits.lowerBound...aprsChannel).allSatisfy {
+            image.uint8(at: FLAGS_OFFSET + $0 * FLAG_STRUCT_SIZE + 2) == fixedGroup($0)
+        }
+    }
+
+    static func hasWeatherChannels(_ image: Data) -> Bool {
+        hasSpecialChannels(image) && weatherChannels.allSatisfy {
+            let flag = FLAGS_OFFSET + $0 * FLAG_STRUCT_SIZE
+            return image.uint8(at: flag) != 0xFF && image.uint8(at: flag + 2) == fixedGroup($0)
+        }
+    }
+
+    /// Whether the image holds this channel, empty or not.
+    static func isAvailable(_ number: Int, in image: Data) -> Bool {
+        switch number {
+        case 0..<CHANNEL_COUNT: return true
+        case callChannels:      return hasCallChannels(image)
+        case weatherChannels:   return hasWeatherChannels(image)
+        case specialChannels:   return hasSpecialChannels(image)
+        default:                return false
+        }
+    }
+
+    /// What can't be changed in this kind of channel.
+    static func fixedParts(_ number: Int) -> [String] {
+        switch number {
+        case callChannels:    return ["empty", "mode", "group"]
+        case weatherChannels: return ["empty", "mode", "group", "freq", "duplex", "tone"]
+        case aprsChannel:     return ["empty", "mode", "group", "duplex", "tone"]
+        case specialChannels: return ["group"]
+        default:              return []
+        }
+    }
+
+    /// What is wrong with an edited channel, or nil.
+    static func problem(_ channel: ChannelMemory) -> String? {
+        guard channel.number == aprsChannel else { return callProblem(channel) }
+        guard callBands.contains(where: { $0.range.contains(channel.freq) }) else {
+            return "Enter a frequency for the APRS channel from 136 to 174, 216 to 260 or 410 to 470 megahertz."
+        }
+        return nil
+    }
+
+    /// "VHF Call (FM)", "Program Scan L0", or the number of a regular channel.
     static func channelName(_ number: Int) -> String {
+        switch number {
+        case scanLimits:      return "Program Scan \(number % 2 == 0 ? "L" : "U")\((number - scanLimits.lowerBound) / 2)"
+        case priorityChannel: return "Priority Channel"
+        case aprsChannel:     return "APRS Channel"
+        case weatherChannels: return "Weather A\(number - weatherChannels.lowerBound + 1)"
+        default:              break
+        }
         guard callChannels.contains(number) else { return "\(number)" }
         let place = number - callChannels.lowerBound
         return "\(callBands[place / 2].name) Call (\(place % 2 == 0 ? "FM" : "DV"))"
@@ -67,7 +139,7 @@ enum TMD750 {
     /// these is read: the radio refuses some addresses and then stops
     /// answering until it is switched off and on.
     static let readRanges: [Range<Int>] = [
-        0x2000..<0x3000, 0x3100..<0x3200, 0x4000..<0xE700, 0xFC00..<0xFE00, 0x10000..<0x14A00,
+        0x2000..<0x3200, 0x4000..<0xFA00, 0xFC00..<0xFE00, 0x10000..<0x14A00,
     ]
 
     static func bandCode(forHz hz: UInt32) -> UInt8 {
@@ -103,8 +175,10 @@ enum TMD750 {
     }
 
     static func changedSlots(from old: Data, to new: Data) -> [Int] {
-        let calls = hasCallChannels(old) && hasCallChannels(new) ? Array(callChannels) : []
-        return (Array(0..<CHANNEL_COUNT) + calls).filter { slot($0, in: old) != slot($0, in: new) }
+        [0..<CHANNEL_COUNT, scanLimits.lowerBound..<aprsChannel + 1, weatherChannels, callChannels]
+            .filter { isAvailable($0.lowerBound, in: old) && isAvailable($0.lowerBound, in: new) }
+            .flatMap { $0 }
+            .filter { slot($0, in: old) != slot($0, in: new) }
     }
 }
 
@@ -134,13 +208,9 @@ extension MemoryMap {
 
     func d750Channel(number: Int) -> ChannelMemory {
         var mem = ChannelMemory(number: number)
-        let isCall = TMD750.callChannels.contains(number)
-        if isCall {
-            mem.extdNumber = TMD750.channelName(number)
-            mem.immutable = ["empty", "mode", "group"]
-            guard TMD750.hasCallChannels(raw) else { return mem }
-        }
-        guard isCall || (0..<CHANNEL_COUNT).contains(number), !isEmpty(number: number) else { return mem }
+        if number >= CHANNEL_COUNT { mem.extdNumber = TMD750.channelName(number) }
+        mem.immutable = TMD750.fixedParts(number)
+        guard TMD750.isAvailable(number, in: raw), !isEmpty(number: number) else { return mem }
         let base = memOffset(for: number)
         mem.empty = false
         mem.freq = raw.uint32LE(at: base)
@@ -177,7 +247,8 @@ extension MemoryMap {
             mem.dvRepeaterMode = mem.mode == .dr
         }
         mem.name = decodeName(raw, at: TMD750.slotRanges(number)[2].lowerBound, length: NAME_LENGTH)
-        if isCall { return mem }   // its flags are not those of a regular channel
+        // The flags of the others are not those of a regular channel.
+        guard number < CHANNEL_COUNT else { return mem }
         mem.skip = isLockedOut(number: number)
         mem.group = group(for: number)
         return mem
@@ -186,15 +257,20 @@ extension MemoryMap {
     func setD750Channel(_ mem: ChannelMemory) {
         let number = mem.number
         let isCall = TMD750.callChannels.contains(number)
-        if isCall { guard TMD750.hasCallChannels(raw), TMD750.callProblem(mem) == nil else { return } }
-        guard isCall || (0..<CHANNEL_COUNT).contains(number) else { return }
+        guard TMD750.isAvailable(number, in: raw), TMD750.problem(mem) == nil else { return }
         let old = d750Channel(number: number)
         // Writing back what is already there must not disturb a single byte.
         if old == mem { return }
 
         let ranges = TMD750.slotRanges(number)
+        if number == TMD750.aprsChannel || TMD750.weatherChannels.contains(number) {
+            setFixedD750Channel(mem, old: old, ranges: ranges)
+            return
+        }
+        let storedGroup = raw.uint8(at: ranges[0].lowerBound + 2)
+        let isRegular = number < CHANNEL_COUNT
         if mem.empty {
-            raw.replaceSubrange(ranges[0], with: [0xFF, 0, UInt8(number / 100), 0xFF])
+            raw.replaceSubrange(ranges[0], with: [0xFF, 0, isRegular ? UInt8(number / 100) : storedGroup, 0xFF])
             raw.replaceSubrange(ranges[1], with: Data(repeating: 0xFF, count: 15) + TMD750.defaultCalls)
             raw.replaceSubrange(ranges[2], with: Data(count: NAME_LENGTH))
             return
@@ -248,12 +324,26 @@ extension MemoryMap {
             let band = sameBand ? usedByte(for: number) : TMD750.bandCode(forHz: mem.freq)
             let flag1 = old.empty ? 0 : raw.uint8(at: ranges[0].lowerBound + 1) & 0xFE
             let flag3 = old.empty ? 0 : raw.uint8(at: ranges[0].lowerBound + 3)
-            raw.replaceSubrange(ranges[0], with: [band, flag1 | (mem.skip ? 1 : 0), UInt8(mem.group & 0xFF), flag3])
+            raw.replaceSubrange(ranges[0], with: [
+                band, flag1 | (isRegular && mem.skip ? 1 : 0), isRegular ? UInt8(mem.group & 0xFF) : storedGroup, flag3,
+            ])
         }
         raw.replaceSubrange(ranges[1], with: rec)
         if old.empty || old.name != mem.name {
             raw.replaceSubrange(ranges[2], with: Self.nulPadded(mem.name, NAME_LENGTH))
         }
+    }
+
+    /// The APRS channel has only a frequency, step and name to change, and a
+    /// weather channel only a name. Everything else in them is left alone.
+    private func setFixedD750Channel(_ mem: ChannelMemory, old: ChannelMemory, ranges: [Range<Int>]) {
+        guard !old.empty, !mem.empty else { return }
+        if mem.number == TMD750.aprsChannel, old.freq != mem.freq || old.tuningStep != mem.tuningStep {
+            let step = Self.index(TMD750.tuningSteps, TMD750.step(mem.tuningStep, fitting: mem.freq))
+            raw.setUInt32LE(mem.freq, at: ranges[1].lowerBound)
+            raw.setUInt8(step << 4 | step, at: ranges[1].lowerBound + 8)
+        }
+        if old.name != mem.name { raw.replaceSubrange(ranges[2], with: Self.nulPadded(mem.name, NAME_LENGTH)) }
     }
 
     private static func lookup<T>(_ table: [T], _ index: Int, _ fallback: T) -> T {

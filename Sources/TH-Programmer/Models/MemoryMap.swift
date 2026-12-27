@@ -166,7 +166,7 @@ final class MemoryMap: @unchecked Sendable {
 
         if isEmpty(number: number) {
             mem.empty = true
-            if extdNumber != nil { mem.immutable.append("empty") }
+            mem.immutable = Self.fixedParts(of: mem)
             return mem
         }
 
@@ -263,21 +263,17 @@ final class MemoryMap: @unchecked Sendable {
         mem.skip = isLockedOut(number: number)
         mem.group = group(for: number)
 
-        // Immutable fields for special channels
-        if extdNumber != nil {
-            mem.immutable.append("empty")
-        }
-        if mem.isWX {
-            mem.immutable.append(contentsOf: [
-                "rtone","ctone","dtcs","rx_dtcs","tmode","cross_mode",
-                "dtcs_polarity","skip","power","offset","mode","tuning_step"
-            ])
-        }
-        if isCall && mem.mode.isDigital {
-            mem.immutable.append("mode")
-        }
-
+        mem.immutable = Self.fixedParts(of: mem)
         return mem
+    }
+
+    /// What can't be changed in the scan limits and the priority, weather and
+    /// CALL channels. Each kind has a memory group of its own.
+    private static func fixedParts(of mem: ChannelMemory) -> [String] {
+        guard mem.number >= CHANNEL_COUNT else { return [] }
+        if mem.isWX { return ["empty", "mode", "group", "freq", "duplex", "tone"] }
+        if mem.isCall { return ["empty", "group"] + (mem.mode.isDigital ? ["mode"] : []) }
+        return ["group"]
     }
 
     // MARK: - Channel encode
@@ -289,13 +285,27 @@ final class MemoryMap: @unchecked Sendable {
         let base = memOffset(for: number)
         let nOff = nameOffset(for: number, isCallChan: isCall)
 
+        // The radio presets the weather channels, so only the name is stored.
+        if mem.isWX {
+            guard mem.name != decodeName(raw, at: nOff, length: NAME_LENGTH) else { return }
+            let name = Data(mem.name.utf8.prefix(NAME_LENGTH))
+            raw.replaceSubrange(nOff..<nOff + NAME_LENGTH, with: name + Data(count: NAME_LENGTH - name.count))
+            return
+        }
+        // The other special channels keep their group, and can't be locked out.
+        var mem = mem
+        if number >= CHANNEL_COUNT {
+            mem.skip = false
+            mem.group = group(for: number)
+        }
+
         // Used flag
         raw.setUInt8(usedFlagValue(for: mem), at: flagOffset(for: number))
 
         if mem.empty {
             // lockout + group = 0, name = 0x00s, memory = 0xFF
             raw.setUInt8(0x00, at: flagOffset(for: number) + 1)
-            raw.setUInt8(0x00, at: flagOffset(for: number) + 2)
+            raw.setUInt8(number < CHANNEL_COUNT ? 0 : UInt8(mem.group), at: flagOffset(for: number) + 2)
             for i in 0..<NAME_LENGTH {
                 raw.setUInt8(0x00, at: nOff + i)
             }

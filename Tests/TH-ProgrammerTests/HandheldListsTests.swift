@@ -112,6 +112,63 @@ final class HandheldListsTests: XCTestCase {
         XCTAssertEqual(list.repeaters[1].rpt1, "W5ABC  B")
     }
 
+    func testRepeatersAreAddedToTheirGroupAndRemoved() throws {
+        var pages = repeaterPages()
+        for start in [256 + 80, 0] { pages[start + 71] = 0x32; pages[start + 72] = 0x99; pages[start + 67] = 1; pages[start + 66] = 0x20 }
+        pages[72] = 0x9A   // the second is in another group
+        for slot in 0..<1500 where slot != 0 && slot != 4 {   // free, as the radio leaves them
+            let start = slot / 3 * 256 + slot % 3 * 80
+            pages.replaceSubrange(start..<start + 80, with: Data(count: 48) + Data(repeating: 0xFF, count: 8) + Data(count: 8)
+                + [0xFB] + Data(repeating: 0xFF, count: 9) + [0x00, 0xF0] + Data(repeating: 0xFF, count: 4))
+        }
+        var list = try RepeaterList(pages: pages)
+        XCTAssertEqual(list.places.map(\.group), [0x99, 0x9A])
+        var new = ListedRepeater(slot: -1, name: "New", area: "Austin", rpt1: "W5XYZ  B", rpt2: "W5XYZ  G", frequency: 440_650_000,
+                                 offset: 5_000_000, isPlus: true, place: list.places[0], position: ListedPosition(latitude: 30.5, longitude: -97.75))
+        let slot = try list.add(new)
+        XCTAssertEqual(list.repeaters.map(\.name), ["First", "New", "Second"], "at the end of its group")
+        XCTAssertEqual(slot, 1)
+        XCTAssertEqual([UInt8](list.pages[80 + 56..<80 + 68]), [30, 30, 0, 0, 97, 45, 0, 0, 0x08, 2, 0x20, 2])
+        XCTAssertEqual(list.repeaters[1].position, new.position)
+        XCTAssertEqual(list.repeaters[1].place, new.place)
+        try list.remove(slot: slot)
+        XCTAssertEqual(list.pages, pages, "as it was")
+
+        new.place = list.places[1]; new.position = nil
+        try list.add(new)
+        XCTAssertEqual(list.repeaters.map(\.name), ["First", "Second", "New"])
+        XCTAssertEqual(try RepeaterList(pages: list.pages), list, "the first and last are right")
+        XCTAssertEqual(try RepeaterList(pages: pages).removed(in: list), [])
+        try list.remove(slot: 4)
+        XCTAssertEqual(list.repeaters.map(\.name), ["Second", "New"])
+        try list.remove(slot: 0)
+        XCTAssertThrowsError(try list.remove(slot: 1), "one stays")
+        new.place = RepeaterPlace(region: 1, country: 1, group: 1)
+        XCTAssertThrowsError(try list.add(new))
+        new.place = list.places[0]; new.position = ListedPosition(latitude: 91, longitude: 0)
+        XCTAssertThrowsError(try list.add(new))
+        XCTAssertEqual(list.repeaters.count, 1)
+    }
+
+    /// Runs where the copies of the author's radio are, and nowhere else.
+    func testRepeatersOfARealTMD750() throws {
+        let file = URL(filePath: #filePath)
+            .appending(path: "../../../../kenwood-tm-d750/backups/2026-12-23-after-afternoon-restore.img").standardized
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: file.path), "no copy of a real radio here")
+        let image = try Data(contentsOf: file), pages = Data(image[RepeaterList.addresses])
+        let names = RepeaterPlaceNames(pages: Data(image[RepeaterPlaceNames.addresses]))
+        var list = try RepeaterList(pages: pages)
+        XCTAssertEqual(list.places.count, 103)
+        XCTAssertTrue(list.places.allSatisfy { names.name(of: $0) != nil })
+        let w5 = try XCTUnwrap(list.places.first { names.name(of: $0) == "USA, W5" })
+        let slot = try list.add(ListedRepeater(slot: -1, name: "Test", area: "Texas", rpt1: "W5XYZ  B", rpt2: "W5XYZ  G",
+                                               frequency: 440_650_000, offset: 5_000_000, isPlus: true, place: w5))
+        XCTAssertEqual(slot, 1455)
+        XCTAssertEqual(list.repeaters.count, 1456)
+        try list.remove(slot: slot)
+        XCTAssertEqual(list.pages, pages, "a freed slot looks as the radio's own")
+    }
+
     func testDamagedLinksAreRefused() {
         var broken = repeaterPages()
         link(&broken, 78, 4)   // back to the first: a loop

@@ -35,7 +35,9 @@ final class APRSStore: ObservableObject {
 
     private let makePort: (String) -> any RadioByteStream
 
-    init(makePort: @escaping (String) -> any RadioByteStream = { SerialPort(path: $0) }) {
+    init(makePort: @escaping (String) -> any RadioByteStream = { path in
+        THD75BluetoothLink.address(fromPseudoPath: path).map { BluetoothLinkStream(address: $0) } ?? SerialPort(path: path)
+    }) {
         self.makePort = makePort
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stopBeforeQuitting() }
@@ -46,12 +48,8 @@ final class APRSStore: ObservableObject {
 
     func start(portPath: String) {
         guard phase == .off else { return }
-        guard !SerialPort.isBluetoothPort(portPath) else {
-            errorMessage = "APRS messages work over the USB cable for now. Choose the TM-D750’s USB port, then try again."
-            return
-        }
         phase = .starting
-        status = "Starting. This takes a few seconds."
+        status = SerialPort.isBluetoothPort(portPath) ? "Starting. Over Bluetooth this can take half a minute." : "Starting. This takes a few seconds."
         let session = KISSSession(port: makePort(portPath))
         let done = DispatchSemaphore(value: 0)
         self.session = session

@@ -24,7 +24,7 @@ struct ChannelEditSheet: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
-                            if store.model == .tmd750, let found = TMD750.callProblem(draft) {
+                            if store.model == .tmd750, let found = TMD750.problem(draft) {
                                 problem = found
                                 return
                             }

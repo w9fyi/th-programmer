@@ -6,7 +6,7 @@
 //   W addr24 len data → 0x06
 //   E → 0x06, after which the radio restarts (about 12 seconds)
 //
-// Only pages holding channels, menu settings, hotspots or the Wi-Fi network are
+// Only pages holding channels, menu settings, the lists or the Wi-Fi networks are
 // written, and only when something in them changed. Every page written is read
 // back and compared.
 
@@ -15,22 +15,26 @@ import Foundation
 enum TMD750Error: Error, LocalizedError, Equatable {
     case untestedFirmware(String)
     case programmingModeRefused(String)
-    case lostSync(String)
+    case lostSync(String, wrote: Bool)
     case verifyFailed(Int)
     case changedOnRadio([Int])
     case frequencyOutOfRange([Int])
     case settingsChangedOnRadio([String])
     case settingsNotValid([String])
     case unfamiliarSettings
+    case clockRefused
 
     var errorDescription: String? {
         switch self {
+        case .clockRefused: return "The TM-D750 did not take the new time. Leave its menus, then try again."
         case .untestedFirmware(let version):
             return "This TM-D750 has firmware \(version), which this app has not been checked against. Nothing was read or written."
         case .programmingModeRefused(let got):
             return "The TM-D750 did not enter programming mode (\(got.isEmpty ? "no answer" : got)). Nothing was written."
-        case .lostSync(let detail):
-            return "Contact with the TM-D750 was lost (\(detail)). Turn the radio off and on, then download again to see what it holds."
+        case .lostSync(let detail, let wrote):
+            return "Contact with the TM-D750 was lost (\(detail)). " + (wrote
+                ? "Part of it may be written. Turn the radio off and on, then read from it again to see what it holds. For channels, settings and lists, the app saved a backup first."
+                : "Nothing was written. If the radio shows MCP Mode, turn it off and on. Then try again.")
         case .verifyFailed(let address):
             return "The TM-D750 did not store the page at \(String(address, radix: 16)) correctly. "
                 + "What the radio held before this upload is in the backup folder."
@@ -68,6 +72,8 @@ final class TMD750Connection: @unchecked Sendable {
 
     private let port: any RadioByteStream
     private var inProgrammingMode = false
+    /// True once a page was sent to be stored.
+    private var wrote = false
 
     init(port: any RadioByteStream) { self.port = port }
 
@@ -194,7 +200,8 @@ final class TMD750Connection: @unchecked Sendable {
         ranges.flatMap { stride(from: $0.lowerBound, to: $0.upperBound, by: 256) }
     }
 
-    private static let lists = [HotspotList.addresses, RepeaterList.addresses, CallsignList.addresses]
+    private static let lists = [HotspotList.addresses, RepeaterList.addresses, CallsignList.addresses,
+                                RepeaterPlaceNames.addresses]
 
     private func writeHotspotPages(_ new: Data, over stored: Data) throws {
         for offset in stride(from: 0, to: new.count, by: 256) {
@@ -216,32 +223,62 @@ final class TMD750Connection: @unchecked Sendable {
 
     // MARK: - Wi-Fi
 
-    func readWiFi() throws -> TMD750WiFiRecord {
-        try session { try TMD750WiFiRecord(bytes: readPage(TMD750WiFiRecord.address, count: TMD750WiFiRecord.size)) }
-    }
+    func readWiFi() throws -> TMD750WiFiList { try session { try readWiFiList() } }
 
-    /// Replace the saved network. If the radio stores it wrongly, the earlier
-    /// record is put back.
-    func writeWiFi(name: String, password: String) throws {
-        try TMD750WiFiRecord.check(name: name, password: password)
+    /// Change the saved networks and return them. If the radio stores one
+    /// wrongly, the earlier ones are put back.
+    func changeWiFi(_ change: (inout TMD750WiFiList) throws -> Void) throws -> TMD750WiFiList {
         try session {
-            let address = TMD750WiFiRecord.address
-            let old = try TMD750WiFiRecord(bytes: readPage(address, count: TMD750WiFiRecord.size))
-            let new = try old.replacing(name: name, password: password)
-            guard new != old else { return }
+            let old = try readWiFiList()
+            var new = old
+            try change(&new)
+            let places = old.records.indices.filter { old.records[$0] != new.records[$0] }
+            func write(_ list: TMD750WiFiList) throws {
+                for place in places { try writePage(TMD750WiFiList.addresses[place], list.records[place].bytes) }
+            }
             do {
-                try writePage(address, new.bytes)
+                try write(new)
             } catch TMD750Error.verifyFailed {
-                do { try writePage(address, old.bytes) } catch TMD750Error.verifyFailed { throw TMD750WiFiError.notRestored }
+                do { try write(old) } catch TMD750Error.verifyFailed { throw TMD750WiFiError.notRestored }
                 throw TMD750WiFiError.restored
             }
+            return new
         }
+    }
+
+    private func readWiFiList() throws -> TMD750WiFiList {
+        try TMD750WiFiList(stored: TMD750WiFiList.addresses.map { try readPage($0, count: TMD750WiFiRecord.size) })
+    }
+
+    // MARK: - Clock
+
+    /// Set the clock with the command RT, which needs no programming mode and
+    /// no restart. Returns what it showed before and after, as YYMMDDHHMMSS.
+    func setClock(_ time: () -> String) throws -> (before: String, after: String) {
+        defer {
+            (port as? BluetoothLinkStream)?.disconnect()
+            port.close()
+        }
+        try identify()
+        let before = try reply(to: "RT", prefix: "RT ")
+        let wanted = time()
+        guard try reply(to: "RT \(wanted)", prefix: "RT ") == wanted else { throw TMD750Error.clockRefused }
+        let after = try reply(to: "RT", prefix: "RT ")
+        // The seconds may only be right from the next full minute on.
+        guard [wanted, time()].contains(where: { $0.prefix(10) == after.prefix(10) }) else { throw TMD750Error.clockRefused }
+        return (before, after)
+    }
+
+    static func clockText(_ date: Date, in zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        return String(format: "%02d%02d%02d%02d%02d%02d", c.year! % 100, c.month!, c.day!, c.hour!, c.minute!, c.second!)
     }
 
     // MARK: - Session
 
     private func session<T>(_ body: () throws -> T) throws -> T {
-        try port.open(baudRate: 9600, hardwareFlowControl: false, twoStopBits: false)
         var entered = false
         defer {
             if let link = port as? BluetoothLinkStream {
@@ -251,16 +288,7 @@ final class TMD750Connection: @unchecked Sendable {
             }
             port.close()
         }
-        Thread.sleep(forTimeInterval: 0.3)
-        port.flushInput()
-        // Over Bluetooth the radio holds its first answer: for about 5 seconds
-        // after an earlier connection, and 20 or more after a restart. Ask
-        // once and wait, so late answers can't pile up.
-        try RadioIdentity.require(.tmd750, on: port,
-                                  attempts: port.isBluetooth ? 1 : 3, timeout: port.isBluetooth ? 35 : 1)
-
-        let version = try reply(to: "FV", prefix: "FV ")
-        guard TMD750.testedFirmware.contains(version) else { throw TMD750Error.untestedFirmware(version) }
+        try identify()
 
         port.flushInput()
         try port.write(Data("0M PROGRAM\r".utf8))
@@ -279,6 +307,21 @@ final class TMD750Connection: @unchecked Sendable {
             try? leave()
             throw error
         }
+    }
+
+    /// Open the port, and check the radio and its firmware.
+    private func identify() throws {
+        try port.open(baudRate: 9600, hardwareFlowControl: false, twoStopBits: false)
+        Thread.sleep(forTimeInterval: 0.3)
+        port.flushInput()
+        // Over Bluetooth the radio holds its first answer: for about 5 seconds
+        // after an earlier connection, and 20 or more after a restart. Ask
+        // once and wait, so late answers can't pile up.
+        try RadioIdentity.require(.tmd750, on: port,
+                                  attempts: port.isBluetooth ? 1 : 3, timeout: port.isBluetooth ? 35 : 1)
+
+        let version = try reply(to: "FV", prefix: "FV ")
+        guard TMD750.testedFirmware.contains(version) else { throw TMD750Error.untestedFirmware(version) }
     }
 
     private func reply(to command: String, prefix: String) throws -> String {
@@ -306,7 +349,7 @@ final class TMD750Connection: @unchecked Sendable {
             return try body()
         } catch {
             inProgrammingMode = false
-            throw TMD750Error.lostSync("\(what): \(error.localizedDescription)")
+            throw TMD750Error.lostSync("\(what): \(error.localizedDescription)", wrote: wrote)
         }
     }
 
@@ -315,7 +358,7 @@ final class TMD750Connection: @unchecked Sendable {
     private static func header(_ letter: Character, _ address: Int, _ count: Int) -> Data {
         let page = count == 256 && address % 256 == 0
             && (TMD750.readRanges + lists).contains { $0.contains(address) }
-        let wifi = count == TMD750WiFiRecord.size && address == TMD750WiFiRecord.address
+        let wifi = count == TMD750WiFiRecord.size && TMD750WiFiList.addresses.contains(address)
         precondition(page || wifi || TMD750Settings.isPage(address, count), "Address outside the TM-D750 areas this app uses")
         return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF),
                      UInt8(address & 0xFF), UInt8(count & 0xFF)])
@@ -348,6 +391,7 @@ final class TMD750Connection: @unchecked Sendable {
 
     private func writePage(_ address: Int, _ page: Data) throws {
         let head = Self.header("W", address, page.count)
+        wrote = true
         try framed("writing \(String(address, radix: 16))") {
             try port.write(head + page)
             try expectACK()
@@ -465,13 +509,17 @@ extension TMD750Connection {
         }.value
     }
 
-    static func asyncReadWiFi(portPath: String) async throws -> TMD750WiFiRecord {
+    static func asyncReadWiFi(portPath: String) async throws -> TMD750WiFiList {
         try await Task.detached(priority: .userInitiated) { try TMD750Connection(portPath: portPath).readWiFi() }.value
     }
 
-    static func asyncWriteWiFi(portPath: String, name: String, password: String) async throws {
+    static func asyncChangeWiFi(portPath: String, _ change: @escaping @Sendable (inout TMD750WiFiList) throws -> Void) async throws -> TMD750WiFiList {
+        try await Task.detached(priority: .userInitiated) { try TMD750Connection(portPath: portPath).changeWiFi(change) }.value
+    }
+
+    static func asyncSetClock(portPath: String) async throws -> (before: String, after: String) {
         try await Task.detached(priority: .userInitiated) {
-            try TMD750Connection(portPath: portPath).writeWiFi(name: name, password: password)
+            try TMD750Connection(portPath: portPath).setClock { clockText(Date()) }
         }.value
     }
 

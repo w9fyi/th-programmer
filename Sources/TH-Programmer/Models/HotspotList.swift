@@ -251,6 +251,10 @@ enum DRModeRecord {
     private static let starts = [0x90, 0xC0]
 
     static func uses(_ hotspot: Hotspot, page: Data) -> Bool {
+        uses(frequency: hotspot.frequency, rpt1: hotspot.rpt1, rpt2: hotspot.rpt2, page: page)
+    }
+
+    static func uses(frequency wanted: UInt32, rpt1: String, rpt2: String, page: Data) -> Bool {
         let page = Data(page)
         return starts.contains { start in
             let record = page.subdata(in: start..<start + 40)
@@ -258,7 +262,7 @@ enum DRModeRecord {
                 String(decoding: record[range].prefix { $0 != 0 && $0 != 0xFF }, as: UTF8.self).trimmingCharacters(in: .whitespaces)
             }
             let frequency = (0..<4).reduce(UInt32(0)) { $0 | UInt32(record[$1]) << (8 * UInt32($1)) }
-            return frequency == hotspot.frequency && text(23..<31) == hotspot.rpt1 && text(31..<39) == hotspot.rpt2
+            return frequency == wanted && text(23..<31) == rpt1 && text(31..<39) == rpt2
         }
     }
 }

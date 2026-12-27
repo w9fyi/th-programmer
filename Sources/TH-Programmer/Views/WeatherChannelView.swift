@@ -8,13 +8,19 @@ struct WeatherChannelView: View {
     @EnvironmentObject var store: RadioStore
     @State private var editTarget: Int? = nil
 
-    // Channel numbers for WX1–WX10 (EXTD_NUMBERS indices 101–110)
-    private let wxChannelNumbers: [Int] = Array(1101...1110)
+    // Channel numbers for WX1–WX10 (EXTD_NUMBERS indices 101–110).
+    // A TM-D750 keeps them one number higher.
+    private var wxChannelNumbers: Range<Int> { store.model == .tmd750 ? TMD750.weatherChannels : 1101..<1111 }
 
     var body: some View {
         Group {
             if store.memoryMap == nil {
                 noImagePlaceholder
+            } else if let map = store.memoryMap, map.model == .tmd750, !TMD750.hasWeatherChannels(map.raw) {
+                Text("This image has no weather channels. If your TM-D750 has them, download from it again to edit their names.")
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(40)
             } else {
                 VStack(spacing: 0) {
                     infoBar
@@ -29,6 +35,11 @@ struct WeatherChannelView: View {
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2) { editTarget = num }
                             .accessibilityHint("Double-tap or press Return to edit name")
+                            .accessibilityAction(named: "Edit") { editTarget = num }
+                            .onKeyPress(.return) {
+                                editTarget = num
+                                return .handled
+                            }
                         }
                     }
                     .listStyle(.inset)
@@ -73,7 +84,7 @@ struct WeatherChannelView: View {
             Text("No memory image loaded")
                 .font(.title3)
                 .foregroundStyle(.secondary)
-            Text("Download from your radio or open a .d74/.d75 file.")
+            Text("Download from your radio or open a .d74, .d75 or .d750ch file.")
                 .font(.callout)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
@@ -91,11 +102,11 @@ private struct WeatherChannelRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            // Channel label (WX1–WX10)
+            // Channel label, WX1 or Weather A1
             Text(channel.extdNumber ?? "WX")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: 36, alignment: .trailing)
+                .frame(width: 72, alignment: .trailing)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {

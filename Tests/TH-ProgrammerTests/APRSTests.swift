@@ -19,7 +19,10 @@ private final class FakeTNC: RadioByteStream, @unchecked Sendable {
     private(set) var closed = false
     private var input = Data(), output = Data()
 
-    let isBluetooth = false
+    var isBluetooth = false
+    /// Over Bluetooth the radio can hold its first answer for a while.
+    var firstAnswerDelay: TimeInterval = 0
+    private var silentUntil = Date.distantPast
     func open(baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
     func setBaudRate(_ baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
     func close() { closed = true }
@@ -48,7 +51,9 @@ private final class FakeTNC: RadioByteStream, @unchecked Sendable {
         func say(_ text: String) { output += Data((text + "\r").utf8) }
         let value = String(line.drop { $0 != " " }.dropFirst())
         switch line {
-        case "ID": say("ID TM-D750")
+        case "ID":
+            if firstAnswerDelay > 0 { silentUntil = Date().addingTimeInterval(firstAnswerDelay); firstAnswerDelay = 0 }
+            say("ID TM-D750")
         case "CS": say("CS \(callsign)")
         case "TN": say("TN \(tnc)")
         case "DL": say("DL \(display)")
@@ -76,7 +81,7 @@ private final class FakeTNC: RadioByteStream, @unchecked Sendable {
     }
 
     func readLine(timeout: TimeInterval) throws -> String {
-        guard let end = output.firstIndex(of: 0x0D) else {
+        guard Date() >= silentUntil, let end = output.firstIndex(of: 0x0D) else {
             Thread.sleep(forTimeInterval: min(timeout, 0.05))
             return ""
         }
@@ -306,6 +311,14 @@ final class APRSTests: XCTestCase {
         XCTAssertEqual(radio.tnc, "0,0")
         XCTAssertEqual(radio.frequency, "0446000000")
         XCTAssertTrue(radio.closed)
+    }
+
+    func testSessionWaitsForTheFirstAnswerOverBluetooth() throws {
+        let radio = FakeTNC()
+        radio.isBluetooth = true; radio.firstAnswerDelay = 3.5
+        XCTAssertEqual(try KISSSession(port: radio).start(), me)
+        XCTAssertEqual(radio.commands.filter { $0 == "ID" }.count, 1, "late answers must not pile up")
+        XCTAssertTrue(radio.kiss)
     }
 
     func testSessionTriesAgainAfterOneRefusal() throws {

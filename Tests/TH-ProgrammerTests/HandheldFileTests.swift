@@ -102,6 +102,36 @@ final class HandheldFileTests: XCTestCase {
         XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1", confirmed: false), "test-1")
     }
 
+    /// The flags are as a TH-D75 holds them. Its scan limits, priority and
+    /// weather channels each have a group of their own.
+    func testSpecialChannelsKeepTheirGroup() {
+        let map = MemoryMap(data: Data(count: MEMORY_SIZE))
+        for (number, flags) in [(1000, [0xFF, 0, 0x1E, 0xFF]), (1100, [0xFF, 0, 0x1F, 0xFF]), (1101, [0, 0, 0x20, 0xFF])] as [(Int, [UInt8])] {
+            map.raw.replaceSubrange(0x2000 + number * 4..<0x2004 + number * 4, with: flags)
+        }
+        func group(_ number: Int) -> UInt8 { map.raw[0x2000 + number * 4 + 2] }
+        for (number, own) in [(1000, UInt8(0x1E)), (1100, 0x1F)] {
+            var channel = map.channel(number: number)
+            XCTAssertTrue(channel.empty)
+            channel.empty = false; channel.freq = 146_000_000; channel.group = 4; channel.skip = true
+            map.setChannel(channel)
+            XCTAssertEqual(map.channel(number: number).freq, 146_000_000)
+            XCTAssertEqual(group(number), own)
+            XCTAssertFalse(map.channel(number: number).skip)
+            channel.empty = true
+            map.setChannel(channel)
+            XCTAssertTrue(map.isEmpty(number: number))
+            XCTAssertEqual(group(number), own)
+        }
+
+        let before = map.raw
+        var weather = map.channel(number: 1101)
+        weather.name = "Austin"; weather.freq = 146_000_000
+        map.setChannel(weather)
+        XCTAssertEqual(map.channel(number: 1101).name, "Austin")
+        XCTAssertEqual(before.indices.filter { before[$0] != map.raw[$0] }.count, 6, "only the name")
+    }
+
     /// A TH-D74 keeps many radio and D-STAR settings in other places.
     @MainActor
     func testTHD74AndTMD750SettingsAreClosed() {

@@ -67,6 +67,15 @@ struct TMD750SettingsView: View {
                             ForEach(menu.fields) { field in
                                 TMD750FieldView(menu: menu, field: field, settings: $settings)
                             }
+                            if menu.number == "950" {
+                                Button("Set Clock to This Mac’s Time (950)") { Task { await store.setTMD750Clock() } }
+                                    .disabled(store.isBusy || store.portPath.isEmpty || store.liveConnected)
+                                    .accessibilityLabel("Set the clock to this Mac’s time, menu 950")
+                                    .accessibilityHint("Sets the date and time on the radio at once. Save and upload are not needed.")
+                                if let field = menu.fields.first, let advice = RadioSettings.timeZoneAdvice(settings[byte: field]) {
+                                    Text(advice).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
                     }
                 }

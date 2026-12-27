@@ -126,11 +126,20 @@ private struct RepeaterListView: View {
     @State private var search = ""
     @State private var selection: Int?
     @State private var editing: ListedRepeater?
+    @State private var removing: ListedRepeater?
 
     private var shown: [ListedRepeater] {
         (store.repeaterList?.repeaters ?? []).filter { search.isEmpty || $0.matches(search) }
     }
-    private func edit(_ slot: Int?) { editing = store.repeaterList?.repeaters.first { $0.slot == slot } }
+    private func repeater(_ slot: Int?) -> ListedRepeater? { store.repeaterList?.repeaters.first { $0.slot == slot } }
+    private func edit(_ slot: Int?) { editing = repeater(slot) }
+
+    /// A new repeater starts in the group and area of the selected one.
+    private func add() {
+        let list = store.repeaterList, near = repeater(selection)
+        editing = ListedRepeater(slot: -1, name: "", area: near?.area ?? "", rpt1: "", rpt2: "", frequency: 0, offset: 5_000_000,
+                                 isPlus: true, place: near?.place ?? list?.places.first ?? RepeaterPlace(region: 0xFF, country: 0xFF, group: 0xFFFF))
+    }
 
     var body: some View {
         Text("The D-STAR repeaters used in DR mode, Menu 210. To add or remove many at once, import a list from the microSD card with Menu 812 on the radio.")
@@ -143,8 +152,12 @@ private struct RepeaterListView: View {
                     .frame(maxWidth: 320)
                     .accessibilityLabel("Find a repeater by name, area, callsign or frequency")
                 Text("\(shown.count) shown").foregroundStyle(.secondary)
+                Button("Add…", action: add)
+                    .accessibilityHint("The new repeater starts in the area of the selected one")
                 Button("Edit…") { edit(selection) }.disabled(selection == nil)
+                Button("Remove…") { removing = repeater(selection) }.disabled(selection == nil)
             }
+            .disabled(store.isBusy)
             List(shown, selection: $selection) { repeater in
                 ListRow(title: repeater.area.isEmpty ? repeater.name : "\(repeater.name), \(repeater.area)",
                         detail: "\(ListMegahertz.show(repeater.frequency)) MHz, \(repeater.rpt1)",
@@ -154,6 +167,17 @@ private struct RepeaterListView: View {
             .onKeyPress(.return) { edit(selection); return .handled }
             .accessibilityLabel("Repeaters")
             .sheet(item: $editing) { RepeaterSheet(repeater: $0).environmentObject(store) }
+            .confirmationDialog("Remove \(removing.map { "\($0.name), \($0.rpt1)" } ?? "") from the repeater list?",
+                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                                presenting: removing) { entry in
+                Button("Remove", role: .destructive) {
+                    do { try store.updateRepeaterList { try $0.remove(slot: entry.slot) } } catch {
+                        store.errorMessage = error.localizedDescription
+                    }
+                    selection = nil
+                }
+                Button("Cancel", role: .cancel) {}
+            }
         } else {
             Text("No repeaters read yet.").foregroundStyle(.secondary)
             Spacer()
@@ -166,15 +190,28 @@ private struct RepeaterSheet: View {
     @State var repeater: ListedRepeater
     @State private var frequency: String
     @State private var offset: String
+    @State private var latitude: String
+    @State private var longitude: String
+    private let shownPosition: [String]
+    private var isNew: Bool { repeater.slot < 0 }
 
     init(repeater: ListedRepeater) {
         _repeater = State(initialValue: repeater)
-        _frequency = State(initialValue: ListMegahertz.show(repeater.frequency))
+        _frequency = State(initialValue: repeater.slot < 0 ? "" : ListMegahertz.show(repeater.frequency))
         _offset = State(initialValue: ListMegahertz.show(repeater.offset))
+        shownPosition = repeater.position.map { [String(format: "%.5f", $0.latitude), String(format: "%.5f", $0.longitude)] } ?? ["", ""]
+        _latitude = State(initialValue: shownPosition[0])
+        _longitude = State(initialValue: shownPosition[1])
     }
 
     var body: some View {
-        EditSheet(title: "Edit Repeater", save: save) {
+        EditSheet(title: isNew ? "Add Repeater" : "Edit Repeater", save: save) {
+            if isNew {
+                Picker("Group", selection: $repeater.place) {
+                    ForEach(store.repeaterList?.places ?? [], id: \.self) { Text(store.placeName($0)).tag($0) }
+                }
+                .accessibilityHint("The country and group the radio lists the repeater in")
+            }
             SettingTextField("Name", text: $repeater.name, maxLength: 16, label: "Name, up to 16 characters")
             SettingTextField("Area", text: $repeater.area, maxLength: 16, label: "Area, up to 16 characters")
             SettingTextField("RPT1", text: $repeater.rpt1, maxLength: 8, rule: .code(extra: " /"),
@@ -182,8 +219,15 @@ private struct RepeaterSheet: View {
             SettingTextField("RPT2", text: $repeater.rpt2, maxLength: 8, rule: .code(extra: " /"),
                              label: "RPT2, the gateway’s callsign with G as the eighth character")
             TextField("Frequency in megahertz", text: $frequency)
+            Picker("Offset direction", selection: $repeater.isPlus) {
+                Text("Minus").tag(false)
+                Text("Plus").tag(true)
+            }
             TextField("Offset in megahertz", text: $offset)
-                .accessibilityHint("The direction of the offset stays as it is")
+            TextField("Latitude in degrees", text: $latitude, prompt: Text("Optional"))
+                .accessibilityHint("South is below zero. " + (isNew ? "Leave both empty to use the position of another repeater in the area." : ""))
+            TextField("Longitude in degrees", text: $longitude, prompt: Text("Optional"))
+                .accessibilityHint("West is below zero")
         }
     }
 
@@ -196,7 +240,17 @@ private struct RepeaterSheet: View {
         }
         repeater.frequency = hertz
         repeater.offset = shift
-        try store.updateRepeater(repeater)
+        let typed = [latitude, longitude].map { $0.trimmingCharacters(in: .whitespaces) }
+        if typed != shownPosition {
+            let degrees = typed.compactMap { Double($0.replacingOccurrences(of: ",", with: ".")) }.filter(\.isFinite)
+            guard degrees.count == 2 || (isNew && typed == ["", ""]) else {
+                throw HandheldListError.notValid("Enter the latitude and the longitude in degrees, such as 30.27 and -97.74.")
+            }
+            repeater.position = degrees.count == 2 ? ListedPosition(latitude: degrees[0], longitude: degrees[1]) : nil
+        }
+        try store.updateRepeaterList {
+            if isNew { try $0.add(repeater) } else { try $0.update(repeater) }
+        }
     }
 }
 

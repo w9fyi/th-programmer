@@ -24,7 +24,7 @@ enum KISSError: Error, LocalizedError, Equatable {
             return "The radio has no APRS callsign. Set it in Menu 500 on the radio, then try again."
         case .otherPort:
             return "The radio sends packets to a different port. In Menu 984 on the radio, choose the port this Mac is "
-                + "connected to. For a cable in the front panel, that is USB (Panel)."
+                + "connected to. For a cable in the front panel, that is USB (Panel). Without a cable, it is Bluetooth."
         case .refused(let command):
             return "The radio did not switch to packet mode (it refused \(command)). Turn off Direct Mode and any scan, leave the menu, then try again."
         case .notRestored:
@@ -66,7 +66,9 @@ final class KISSSession: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.5)
             port.flushInput()
             try port.write(Data("\r".utf8))
-            try RadioIdentity.require(.tmd750, on: port)
+            // Over Bluetooth the radio can hold its first answer for a while.
+            try RadioIdentity.require(.tmd750, on: port,
+                                      attempts: port.isBluetooth ? 1 : 3, timeout: port.isBluetooth ? 35 : 1)
             port.flushInput()
 
             let call = try ask("CS", "CS ")

@@ -9,8 +9,9 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
     var firmware = "FV 1.03"
     var image = Data(repeating: 0xFF, count: TMD750.imageSize)
     var noise = Data()
+    var clock = "------------", clockIsStuck = false
     var corruptWrites = false
-    var failWriteAt: Int?
+    var failWriteAt: Int?, failReadAt: Int?
     var corruptWriteNumbers: Set<Int> = []
     private(set) var writes: [Int] = []
     private(set) var reads: [Int] = []
@@ -44,6 +45,10 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
             switch line {
             case "ID": idRequests += 1; if !identity.isEmpty { output += Data((identity + "\r").utf8) }
             case "FV": output += Data((firmware + "\r").utf8)
+            case "RT": output += Data("RT \(clock)\r".utf8)
+            case _ where line.hasPrefix("RT "):
+                output += Data((line + "\r").utf8)
+                if !clockIsStuck { clock = String(line.dropFirst(3)) }
             case "0M PROGRAM": programming = true; programmingEntered += 1; output += Data("0M\r".utf8)
             default: output += Data("?\r".utf8)
             }
@@ -58,6 +63,7 @@ private final class FakeRadio: RadioByteStream, @unchecked Sendable {
             let head = [UInt8](input.prefix(5)); input = Data(input.dropFirst(5))
             let address = Int(head[1]) << 16 | Int(head[2]) << 8 | Int(head[3])
             reads.append(address)
+            if reads.count == failReadAt { dead = true; return false }
             let size = head[4] == 0 ? 256 : Int(head[4])
             let page = image.subdata(in: address..<address + size)
             if Set(page).count == 1 {
@@ -219,6 +225,113 @@ final class TMD750Tests: XCTestCase {
             XCTAssertEqual(map.raw, after)
         }
         XCTAssertNil(TMD750.callProblem(repeater(3)))
+    }
+
+    /// The special channels as a radio holds them: only APRS and weather used.
+    private func withSpecialChannels(_ map: MemoryMap) -> MemoryMap {
+        for number in TMD750.specialChannels {
+            let ranges = TMD750.slotRanges(number)
+            let used = number >= TMD750.aprsChannel
+            let group: UInt8 = number < 1100 ? 0x1E : number == 1100 ? 0x1F : number == 1101 ? 0x23 : 0x20
+            map.raw.replaceSubrange(ranges[0], with: [used ? 1 : 0xFF, 0, group, 0xFF])
+            guard used else { continue }
+            let head = Data(count: 8) + (number == 1101 ? [0, 0x60, 0, 0, 0, 0, 0] : [0, 0x22, 0, 0x10, 8, 8, 0])
+            map.raw.replaceSubrange(ranges[1], with: head + Data(repeating: 0xFF, count: 24) + [0])
+            map.raw.setUInt32LE(number == 1101 ? 144_390_000 : 162_400_000 + UInt32(number - 1102) * 25_000, at: ranges[1].lowerBound)
+            map.raw.replaceSubrange(ranges[2], with: Data((number == 1101 ? "APRS Channel" : "WX").utf8) + Data(count: number == 1101 ? 4 : 14))
+        }
+        return map
+    }
+
+    func testScanLimitsAndPriorityChannelAreStoredAndCleared() throws {
+        XCTAssertEqual(TMD750.slotRanges(1000).map(\.lowerBound), [0x2FA0, 0xE6A0, 0x13E80])
+        XCTAssertEqual([1000, 1001, 1099, 1100, 1101, 1102, 1111].map(TMD750.channelName),
+                       ["Program Scan L0", "Program Scan U0", "Program Scan U49", "Priority Channel", "APRS Channel",
+                        "Weather A1", "Weather A10"])
+        let map = withSpecialChannels(blank()), before = map.raw
+        for number in TMD750.specialChannels { map.setChannel(map.channel(number: number)) }
+        XCTAssertEqual(map.raw, before, "storing what is there changes nothing")
+
+        for (number, group) in [(1000, UInt8(0x1E)), (1099, 0x1E), (1100, 0x1F)] {
+            var limit = map.channel(number: number)
+            XCTAssertTrue(limit.empty)
+            limit.empty = false; limit.freq = 145_000_000; limit.skip = true; limit.group = 3; limit.name = "Edge"
+            map.setChannel(limit)
+            let stored = map.channel(number: number)
+            XCTAssertEqual(stored.freq, 145_000_000); XCTAssertEqual(stored.name, "Edge")
+            // Neither a lockout nor another group can be stored here.
+            XCTAssertEqual([UInt8](map.raw.subdata(in: TMD750.slotRanges(number)[0])), [5, 0, group, 0])
+            XCTAssertEqual(TMD750.changedSlots(from: before, to: map.raw), [number])
+            limit.empty = true
+            map.setChannel(limit)
+            XCTAssertEqual([UInt8](map.raw.subdata(in: TMD750.slotRanges(number)[0])), [0xFF, 0, group, 0xFF])
+            map.raw = before
+        }
+    }
+
+    func testAPRSAndWeatherChannelsKeepWhatTheRadioFixes() throws {
+        let map = withSpecialChannels(blank()), before = map.raw
+        var aprs = map.channel(number: TMD750.aprsChannel)
+        XCTAssertEqual(aprs.freq, 144_390_000)
+        aprs.freq = 144_800_000; aprs.tuningStep = 12.5; aprs.name = "Europe"; aprs.toneMode = .tone; aprs.mode = .dv
+        map.setChannel(aprs)
+        let record = TMD750.slotRanges(1101)[1].lowerBound
+        let changed = before.indices.filter { before[$0] != map.raw[$0] }
+        XCTAssertTrue(changed.allSatisfy { (record..<record + 4).contains($0) || $0 == record + 8 || TMD750.slotRanges(1101)[2].contains($0) })
+        XCTAssertEqual(map.channel(number: 1101).freq, 144_800_000)
+        XCTAssertEqual(map.channel(number: 1101).name, "Europe")
+        aprs.freq = 300_000_000
+        XCTAssertNotNil(TMD750.problem(aprs))
+
+        map.raw = before
+        var weather = map.channel(number: 1102)
+        weather.freq = 146_520_000; weather.name = "Austin"
+        map.setChannel(weather)
+        XCTAssertEqual(map.channel(number: 1102).freq, 162_400_000)
+        XCTAssertEqual(map.channel(number: 1102).name, "Austin")
+        weather.empty = true
+        let named = map.raw
+        map.setChannel(weather)
+        XCTAssertEqual(map.raw, named, "a weather channel can't be cleared")
+    }
+
+    func testSpecialChannelsAreUploadedUnlessTheFileHasNone() throws {
+        let radio = FakeRadio()
+        radio.image = withSpecialChannels(blank()).raw
+        let map = try TMD750Connection(port: radio).download()
+        XCTAssertTrue(TMD750.hasSpecialChannels(map.raw)); XCTAssertTrue(TMD750.hasWeatherChannels(map.raw))
+        let baseline = map.raw
+        for (number, hz) in [(1000, UInt32(144_000_000)), (1001, 148_000_000), (1100, 146_520_000)] {
+            var channel = map.channel(number: number)
+            channel.empty = false; channel.freq = hz
+            map.setChannel(channel)
+        }
+        XCTAssertEqual(try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in }).channels, [1000, 1001, 1100])
+        XCTAssertEqual(MemoryMap(data: radio.image, model: .tmd750).channel(number: 1001).freq, 148_000_000)
+
+        // A file from an earlier version holds none of them, and changes none.
+        let old = blank(), stored = radio.image
+        XCTAssertFalse(TMD750.hasSpecialChannels(old.raw))
+        XCTAssertTrue(old.channel(number: 1100).empty)
+        XCTAssertEqual(TMD750.changedSlots(from: stored, to: old.raw), [])
+        var limit = ChannelMemory(number: 1000)
+        limit.empty = false
+        let bytes = old.raw
+        old.setChannel(limit)
+        XCTAssertEqual(old.raw, bytes)
+    }
+
+    /// Runs where the copies of the author's radio are, and nowhere else.
+    func testSpecialChannelsOfARealRadio() throws {
+        let file = URL(filePath: #filePath)
+            .appending(path: "../../../../kenwood-tm-d750/backups/2026-12-23-after-afternoon-restore.img").standardized
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: file.path), "no copy of a real radio here")
+        let map = MemoryMap(data: try Data(contentsOf: file), model: .tmd750), before = map.raw
+        XCTAssertTrue(TMD750.hasSpecialChannels(before)); XCTAssertTrue(TMD750.hasWeatherChannels(before))
+        XCTAssertEqual(map.channel(number: 1101).freq, 144_390_000)
+        XCTAssertEqual(TMD750.weatherChannels.map { map.channel(number: $0).freq }.prefix(3), [162_550_000, 162_400_000, 162_475_000])
+        for number in TMD750.specialChannels { map.setChannel(map.channel(number: number)) }
+        XCTAssertEqual(map.raw, before)
     }
 
     func testCallChannelsAreUploadedUnlessTheFileHasNone() throws {
@@ -524,10 +637,38 @@ final class TMD750Tests: XCTestCase {
         let map = blank()
         map.setChannel(repeater(0))
         XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in })) {
-            guard case .lostSync = $0 as? TMD750Error else { return XCTFail("\($0)") }
+            guard case .lostSync(_, wrote: true) = $0 as? TMD750Error else { return XCTFail("\($0)") }
         }
         XCTAssertEqual(radio.bytesAfterFailure, 0)
         XCTAssertTrue(MemoryMap(data: radio.image, model: .tmd750).channel(number: 0).empty)
+    }
+
+    /// Seen on a TM-D750 on 27 December 2026: the link closed while the radio
+    /// was being read, before the first page was sent.
+    func testLostContactWhileReadingSaysNothingWasWritten() {
+        let radio = FakeRadio()
+        radio.failReadAt = 60
+        let map = blank()
+        map.setChannel(repeater(0))
+        var backups = 0
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in backups += 1 })) {
+            guard case .lostSync(_, wrote: false) = $0 as? TMD750Error else { return XCTFail("\($0)") }
+            XCTAssertTrue($0.localizedDescription.contains("Nothing was written."))
+        }
+        XCTAssertEqual(backups, 0)
+        XCTAssertTrue(radio.writes.isEmpty)
+        XCTAssertEqual(radio.bytesAfterFailure, 0)
+    }
+
+    /// The radio's clock was an hour ahead in winter: UTC-5:00 was still set.
+    func testTimeZoneAdvice() throws {
+        let austin = try XCTUnwrap(TimeZone(identifier: "America/Chicago"))
+        let winter = Date(timeIntervalSince1970: 1_798_400_000), summer = winter.addingTimeInterval(-180 * 86_400)
+        let advice = try XCTUnwrap(RadioSettings.timeZoneAdvice(36, zone: austin, at: winter))
+        XCTAssertTrue(advice.hasPrefix("This Mac is at UTC-6:00 now."), advice)
+        XCTAssertNil(RadioSettings.timeZoneAdvice(32, zone: austin, at: winter))
+        XCTAssertNil(RadioSettings.timeZoneAdvice(36, zone: austin, at: summer))
+        XCTAssertNil(RadioSettings.timeZoneAdvice(56, zone: TimeZone(secondsFromGMT: 0)!))
     }
 
     // MARK: - Bluetooth list
@@ -773,32 +914,59 @@ final class TMD750Tests: XCTestCase {
             + Data(password.utf8) + Data(count: 64 - password.utf8.count) + [1] + Data(repeating: 0xFF, count: 30)
     }
 
-    private func fakeRadio(wifi: Data) -> FakeRadio {
+    private let free = Data(count: 32) + [1] + Data(count: 64) + [1] + Data(repeating: 0xFF, count: 30)
+
+    private func fakeRadio(wifi: Data...) -> FakeRadio {
         let radio = FakeRadio()
         radio.image = Data(repeating: 0xFF, count: max(TMD750.imageSize, 0x52000))
-        radio.image.replaceSubrange(0x51480..<0x51500, with: wifi)
+        for place in 0..<7 {
+            radio.image.replaceSubrange(0x51480 + place * 128..<0x51500 + place * 128, with: place < wifi.count ? wifi[place] : free)
+        }
         return radio
     }
 
-    func testWiFiNetworkIsReadAndReplacedWithoutTouchingAnythingElse() throws {
-        let radio = fakeRadio(wifi: wifiBytes("Home", "examplepass"))
-        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().name, "Home")
-        XCTAssertEqual(radio.writes, [])
-        var expected = radio.image
-        expected.replaceSubrange(0x51480..<0x51500, with: wifiBytes("Sam\u{2019}s iPhone", "another pass!"))
-        try TMD750Connection(port: radio).writeWiFi(name: "Sam\u{2019}s iPhone", password: "another pass!")
-        XCTAssertEqual(radio.image, expected)
-        XCTAssertEqual(radio.writes, [0x51480])
-        XCTAssertEqual(radio.exits, 2)
-        try TMD750Connection(port: radio).writeWiFi(name: "Sam\u{2019}s iPhone", password: "another pass!")
-        XCTAssertEqual(radio.writes, [0x51480], "an unchanged network is not written again")
+    private func save(_ name: String, _ password: String?, security: TMD750WiFiSecurity = .wpa2or3, on radio: FakeRadio) throws {
+        _ = try TMD750Connection(port: radio).changeWiFi { try $0.save(name: name, password: password, security: security, reconnects: true) }
     }
 
-    func testWiFiCanBeAddedWhenNoneIsSaved() throws {
-        let radio = fakeRadio(wifi: wifiBytes("", ""))
-        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().name, "")
-        try TMD750Connection(port: radio).writeWiFi(name: "Home", password: "examplepass")
-        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "examplepass"))
+    func testWiFiNetworksAreReadAndChangedWithoutTouchingAnythingElse() throws {
+        let radio = fakeRadio(wifi: wifiBytes("Home", "examplepass"))
+        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().networks,
+                       [TMD750WiFiNetwork(name: "Home", security: .wpa2or3, reconnects: true)])
+        XCTAssertEqual(radio.writes, [])
+        var expected = radio.image
+        expected.replaceSubrange(0x51500..<0x51580, with: wifiBytes("Sam\u{2019}s iPhone", "another pass!", security: 0))
+        try save("Sam\u{2019}s iPhone", "another pass!", security: .wpa2, on: radio)
+        XCTAssertEqual(radio.image, expected, "added in the first free place")
+        XCTAssertEqual(radio.writes, [0x51500])
+        XCTAssertEqual(radio.exits, 2)
+        try save("Sam\u{2019}s iPhone", "another pass!", security: .wpa2, on: radio)
+        XCTAssertEqual(radio.writes, [0x51500], "an unchanged network is not written again")
+
+        try save("Home", "a new password", on: radio)
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "a new password"), "the same name is replaced")
+        try save("Home", nil, security: .wpa3, on: radio)
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "a new password", security: 2), "the password stays")
+        try save("Home", nil, security: .open, on: radio)
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "", security: 3))
+        XCTAssertThrowsError(try save("Home", nil, on: radio), "no password to keep")
+
+        let left = try TMD750Connection(port: radio).changeWiFi { try $0.remove(name: "Home") }
+        XCTAssertEqual(left.networks.map(\.name), ["Sam\u{2019}s iPhone"])
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Sam\u{2019}s iPhone", "another pass!", security: 0), "it moved up")
+        XCTAssertEqual(radio.image.subdata(in: 0x51500..<0x51580), free)
+        XCTAssertThrowsError(try TMD750Connection(port: radio).changeWiFi { try $0.remove(name: "Home") }) {
+            XCTAssertEqual($0 as? TMD750WiFiError, .notSaved("Home"))
+        }
+    }
+
+    func testAnEighthWiFiNetworkIsRefused() throws {
+        let radio = fakeRadio()
+        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().networks, [])
+        for n in 1...7 { try save("Net \(n)", "examplepass", on: radio) }
+        let before = radio.image
+        XCTAssertThrowsError(try save("Net 8", "examplepass", on: radio)) { XCTAssertEqual($0 as? TMD750WiFiError, .full) }
+        XCTAssertEqual(radio.image, before)
     }
 
     func testBadWiFiDetailsNeverReachTheRadio() {
@@ -809,37 +977,71 @@ final class TMD750Tests: XCTestCase {
             ("Home", String(repeating: "x", count: 64), .badPassword), ("Home", "p\u{E4}ssword1", .badPassword),
         ]
         for (name, password, expected) in cases {
-            XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: name, password: password)) {
-                XCTAssertEqual($0 as? TMD750WiFiError, expected)
-            }
+            XCTAssertThrowsError(try save(name, password, on: radio)) { XCTAssertEqual($0 as? TMD750WiFiError, expected) }
         }
-        XCTAssertEqual(radio.programmingEntered, 0)
+        XCTAssertEqual(radio.writes, [])
     }
 
     func testUnfamiliarWiFiRecordIsLeftAlone() {
-        for wifi in [wifiBytes("Home", "examplepass", security: 3), Data(repeating: 0xFF, count: 128), Data(count: 128)] {
-            let radio = fakeRadio(wifi: wifi)
-            XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: "New", password: "examplepass")) {
-                XCTAssertEqual($0 as? TMD750WiFiError, .unfamiliarRecord)
+        var reconnect = wifiBytes("Home", "examplepass")
+        reconnect[97] = 7
+        let cases = [(wifiBytes("Home", "examplepass", security: 9), "network 2: security 9"), (reconnect, "network 2: reconnect 7"),
+                     (wifiBytes("Ho\u{1}me", "examplepass"), "network 2: the name"), (wifiBytes("Home", "example\u{1}pass"), "network 2: the password")]
+        for (wifi, expected) in cases {
+            let radio = fakeRadio(wifi: wifiBytes("Good", "examplepass"), wifi)
+            XCTAssertThrowsError(try save("New", "examplepass", on: radio)) {
+                XCTAssertEqual($0 as? TMD750WiFiError, .unfamiliarRecord(expected))
+                XCTAssertFalse($0.localizedDescription.contains("example"), "no password in a message")
             }
             XCTAssertEqual(radio.writes, [])
             XCTAssertEqual(radio.exits, 1)
         }
     }
 
+    /// The last 30 bytes have no known meaning, and free records may differ.
+    func testUnknownWiFiBytesAreKept() throws {
+        var home = wifiBytes("Home", "examplepass")
+        home.replaceSubrange(98..<128, with: Data((0..<30).map { UInt8($0) }))
+        let zeros = Data(count: 128), blank = Data(repeating: 0xFF, count: 128)
+        let radio = fakeRadio(wifi: home, zeros, blank, zeros, zeros, zeros, zeros)
+        XCTAssertEqual(try TMD750Connection(port: radio).readWiFi().networks.map(\.name), ["Home"])
+        try save("Second", "examplepass", on: radio)
+        try save("Third", "examplepass", on: radio)
+        XCTAssertEqual(radio.writes, [0x51500, 0x51580])
+        XCTAssertEqual(radio.image.subdata(in: 0x51500..<0x51580), wifiBytes("Second", "examplepass").prefix(98) + Data(count: 30))
+        XCTAssertEqual(radio.image.subdata(in: 0x51580..<0x51600), wifiBytes("Third", "examplepass"))
+        try save("Home", "a new password", on: radio)
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "a new password").prefix(98) + home.suffix(30))
+        _ = try TMD750Connection(port: radio).changeWiFi { try $0.remove(name: "Third") }
+        XCTAssertEqual(radio.image.subdata(in: 0x51580..<0x51600), zeros, "freed as this radio has it")
+    }
+
     func testEarlierWiFiIsPutBackWhenTheNewOneIsStoredWrongly() {
         let radio = fakeRadio(wifi: wifiBytes("Home", "examplepass"))
         radio.corruptWriteNumbers = [1]
-        XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: "New", password: "otherpassword")) {
-            XCTAssertEqual($0 as? TMD750WiFiError, .restored)
-        }
-        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51500), wifiBytes("Home", "examplepass"))
+        XCTAssertThrowsError(try save("New", "otherpassword", on: radio)) { XCTAssertEqual($0 as? TMD750WiFiError, .restored) }
+        XCTAssertEqual(radio.image.subdata(in: 0x51480..<0x51580), wifiBytes("Home", "examplepass") + free)
         XCTAssertEqual(radio.exits, 1)
-
         radio.corruptWrites = true
-        XCTAssertThrowsError(try TMD750Connection(port: radio).writeWiFi(name: "New", password: "otherpassword")) {
-            XCTAssertEqual($0 as? TMD750WiFiError, .notRestored)
-        }
+        XCTAssertThrowsError(try save("New", "otherpassword", on: radio)) { XCTAssertEqual($0 as? TMD750WiFiError, .notRestored) }
+    }
+
+    // MARK: - Clock
+
+    func testClockIsSetWithoutProgrammingMode() throws {
+        let radio = FakeRadio()
+        let (before, after) = try TMD750Connection(port: radio).setClock { "261227130500" }
+        XCTAssertEqual(before, "------------"); XCTAssertEqual(after, "261227130500")
+        XCTAssertEqual(radio.programmingEntered, 0)
+        radio.clockIsStuck = true
+        XCTAssertThrowsError(try TMD750Connection(port: radio).setClock { "261227140000" }) { XCTAssertEqual($0 as? TMD750Error, .clockRefused) }
+        XCTAssertEqual(TMD750Connection.clockText(Date(timeIntervalSince1970: 1_798_376_700), in: TimeZone(secondsFromGMT: 0)!), "261227130500")
+    }
+
+    @MainActor
+    func testClockIsShownInFull() {
+        XCTAssertEqual(RadioStore.clock("261227130500"), "2026-12-27 13:05")
+        XCTAssertEqual(RadioStore.clock("------------"), "no time")
     }
 
     // MARK: - Terminal Mode

@@ -47,11 +47,11 @@ struct ContentView: View {
                         .tabItem { Label("Call Channels", systemImage: Tab.callChannels.icon) }
                         .tag(Tab.callChannels)
 
-                    HandheldOnly(feature: "Scan edges") { ScanEdgeView() }
+                    ScanEdgeView()
                         .tabItem { Label("Scan Edges", systemImage: Tab.scanEdges.icon) }
                         .tag(Tab.scanEdges)
 
-                    HandheldOnly(feature: "Weather channels") { WeatherChannelView() }
+                    WeatherChannelView()
                         .tabItem { Label("Weather", systemImage: Tab.weather.icon) }
                         .tag(Tab.weather)
 

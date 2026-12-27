@@ -107,6 +107,9 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
     private var device: IOBluetoothDevice?
     private var channel: IOBluetoothRFCOMMChannel?
 
+    /// Channels let go of with a write stuck in them, until they are closed.
+    private let abandoned = DispatchGroup()
+
     /// Serializes connect() so concurrent callers don't race the radio.
     private let connectLock = NSLock()
 
@@ -190,6 +193,8 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
         defer { connectLock.unlock() }
 
         if isConnected { return }
+        // The end of a stuck channel must not get mixed up with the new one.
+        if abandoned.wait(timeout: .now() + 10) == .timedOut { log("the stuck channel is still closing") }
 
         guard let btDevice = IOBluetoothDevice(addressString: address) else {
             log("FATAL: invalid Bluetooth address")
@@ -356,10 +361,12 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
     }
 
     /// Let go of a channel with a write still stuck in it. Closing it can wait
-    /// for that write, so it happens on another thread.
+    /// for that write, so it happens on another thread. On a TM-D750 the whole
+    /// connection goes: twice, a new channel on the old one was lost in seconds.
     private func abandon(_ stuck: IOBluetoothRFCOMMChannel) {
         cond.lock()
         let current = channel === stuck
+        let connection = current && Self.model(forAddress: address) == .tmd750 ? device : nil
         if current {
             channel = nil
             device = nil
@@ -370,11 +377,20 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
         cond.unlock()
         log("write not accepted; dropping the channel")
         nonisolated(unsafe) let stuck = stuck
-        DispatchQueue.global(qos: .utility).async {
+        nonisolated(unsafe) let device = connection
+        DispatchQueue.global(qos: .utility).async(group: abandoned) {
             handler?()
             stuck.setDelegate(nil)
+            if let device { self.log("closeConnection=0x\(String(format: "%08X", device.closeConnection()))") }
             _ = stuck.close()
+            self.log("the stuck channel is closed")
         }
+    }
+
+    /// Whether the news that `closed` has closed is about the channel in use.
+    /// For a stuck channel it can come more than a minute late.
+    static func concerns(_ closed: AnyObject?, current: AnyObject?, currentIsOpen: Bool) -> Bool {
+        current == nil || closed === current || !currentIsOpen
     }
 
     // MARK: - Blocking reads (buffered consumers, e.g. clone/CAT)
@@ -475,6 +491,11 @@ extension THD75BluetoothLink: IOBluetoothRFCOMMChannelDelegate {
 
     func rfcommChannelClosed(_ rfcommChannel: IOBluetoothRFCOMMChannel!) {
         cond.lock()
+        guard Self.concerns(rfcommChannel, current: channel, currentIsOpen: channel?.isOpen() ?? false) else {
+            cond.unlock()
+            log("rfcommChannelClosed for an earlier channel, ignored")
+            return
+        }
         let wasOpen = isChannelOpen
         isChannelOpen = false
         channel = nil

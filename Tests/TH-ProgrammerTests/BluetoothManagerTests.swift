@@ -233,6 +233,15 @@ final class BluetoothWriteLimitTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(THD75BluetoothLink.writeLimit, 30)
     }
 
+    /// A stuck channel is reported closed late, when a new one may be open.
+    func testClosingAnEarlierChannelLeavesTheNewOneAlone() {
+        let old = NSObject(), new = NSObject()
+        XCTAssertFalse(THD75BluetoothLink.concerns(old, current: new, currentIsOpen: true))
+        XCTAssertTrue(THD75BluetoothLink.concerns(new, current: new, currentIsOpen: true))
+        XCTAssertTrue(THD75BluetoothLink.concerns(old, current: new, currentIsOpen: false))
+        XCTAssertTrue(THD75BluetoothLink.concerns(old, current: nil, currentIsOpen: false))
+    }
+
     func testMessageSaysWhatToDo() {
         final class Stuck: RadioByteStream, @unchecked Sendable {
             var isBluetooth: Bool { true }

@@ -130,13 +130,19 @@ Shows the VHF, UHF, and 220 MHz call channels. These are special quick-access ch
 
 ## Tab 3: Scan Edges
 
-Displays scan edge memory channels used for programmed scan ranges.
+Shows the 50 program scan ranges, and the priority channel. On a TM-D750 it also shows the APRS channel. To change one, press Return on its button. If a TM-D750 file was saved without them, download from the radio again.
+
+- **Program scan ranges:** Each has a lower and an upper limit. Fill in both, on the same band, with the lower one below the upper one. The app warns you when they are the wrong way round. To remove a range, clear both limits.
+- **Priority channel:** Press Create to fill it in, or Clear Channel to empty it.
+- **APRS channel:** On a TM-D750, the frequency, tuning step and name can be changed.
+
+Upload to send your changes to the radio.
 
 ---
 
 ## Tab 4: Weather
 
-Shows the 10 weather channels (WX1–WX10). These have fixed frequencies and most fields are read-only.
+Shows the ten weather channels. Their frequencies are fixed, so only the names can be changed. Press Return on a channel, or choose the Edit action in VoiceOver, and then upload. The TM-D750 calls them Weather A1 to A10.
 
 ---
 
@@ -152,7 +158,13 @@ The D-STAR repeaters used in DR mode, Menu 210 on the radio. This list is not pa
 2. Find a repeater by name, area, callsign or frequency, and edit it.
 3. Press Write to TH-D75 or Write to TM-D750.
 
-The app saves a backup, writes only what you changed, and reads it back to check it. If the list was changed on the radio in the meantime, nothing is written. The app cannot add or remove repeaters. To replace the whole list, import one from the microSD card with Menu 812 on the radio.
+The app saves a backup, writes only what you changed, and reads it back to check it. If the list was changed on the radio in the meantime, nothing is written.
+
+To add a repeater, press Add and choose its group, such as a country or a part of one. The group cannot be changed later. A new repeater goes to the end of its group. Latitude and longitude are optional. The app cannot add new groups.
+
+To remove a repeater, choose it and press Remove. If the radio uses it in DR mode, first choose another repeater there. The app checks this on a TH-D75.
+
+To replace the whole list, import one from the microSD card with Menu 812 on the radio.
 
 ### Hotspots
 
@@ -366,16 +378,16 @@ The APRS Messages window sends and receives APRS text messages through a TM-D750
 
 ### Before You Start
 
-1. Connect the TM-D750 by USB cable. APRS messages do not work over Bluetooth yet.
+1. Connect the TM-D750 by USB cable or Bluetooth.
 2. Enter your APRS callsign in Menu 500 on the radio.
 3. Choose the band to use for APRS in Menu 506.
-4. Set Menu 984 to the USB connector you are using: USB (Main Unit) or USB (Panel).
+4. Set Menu 984 to the connection you are using: USB (Main Unit), USB (Panel) or Bluetooth.
 5. Turn off Terminal Mode, Direct Mode and any scan on the radio.
-6. In TH-Programmer, select the radio's USB port.
+6. In TH-Programmer, choose the TM-D750 in the Radio menu.
 
 ### Receiving Messages
 
-Press Start Receiving. The app puts the APRS band on 144.390 MHz, the North American APRS frequency, and leaves the other band alone. Receiving does not transmit.
+Press Start Receiving. The app puts the APRS band on 144.390 MHz, the North American APRS frequency, and leaves the other band alone. Receiving does not transmit. Over Bluetooth, starting can take half a minute.
 
 New messages are spoken as they arrive, even when the window is closed. The window has two lists:
 
@@ -404,17 +416,24 @@ Press Stop Receiving. The app puts the APRS band back where it was. It also does
 
 ## TM-D750 Wi-Fi
 
-This window changes the Wi-Fi network saved in a TM-D750, so you do not have to spell out the name and password on the radio. Open it by choosing TM-D750 Wi-Fi in the Radio menu.
+This window changes the Wi-Fi networks saved in a TM-D750, Menu 711, so you do not have to spell out names and passwords on the radio. The radio holds up to seven. Open the window by choosing TM-D750 Wi-Fi in the Radio menu.
 
-1. Connect the TM-D750 by USB cable, and choose it under Radio.
+1. Connect the TM-D750 by USB cable or Bluetooth, and choose it under Radio.
 2. Stop Live Control and APRS receiving.
-3. Type the network name exactly as it is, including capital letters.
-4. Type the password. It must be 8 to 63 characters, so networks without a password do not work here.
-5. Press Write to Radio.
+3. Press Read from Radio to see the saved networks. The radio restarts afterward.
 
-This replaces the network saved on the radio. The app checks that the radio stored it. The radio then restarts, and joins in about 30 seconds if the name and password are right. If it does not join, check that WLAN is on in Menu 710, then check the name and type both again.
+To add a network:
 
-To find out which network the radio has now, press Read from Radio. The radio restarts after that too. The app shows only the network's name, and does not keep the password on your Mac.
+1. Type the network name exactly as it is, including capital letters.
+2. Choose the security your network uses.
+3. Type the password, 8 to 63 characters.
+4. Press Write to Radio.
+
+To change a saved network, press Edit beside it, change the fields, and press Write to Radio. Leave the password empty to keep the saved one. To delete a network, press Remove beside it.
+
+The app checks that the radio stored the change. The radio then restarts, and joins in about 30 seconds if the name and password are right. If it does not join, check that WLAN is on in Menu 710, then type the name and password again.
+
+The app never shows the saved passwords, and does not keep them on your Mac.
 
 ---
 
@@ -602,7 +621,8 @@ Good to know:
 - **Bluetooth (930) and USB Function (980):** Turning off Bluetooth, or choosing Mass Storage, can cut the app off from the radio. Change it back on the radio.
 - **FM Narrow (102) and Offset Frequency (140):** The app sets these for VFO mode, for each band. For a memory or CALL channel, edit the channel.
 - **Digital squelch (620 and 621):** These are for the frequency, channel or repeater each band is on now.
-- **Lists:** The CALL channels (204) are on the Call Channels tab. The repeaters (210), callsigns (220) and hotspots (230) are on the Lists tab.
+- **Date and Time (950):** Press Set Clock to This Mac's Time. This changes the radio's clock at once, without an upload. The app then says what the clock showed before and after. The time zone is a normal setting, sent when you upload. The radio sets its clock from GPS or an NTP server (951) with this time zone, and has no daylight saving time. So change the time zone by an hour in spring and autumn.
+- **Lists:** The CALL channels (204) are on the Call Channels tab. The scan ranges and the priority channel are on the Scan Edges tab, and are part of Menu 200. The repeaters (210), callsigns (220) and hotspots (230) are on the Lists tab.
 
 ---
 

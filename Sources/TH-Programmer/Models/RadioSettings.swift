@@ -362,6 +362,15 @@ extension RadioSettings {
                                                                  abs(minutes) / 60, abs(minutes) % 60))
     }
 
+    /// What to know when the radio's time zone is not the Mac's: GPS and the NTP
+    /// server give UTC, and the radio turns it into local time with this setting.
+    /// It has no daylight saving time.
+    static func timeZoneAdvice(_ stored: UInt8, zone: TimeZone = .current, at date: Date = Date()) -> String? {
+        let mac = UInt8(clamping: zone.secondsFromGMT(for: date) / 900 + 56)
+        guard mac != stored, let name = timeZoneOptions.first(where: { $0.value == mac })?.name else { return nil }
+        return "This Mac is at \(name) now. Choose that time zone too, or GPS or the NTP server will change the radio’s clock again."
+    }
+
     /// Menu 203 as one switch for each group. Turning one on adds it after the
     /// others, and turning it off closes the gap.
     func isGroupLinked(_ group: Int) -> Bool { groupLinks.contains(UInt8(group)) }

@@ -5,7 +5,7 @@ Which radio menus TH-Programmer can edit, checked on 26 December 2026 and update
 ## Summary
 
 - **TH-D75:** 217 menus, of which 193 hold a setting. All 193 have a control. The notes further down say what was tried on a radio.
-- **TM-D750:** 249 menus, of which 217 hold a setting. 214 have a control, and 3 work in part. The notes further down say what was tried on a radio.
+- **TM-D750:** 249 menus, of which 217 hold a setting. All 217 have a control. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
 ## Settings Bugs Fixed on 26 December 2026
@@ -76,7 +76,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 202 Recall Method
 - 203 Group Link
 - 204 CALL Ch List
-- 210 Repeater List: the repeaters in it can be edited
+- 210 Repeater List: repeaters can be added, edited and removed
 - 220 Callsign List
 - 230 Hotspot List: the name, callsigns and frequency can be edited
 - 302 Recording Band
@@ -284,7 +284,7 @@ All nine were then written by the app to a TH-D75 with Kenwood's firmware 1.03, 
 - **140 Offset Frequency:** 4 bytes, in hertz, at byte 4 of the band's VFO record.
 - **163 DTMF Memory:** ten codes at 0x0040 and ten names at 0x0100, 16 bytes each.
 - **164 EchoLink Memory:** ten codes at 0x0200 and ten names at 0x0250, 8 bytes each.
-- **210 Repeater List:** 0x2A000 to 0x49400, beyond the part the app downloads, so the Lists tab reads it by itself. 1,500 records of 80 bytes, three to a page. The app edits repeaters that are there, and cannot add or remove any.
+- **210 Repeater List:** 0x2A000 to 0x49400, beyond the part the app downloads, so the Lists tab reads it by itself. 1,500 records of 80 bytes, three to a page. Adding and removing repeaters was built on 27 December 2026, and has not been tried on a TH-D75 yet.
 - **220 Callsign List:** 0x25000 to 0x29B00, inside the part the app downloads. 300 records of 64 bytes.
 - **312 Digital Auto Reply:** 0x1A21, 0 for Off or 1 to 4 for a voice message.
 - **710 FM Radio List:** 0x4CD00, ten records of 24 bytes, beyond the part the app downloads. The radio shows this menu only while 700 FM Radio Mode is on.
@@ -336,6 +336,8 @@ How they were checked:
 - 102 FM Narrow, 620 Select Type, 621 Digital Code and 850 SD Card Slot are not in the public map. They were found on 27 December 2026 by changing them on a TM-D750 and comparing two downloads.
 - 102, 140, 204, 210, 220, 620, 621 and 850 were added after the tests above. On 27 December 2026 each one was changed in the app, written to a TM-D750 over Bluetooth, and confirmed on the radio. The first values were then written back. For 204 this was the 220 MHz FM channel, for 210 the name of one repeater, and for 102 and 140 the 144 MHz VFO of band B.
 - Editing 230 Hotspot List was checked the same way: a hotspot was added, confirmed on the radio, and removed.
+- **Tried on 27 December 2026 over Bluetooth:** a program scan range, the priority channel and the name of a weather channel (200) were written from the app, found in the radio's own list, and put back. A repeater was added to a group (210), found there on the radio, and removed. The list was then byte for byte as before. The clock (950) was set to the Mac's time: the command RT uses local time. A second Wi-Fi network (711) was added, found in Menu 711 on the radio, and removed. The network saved before it was still listed as before.
+- **Not yet tried on a radio:** writing the APRS channel (200). This was tested on copies of a radio's memory and on a simulated radio.
 - The internet addresses in 664 and 681 have been compared with a radio's memory, but not yet written to a radio.
 - 102 and 140 are kept for each band of each VFO. The radio also has them for the memory or CALL channel in use, until another channel is chosen. 620 and 621 are kept for what each side is on.
 - The test left out menus that affect transmitting, callsigns, the network, DV Gateway, the USB and Bluetooth ports, voice guidance and most keys. Those have been read from a radio, but not changed on one.
@@ -381,11 +383,12 @@ How they were checked:
 
 #### 200s: memory
 
+- 200 Memory Channel List: with the program scan ranges, the priority channel, the APRS channel and the names of the weather channels
 - 201 Group Name
 - 202 Recall Method
 - 203 Group Link
 - 204 CALL Ch List
-- 210 Repeater List: the repeaters in it can be edited
+- 210 Repeater List: repeaters can be added, edited and removed
 - 220 Callsign List
 - 230 Hotspot List: the name, callsigns and frequency can be edited
 - 240 Auto PM Store
@@ -524,6 +527,7 @@ How they were checked:
 - 704 Primary DNS Server
 - 705 Secondary DNS SVR
 - 710 WLAN
+- 711 Access Point List: the saved networks can be added, changed and removed
 
 #### 800s: microSD card
 
@@ -560,6 +564,7 @@ How they were checked:
 - 945 PF3 (Mic)
 - 946 PF4 (Mic)
 - 947 Cursor Shift
+- 950 Date and Time: the time zone, and setting the clock to the Mac's time
 - 951 NTP Auto Correction
 - 952 NTP Server Address
 - 960 Keys Lock Type
@@ -582,12 +587,6 @@ How they were checked:
 - 989 SQLC Output Source
 - 990 Language
 - 991 APO: Auto Power Off
-
-### Working in Part
-
-- 200 Memory Channel List: memory channels, but not the program scan memories or the priority channel
-- 950 Date and Time: the time zone, not the date and time
-- 711 Access Point List: the saved Wi-Fi network can be replaced
 
 ### Not Settings
 
