@@ -123,118 +123,174 @@ Hotspot discovery and management for MMDVM-compatible hotspots. Shows detected h
 
 ---
 
-## Tab 7: Reflector Gateway
+## Tab 7: Reflector
 
-The Reflector tab provides a full D-STAR internet gateway, allowing your TH-D75 to communicate through D-STAR reflectors (REF, XRF, DCS) over the internet via Bluetooth. The radio handles the AMBE voice codec — the app bridges the serial terminal mode data to and from the reflector network.
+The Reflector tab connects you to D-STAR reflectors and QuadNet groups over the internet. You can talk on a Kenwood radio that has a Terminal Mode, such as the TH-D75 or TM-D750, or on the Mac by itself.
 
-### Gateway Modes
+### Your Callsign
 
-The Reflector tab supports two gateway modes, selectable at the top:
+Enter your callsign once, in the My Station tab of TH-Programmer's Settings (Command-comma). It is saved as you type and used for every connection. It must match the callsign in Menu 651 on the radio, but leave out any extra letter the radio has at the end. It must also be [registered for D-STAR](https://regist.dstargateway.org).
 
-- **MMDVM Terminal** (recommended) — Uses the TH-D75's built-in Reflector Terminal Mode (Menu 650). The radio handles all AMBE voice encoding/decoding. The app bridges the MMDVM serial data between the radio and the reflector over the internet. This mode provides full-quality D-STAR audio with no software codec required.
+### Choosing a Mode
 
-- **Software Codec** — Uses the mbelib software codec on your Mac with your Mac's microphone and speaker. This mode does not require the radio for audio but has lower audio quality than the hardware codec.
+Choose the mode at the top of the Reflector tab:
 
-### Setting Up MMDVM Terminal Mode
+- **Terminal Mode:** You talk and listen on the radio. The Mac passes the audio between the radio and the internet.
+- **Mac Audio:** You talk and listen on the Mac, and no radio is needed. Audio quality is lower than on a radio.
 
-Before connecting, configure your TH-D75:
+You can only change the mode while you are disconnected.
 
-1. **Enable Reflector Terminal Mode:** On the radio, go to Menu 650 (Reflector TERM Mode) and set it to ON.
-2. **Pair Bluetooth:** If not already paired, go to Menu 930 on the radio and turn Bluetooth ON. Pair with your Mac via System Settings, Bluetooth.
-3. **Select Gateway Mode:** In TH-Programmer, select "MMDVM Terminal" at the top of the Reflector tab.
+### Setting Up the Radio
 
-### Connecting to the Radio
+This is only needed for Terminal Mode. The app never changes the radio's mode, so you do this on the radio:
 
-1. Click **Connect MMDVM** to open a direct Bluetooth RFCOMM connection to the radio.
-2. The app will connect to the radio and probe for the MMDVM firmware. You should hear one "connection completed" tone from the radio.
-3. Once connected, the status shows the firmware version (e.g., "TH-D75 RTM1.00") and the state changes to "Radio ready."
+1. Pair the radio with your Mac by Bluetooth.
+2. On a TM-D750, set Menu 650 to Terminal Mode, Menu 670 to Reflector TERM Mode, and Menu 986 to Bluetooth. Terminal Mode works on the A band only.
+3. On a TH-D75, set Menu 650 to Reflector TERM Mode, and Menu 985 to Bluetooth.
+4. On either radio, enter your callsign in Menu 651. This is separate from the callsign used for normal D-STAR.
+5. Set TO to Use Reflector, which sends CQCQCQ.
 
-**Important notes:**
-- Do NOT press the Bluetooth "Connect" button in the radio list before pressing Connect MMDVM. The MMDVM button handles the entire Bluetooth lifecycle. Connecting Bluetooth separately first will cause a double-connection that disrupts terminal mode.
-- If the radio shows "No response from radio," verify Menu 650 is set to ON.
-- If the connection fails on the first attempt, the app will retry automatically (up to 10 attempts).
+The radio stays in Terminal Mode until you change Menu 650 back.
+
+### Connecting the Radio
+
+Connecting to a reflector or group also connects the radio, so you can usually skip this step. To connect only the radio, press Shift-Command-K, or choose Connect Radio on the Reflector tab.
+
+The app looks for a radio by itself and tells you when it is ready. If it finds more than one, it asks "Which Radio?" Press a number to choose one, or press Return for the one named in the message, normally the one you used last.
 
 ### Connecting to a Reflector
 
-1. Enter your callsign in the "My Callsign" field (e.g., AI5OS). This must be a valid amateur radio callsign registered for D-STAR.
-2. Select the reflector type: **REF** (DPlus protocol), **XRF** (DExtra protocol), or **DCS**.
-3. Enter the reflector number (e.g., 001).
-4. Choose the module (A–Z). Module C is commonly used for general chat.
-5. Click **Connect**.
+The quickest way:
 
-For REF reflectors, the app first authenticates with the DPlus trust server (auth.dstargateway.org) to register your callsign and IP address. This is required for the reflector to accept your voice transmissions. After authentication, the app connects to the reflector via UDP.
+1. Press Command-K.
+2. Type the reflector and its module, such as REF030 C. REF, XRF, DCS and XLX reflectors work.
+3. Press Return, and wait until you hear "Connected to" and the reflector's name.
 
-The status will show "Connected" when the link is established. You will see keepalive exchanges in the connection log.
+You can also choose the type, number and module on the Reflector tab and press Connect, or press Command-B to search the Reflector Directory. If you are already connected somewhere else, the app disconnects from it first.
 
-### Making a Transmission
+### Talking and Listening
 
-Once both the radio and reflector are connected (status shows "Bridging active"):
+In Terminal Mode:
 
-1. Simply key the radio as you normally would (press PTT on the TH-D75).
-2. The app automatically captures the MMDVM voice frames from the radio and forwards them to the reflector.
-3. When you release PTT, the app sends an end-of-transmission marker.
-4. Your transmission will appear on the reflector's dashboard (e.g., http://ref001.dstargateway.org) in the "Last Heard" list.
+1. Listen first, to be sure nobody is talking.
+2. Press PTT on the radio, wait a second, and speak.
+3. Release PTT when you finish. Replies come from the radio's speaker.
 
-### Receiving Audio
+In Mac Audio, choose a microphone and speaker on the Reflector tab. Press Space to start talking, and press it again to stop.
 
-When another station transmits on the reflector module you are connected to:
+The Heard Stations section lists the stations you have heard, with the time of each.
 
-1. The app receives the voice frames from the reflector.
-2. The frames are forwarded to your radio via the MMDVM serial bridge.
-3. You hear the audio through your radio's speaker, just as if you were connected to a local repeater.
+### Using TO on the Radio
 
-The "Heard Stations" section at the bottom of the Reflector tab shows recently heard callsigns with timestamps.
+In Terminal Mode, the app also acts on what the radio has in TO. Set TO, then press PTT briefly:
 
-### URCALL Field and D-STAR Routing
+- **CQCQCQ:** Talk to everyone on the reflector or group. This is what Use Reflector sends.
+- **A reflector, module, and the letter L**, such as REF030CL: Connect to that reflector.
+- **Seven spaces and the letter U:** Disconnect.
+- **Seven spaces and the letter I:** Hear which reflector you are connected to.
+- **Seven spaces and the letter E:** Test your audio. Speak while you hold PTT, and the app plays it back to the radio.
+- **A QuadNet group's callsign:** Join that group.
 
-The TH-D75 sends the URCALL (YOUR) field from its current DR/DV settings. Common URCALL values:
-
-- **CQCQCQ** — General call to all stations on the module.
-- **E** (in position 8) — Echo test. Note: the echo test is a gateway function, not a reflector function. The app does not currently implement local echo. To test your connection, make a CQCQCQ call or listen for other stations.
-- A specific callsign — Direct call to another station.
+Calling one particular station by putting its callsign in TO is not supported. On a reflector, everyone still hears you.
 
 ### Favorites
 
-Save frequently used reflector connections as favorites:
+1. Press Command-F, or choose Add Favorite on the Reflector tab.
+2. Check the reflector and module. The app fills in the one you used last.
+3. Type a name if you want one, and press Return.
 
-1. Connect to a reflector.
-2. Click **Add Favorite** or use the menu item.
-3. Enter a label (e.g., "Texas D-STAR Chat").
-4. The favorite appears in the Favorites section for one-click reconnection.
+Favorites are listed on the Reflector tab and in the Reflector menu. Command-1 to Command-9 connect to the first nine. QuadNet groups cannot be saved as favorites.
 
 ### Reflector Directory
 
-Click **Directory** to browse the full list of known D-STAR reflectors. The directory is fetched from official host files and the DPlus trust server. You can search by name or number and connect directly from the directory.
+Press Command-B to search a list of D-STAR reflectors by name or number. Choose a reflector and a module to connect.
+
+### QuadNet Groups
+
+QuadNet is a D-STAR network with its own talk groups. Everyone who joins a group hears everyone else in it. Some groups are also linked to reflectors.
+
+When you join, your callsign and internet address can be seen on QuadNet. The group, and any reflector it is linked to, hears you when you transmit.
+
+#### Joining a Group
+
+Set up the radio first, as described in Setting Up the Radio. Then:
+
+1. Press Command-K.
+2. Type the group's name, such as DSTAR1, and press Return. The app finds the radio by itself. If it finds several, it asks which one to use.
+3. Wait about ten seconds, until you hear "Joined" and the group's name.
+
+You can also join from the QuadNet Groups section of the Reflector tab, or from Join QuadNet Group in the Reflector menu. If you are already connected to a reflector or another group, the app leaves it first.
+
+To join from the radio, connect the radio to the app, put the group's callsign in TO, and press PTT briefly. That first transmission only joins the group, so nobody hears it.
+
+#### Talking and Leaving
+
+- **Talk:** Listen first, then press PTT, wait a second, and speak.
+- **Leave:** Press Command-D. The radio stays connected to the app.
+- **Time limit:** A group drops you if you do not transmit for 5 hours, or 10 hours for QK4NWS and CTDSTR C. The app then says so and disconnects.
+
+#### Available Groups
+
+- **DSTAR1:** QuadNet Array, the main group
+- **QNET20 C:** QuadNet Tech Chat
+- **PISTAR:** Pi-Star Multi-Link
+- **HTSPOT:** Hot-Spot Talk Group
+- **QK4NWS:** K4NWS Alabama
+- **CTDSTR C:** Connecticut
+- **DELINK:** Delaware
+- **NYCQNS T:** New York City and Metro Area
+
+To see who has joined and which reflectors the groups are linked to, open [QuadNet's list of groups and members](https://openquad.net/starnet.php).
+
+#### If a Group Does Not Work
+
+- **"Did not answer":** Try again. If it keeps happening, forward UDP port 40000 to your Mac in your router.
+- **"QuadNet has no server for" the group:** The group is not running right now. Try another one.
+- **"Not sent. No reflector or group is connected":** Join the group again, and wait for "Joined" before you transmit.
+- **"Not sent. TO on the radio is" something else:** Set TO to Use Reflector.
+- **"Not sent. The radio's callsign is" different:** Make the callsign in Settings match the one in Menu 651 on the radio.
+- **You joined, but nobody answers:** The group may be quiet. Check that you are on [QuadNet's list of groups and members](https://openquad.net/starnet.php).
 
 ### Disconnecting
 
-- **Disconnect** (reflector) — Disconnects from the reflector but keeps the radio MMDVM link open.
-- **Disconnect MMDVM** — Disconnects the radio's Bluetooth MMDVM session entirely.
+- **Reflector or group:** Press Command-D. The radio stays connected to the app.
+- **Radio:** Press Shift-Command-K. This also disconnects the reflector or group. To use the radio normally again, change Menu 650 on the radio.
+
+### Reflector Keyboard Shortcuts
+
+- **Command-K:** Connect to a reflector or group
+- **Command-D:** Disconnect from the reflector, or leave the group
+- **Shift-Command-K:** Connect or disconnect the radio
+- **Command-B:** Browse reflectors
+- **Command-F:** Add a favorite
+- **Command-1 to Command-9:** Connect to a favorite
 
 ### Connection Log
 
-The connection log at the bottom of the Reflector tab shows detailed diagnostic information including authentication, registration, and packet flow. This is useful for troubleshooting connection issues.
+The Connection Log on the Reflector tab shows each step of the current connection. It appears once you have connected to something, and it helps when you need to find out why a connection failed.
 
 ### Troubleshooting Reflector Connections
 
-**Radio says "connection completed" twice:**
-This should not happen with the current version. If it does, disconnect MMDVM and reconnect. The app handles Bluetooth connection management automatically.
+**No radio is found, or the radio does not answer:**
+- Check that the radio is on, nearby, and paired with your Mac.
+- Check the menus listed in Setting Up the Radio.
+- Stop Live Control and any download, because they use the same radio.
+- Turn the radio's Bluetooth off and on again, then try once more.
 
-**"No response from radio" after connecting:**
-- Verify Menu 650 (Reflector TERM Mode) is set to ON.
-- Power cycle Bluetooth on the radio (Menu 930, OFF then ON).
-- Ensure no other app is using the Bluetooth connection.
+**The reflector does not connect:**
+- The reflector may be offline, or the module may not exist. Try another one.
+- For REF reflectors, check that your callsign is [registered for D-STAR](https://regist.dstargateway.org).
 
-**Reflector connects but nobody hears you:**
-- Verify your callsign is registered for D-STAR at https://regist.dstargateway.org
-- Check that the reflector dashboard shows your callsign in "Last Heard" after transmitting.
-- Try a different reflector module or reflector.
+**You are connected, but nobody hears you:**
+- Check that TO on the radio is set to Use Reflector.
+- Check that Menu 651 on the radio and Settings have the same callsign, and that it is registered for D-STAR.
+- Look for your callsign on the reflector's own web page, if it has one, after you transmit.
 
-**Audio is choppy on long received transmissions:**
-- This can occur due to network jitter. The app uses adaptive frame pacing to minimize this. Ensure your internet connection is stable.
+**You hear "Not sent. No reflector or group is connected":**
+- Connect first, and wait until you hear "Connected" or "Joined" before you transmit.
 
-**Cannot connect to XRF reflectors:**
-- XRF (DExtra) reflector support requires the reflector to be online and accessible on UDP port 30001. Some XRF reflectors may be offline or have restricted access.
+**Received audio is choppy:**
+- This usually comes from the internet connection. Try a wired connection, or move closer to your Wi-Fi router.
 
 ---
 
