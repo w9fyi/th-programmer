@@ -62,6 +62,14 @@ final class RadioStore: ObservableObject {
     @Published private(set) var hotspots: [Hotspot] = []
     @Published private(set) var hotspotSource: RadioModel?
 
+    /// TH-D75 lists that lie outside the image: as last read, and as edited here.
+    @Published private(set) var repeaterList: RepeaterList?
+    @Published private(set) var fmStationList: FMStationList?
+    private var storedRepeaterList: RepeaterList?
+    private var storedFMStationList: FMStationList?
+    var repeatersChanged: Bool { repeaterList != storedRepeaterList }
+    var fmStationsChanged: Bool { fmStationList != storedFMStationList }
+
     /// The TM-D750's saved Wi-Fi network, once read or written.
     @Published private(set) var wifiName: String?
     @Published private(set) var wifiStatus = "Nothing read or written yet."
@@ -556,6 +564,90 @@ final class RadioStore: ObservableObject {
             wifiStatus = "That did not work."
             wifiError = error.localizedDescription
             return false
+        }
+    }
+
+    // MARK: - TH-D75 lists
+
+    func readRepeaterList() async {
+        await runTHD75Session("Reading the repeater list failed.") { port, onProgress in
+            let pages = try await THD75Connection.asyncReadPages(
+                portPath: port, addresses: RepeaterList.addresses, message: "Reading repeaters", onProgress: onProgress)
+            let list = try RepeaterList(pages: pages)
+            self.repeaterList = list
+            self.storedRepeaterList = list
+            return "\(list.repeaters.count) repeaters read from the TH-D75."
+        }
+    }
+
+    func writeRepeaterList() async {
+        guard let list = repeaterList, let stored = storedRepeaterList else { return }
+        await runTHD75Session("Writing the repeater list failed.") { port, onProgress in
+            try await THD75Connection.asyncUpdatePages(
+                portPath: port, at: RepeaterList.addresses.lowerBound, from: stored.pages, to: list.pages,
+                backup: { _ = try ChannelBackups.save(listPages: $0, named: "repeaters") }, onProgress: onProgress)
+            self.storedRepeaterList = list
+            self.objectWillChange.send()
+            return "The repeater list was written to the TH-D75 and checked."
+        }
+    }
+
+    func readFMStations() async {
+        await runTHD75Session("Reading the FM stations failed.") { port, onProgress in
+            let pages = try await THD75Connection.asyncReadPages(
+                portPath: port, addresses: FMStationList.addresses, message: "Reading FM stations", onProgress: onProgress)
+            let list = try FMStationList(pages: pages)
+            self.fmStationList = list
+            self.storedFMStationList = list
+            let count = list.stations.filter { $0.frequency != nil }.count
+            return "\(count == 0 ? "No" : String(count)) FM station\(count == 1 ? "" : "s") found on the TH-D75."
+        }
+    }
+
+    func writeFMStations() async {
+        guard let list = fmStationList, let stored = storedFMStationList else { return }
+        await runTHD75Session("Writing the FM stations failed.") { port, onProgress in
+            try await THD75Connection.asyncUpdatePages(
+                portPath: port, at: FMStationList.addresses.lowerBound, from: stored.pages, to: list.pages,
+                backup: { _ = try ChannelBackups.save(listPages: $0, named: "FM stations") }, onProgress: onProgress)
+            self.storedFMStationList = list
+            self.objectWillChange.send()
+            return "The FM stations were written to the TH-D75 and checked."
+        }
+    }
+
+    func updateRepeater(_ repeater: ListedRepeater) throws { try repeaterList?.update(repeater) }
+    func updateFMStation(_ station: FMStation) throws { try fmStationList?.update(station) }
+
+    /// The callsign list of the open image.
+    var callsignList: CallsignList? {
+        guard let map = memoryMap, map.model == .handheld, map.handheld != .d74 else { return nil }
+        return try? CallsignList(image: map.raw)
+    }
+
+    func updateCallsignList(_ change: (inout CallsignList) throws -> Void) throws {
+        guard let map = memoryMap, map.model == .handheld else { return }
+        var list = try CallsignList(image: map.raw)
+        try change(&list)
+        var raw = map.raw
+        list.write(to: &raw)
+        map.raw = raw
+        memoryMap = map
+        statusMessage = "Callsign list saved to the image. Upload to send it to the TH-D75."
+        announceAccessibility(statusMessage)
+    }
+
+    private func runTHD75Session(
+        _ failure: String,
+        _ body: (String, @escaping @Sendable (CloneProgress) -> Void) async throws -> String
+    ) async {
+        guard HandheldModel(radioName: radioName) == .d75 else {
+            errorMessage = "Choose the TH-D75 in the Radio menu first. This list is for that radio only."
+            return
+        }
+        await runHotspotSession(failure) { port, model, onProgress in
+            guard model == .handheld else { throw RadioIdentityError.wrongRadio(connected: model, expected: .handheld) }
+            return try await body(port, onProgress)
         }
     }
 

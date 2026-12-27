@@ -372,15 +372,72 @@ final class THD75Connection: @unchecked Sendable {
 
     /// Read the hotspot list, which lies beyond the part `download` covers.
     func readHotspots(progress: ((CloneProgress) -> Void)? = nil) throws -> HotspotList {
+        try HotspotList(pages: readPages([HotspotList.addresses], message: "Reading hotspots", progress: progress))
+    }
+
+    /// Read whole 256-byte pages at the given addresses, one range after the other.
+    func readPages(
+        _ addresses: [Range<Int>], message: String, progress: ((CloneProgress) -> Void)? = nil
+    ) throws -> Data {
         discardReadyBytes()
-        let blocks = HotspotList.addresses.lowerBound / 256..<HotspotList.addresses.upperBound / 256
+        let blocks = addresses.flatMap { $0.lowerBound / 256..<$0.upperBound / 256 }
         var pages = Data()
-        for block in blocks {
+        for (index, block) in blocks.enumerated() {
             pages += try readBlock(block)
-            progress?(CloneProgress(message: "Reading hotspots", current: block - blocks.lowerBound + 1, total: blocks.count))
+            progress?(CloneProgress(message: message, current: index + 1, total: blocks.count))
         }
         try port.write(Data([UInt8(ascii: "E")]))
-        return try HotspotList(pages: pages)
+        return pages
+    }
+
+    /// Write the pages of a list that were changed, and read them back.
+    ///
+    /// - Parameters:
+    ///   - old: the list as it was read. If the radio no longer holds those
+    ///     pages, nothing is written.
+    ///   - backup: called with the old list before the first write.
+    func updatePages(
+        at start: Int, from old: Data, to new: Data, backup: (Data) throws -> Void,
+        progress: ((CloneProgress) -> Void)? = nil
+    ) throws {
+        let old = Data(old), new = Data(new), size = Self.protoBlockSize
+        guard old.count == new.count, start % size == 0, new.count % size == 0 else {
+            throw CloneError.shortBlock(start / size, new.count)
+        }
+        func page(_ index: Int, of list: Data) -> Data { list.subdata(in: index * size..<(index + 1) * size) }
+        let changed = (0..<new.count / size).filter { page($0, of: old) != page($0, of: new) }
+        guard !changed.isEmpty else { return }
+        var done = 0
+        func step(_ message: String) {
+            done += 1
+            progress?(CloneProgress(message: message, current: done, total: changed.count * 3))
+        }
+
+        discardReadyBytes()
+        for index in changed {
+            guard try readBlock(start / size + index) == page(index, of: old) else {
+                try port.write(Data([UInt8(ascii: "E")]))
+                throw HandheldListError.changedOnRadio
+            }
+            step("Checking the list")
+        }
+        do {
+            try backup(old)
+        } catch {
+            try port.write(Data([UInt8(ascii: "E")]))   // nothing written: let the radio carry on
+            throw error
+        }
+        for index in changed {
+            try writeBlock(start / size + index, page: page(index, of: new))
+            step("Writing the list")
+        }
+        var isStored = true
+        for index in changed {
+            if try readBlock(start / size + index) != page(index, of: new) { isStored = false }
+            step("Checking what was written")
+        }
+        try port.write(Data([UInt8(ascii: "E")]))
+        guard isStored else { throw HandheldListError.notStored }
     }
 
     private func discardReadyBytes() {
@@ -525,9 +582,12 @@ final class THD75Connection: @unchecked Sendable {
     /// Write one block to the radio.
     /// Java: W command = [0x57, block>>8, block&0xFF, 0x00, 0x00] + protoBlockSize bytes data.
     private func writeBlock(_ block: Int, map: Data) throws {
-        let verbose = block < 5 || block % 256 == 0
         let base = block * Self.protoBlockSize
-        let slice = map.subdata(in: base..<min(base + Self.protoBlockSize, map.count))
+        try writeBlock(block, page: map.subdata(in: base..<min(base + Self.protoBlockSize, map.count)))
+    }
+
+    private func writeBlock(_ block: Int, page slice: Data) throws {
+        let verbose = block < 5 || block % 256 == 0
         guard slice.count == Self.protoBlockSize else {
             throw CloneError.shortBlock(block, slice.count)
         }
@@ -630,6 +690,31 @@ extension THD75Connection {
                 }
             }
         }
+    }
+
+    static func asyncReadPages(
+        portPath: String, addresses: Range<Int>, message: String,
+        onProgress: @escaping @Sendable (CloneProgress) -> Void
+    ) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            let conn = THD75Connection(portPath: portPath)
+            defer { conn.close() }
+            try conn.open()
+            return try conn.readPages([addresses], message: message, progress: onProgress)
+        }.value
+    }
+
+    static func asyncUpdatePages(
+        portPath: String, at start: Int, from old: Data, to new: Data,
+        backup: @escaping @Sendable (Data) throws -> Void,
+        onProgress: @escaping @Sendable (CloneProgress) -> Void
+    ) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            let conn = THD75Connection(portPath: portPath)
+            defer { conn.close() }
+            try conn.open()
+            try conn.updatePages(at: start, from: old, to: new, backup: backup, progress: onProgress)
+        }.value
     }
 
     static func asyncReadHotspots(

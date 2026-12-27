@@ -93,6 +93,7 @@ final class TMD750SettingsTests: XCTestCase {
                     case let .megahertz(range): typed = "\(range.lowerBound)-\(range.upperBound)"
                     case .position: typed = "-12.345678, -98.765432"
                     case .altitude: typed = "-500"
+                    case .offset: typed = "7.60"
                     }
                     let bytes = entry.bytes(from: typed)
                     XCTAssertNotNil(bytes, "\(menu.number) \(field.name)")
@@ -113,14 +114,14 @@ final class TMD750SettingsTests: XCTestCase {
     }
 
     func testTypedSettingsAreStoredTheWayTheRadioDoes() {
-        XCTAssertEqual(TMD750Entry.ipAddress.bytes(from: "192.168.0.1"), [1, 0, 168, 192])
-        XCTAssertEqual(TMD750Entry.megahertz(136...173).bytes(from: "136-173"),
+        XCTAssertEqual(SettingEntry.ipAddress.bytes(from: "192.168.0.1"), [1, 0, 168, 192])
+        XCTAssertEqual(SettingEntry.megahertz(136...173).bytes(from: "136-173"),
                        [0x00, 0x32, 0x1B, 0x08, 0x80, 0x07, 0x5F, 0x0A])   // 136 and 174 MHz
         // 40° 41.352', 74° 2.67' W
-        XCTAssertEqual(TMD750Entry.position.bytes(from: "40.6892, -74.0445"), [40, 41, 0xC0, 0x0D, 74, 2, 0x2C, 0x1A, 0x08])
-        XCTAssertEqual(TMD750Entry.altitude.bytes(from: "-1"), [255, 255, 255, 255])
-        XCTAssertEqual(TMD750Entry.word(2...1800, decimals: 0, unit: "").bytes(from: "1800"), [0x08, 0x07])
-        for (entry, text) in [(TMD750Entry.ipAddress, "192.168.0"), (.ipAddress, "192.168.0.256"), (.megahertz(136...173), "173-136"),
+        XCTAssertEqual(SettingEntry.position.bytes(from: "40.6892, -74.0445"), [40, 41, 0xC0, 0x0D, 74, 2, 0x2C, 0x1A, 0x08])
+        XCTAssertEqual(SettingEntry.altitude.bytes(from: "-1"), [255, 255, 255, 255])
+        XCTAssertEqual(SettingEntry.word(2...1800, decimals: 0, unit: "").bytes(from: "1800"), [0x08, 0x07])
+        for (entry, text) in [(SettingEntry.ipAddress, "192.168.0"), (.ipAddress, "192.168.0.256"), (.megahertz(136...173), "173-136"),
                               (.megahertz(136...173), "136-174"), (.position, "91, 0"), (.position, "40"), (.altitude, "15001"),
                               (.number(1...10, unit: ""), "11"), (.word(2...1800, decimals: 0, unit: ""), "2.5"), (.position, "nan, 0")] {
             XCTAssertNil(entry.bytes(from: text), text)
@@ -132,7 +133,7 @@ final class TMD750SettingsTests: XCTestCase {
             let bytes: [UInt8] = [89, UInt8(minutes / 10_000), UInt8(minutes % 10_000 & 0xFF), UInt8(minutes % 10_000 >> 8),
                                   179, UInt8(minutes / 10_000), UInt8(minutes % 10_000 & 0xFF), UInt8(minutes % 10_000 >> 8), 0x0C]
             guard minutes > 0 else { continue }
-            XCTAssertEqual(TMD750Entry.position.bytes(from: TMD750Entry.position.show(bytes)), bytes)
+            XCTAssertEqual(SettingEntry.position.bytes(from: SettingEntry.position.show(bytes)), bytes)
         }
     }
 

@@ -54,9 +54,12 @@ struct RadioSettingsForm: View {
     var body: some View {
         Form {
             radioSection
+            vfoSection
             scanSection
             voxSection
             dtmfSection
+            dtmfMemorySection
+            echoLinkSection
             cwSection
             displaySection
             audioSection
@@ -131,6 +134,40 @@ struct RadioSettingsForm: View {
         }
     }
 
+    // MARK: - VFO
+
+    // Rows made by two loops in one section get mixed up, because both count
+    // from 0. So each loop has a section of its own, here and for the equalizer.
+    @ViewBuilder private var vfoSection: some View {
+        Section {
+            ForEach(VFOBand.limits.indices, id: \.self) { i in
+                let band = VFOBand.limits[i]
+                let entry = SettingEntry.megahertz(band.range)
+                // Radios sold elsewhere can lack a band.
+                if entry.bytes(from: entry.show(settings.vfoLimits[i])) != nil {
+                    SettingEntryField(title: "Tuning Range, \(band.name)", label: "Programmable VFO, A band, \(band.name)",
+                                      hint: "", entry: entry, bytes: $settings.vfoLimits[i])
+                }
+            }
+        } header: {
+            Text("A Band Tuning Range")
+        } footer: {
+            Text("The lowest and highest megahertz, such as 144-147, for tuning the VFO. Memory channels are not limited.")
+        }
+        Section("VFO Offset Frequency") {
+            ForEach(VFOBand.offsets.indices, id: \.self) { i in
+                let name = VFOBand.offsets[i].name
+                SettingEntryField(title: "Offset, \(name)", label: "Offset frequency, \(name)",
+                                  hint: "", entry: .offset, bytes: $settings.offsets[i])
+            }
+        }
+        Section("VFO FM Narrow") {
+            ForEach(VFOBand.narrow.indices, id: \.self) { i in
+                Toggle("FM Narrow, \(VFOBand.narrow[i].name)", isOn: $settings.fmNarrow[i])
+            }
+        }
+    }
+
     // MARK: - Scan
 
     private var scanSection: some View {
@@ -192,6 +229,28 @@ struct RadioSettingsForm: View {
 
             Toggle("TX Hold", isOn: $settings.dtmfTxHold)
                 .accessibilityLabel("DTMF TX hold, keeps transmitting between tones")
+        }
+    }
+
+    private var dtmfMemorySection: some View {
+        Section("DTMF Memory") {
+            ForEach(0..<10, id: \.self) { i in
+                SettingTextField("Channel \(i) Name", text: $settings.dtmfNames[i], maxLength: 16,
+                                 label: "DTMF memory \(i), name")
+                SettingTextField("Channel \(i) Code", text: $settings.dtmfCodes[i], maxLength: 16,
+                                 rule: .tones, label: "DTMF memory \(i), code")
+            }
+        }
+    }
+
+    private var echoLinkSection: some View {
+        Section("EchoLink Memory") {
+            ForEach(0..<10, id: \.self) { i in
+                SettingTextField("Channel \(i) Name", text: $settings.echoLinkNames[i], maxLength: 8,
+                                 label: "EchoLink memory \(i), name")
+                SettingTextField("Channel \(i) Code", text: $settings.echoLinkCodes[i], maxLength: 8,
+                                 rule: .tones, label: "EchoLink memory \(i), code")
+            }
         }
     }
 
@@ -301,8 +360,8 @@ struct RadioSettingsForm: View {
 
     // MARK: - Equalizer
 
-    private var equalizerSection: some View {
-        Section("Equalizer") {
+    @ViewBuilder private var equalizerSection: some View {
+        Section("Receive Equalizer") {
             Toggle("RX Equalizer", isOn: $settings.rxEqualizer)
                 .accessibilityLabel("Receive equalizer")
             ForEach(0..<5) { i in
@@ -310,6 +369,8 @@ struct RadioSettingsForm: View {
                 SettingPicker("RX \(band)", selection: $settings.rxEqualizerLevels[i],
                               options: RadioSettings.rxEqualizerOptions, label: "Receive equalizer level at \(band)")
             }
+        }
+        Section("Transmit Equalizer") {
             Toggle("TX Equalizer (FM, NFM)", isOn: $settings.txEqualizerFM)
                 .accessibilityLabel("Transmit equalizer for FM and narrow FM")
             Toggle("TX Equalizer (DV)", isOn: $settings.txEqualizerDV)

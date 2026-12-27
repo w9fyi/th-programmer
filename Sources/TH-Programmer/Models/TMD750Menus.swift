@@ -36,7 +36,7 @@ extension TMD750Settings {
         menu(number, title, text(title, address, length, rule, hint))
     }
 
-    private static func enter(_ number: String, _ title: String, _ address: Int, _ entry: TMD750Entry,
+    private static func enter(_ number: String, _ title: String, _ address: Int, _ entry: SettingEntry,
                               _ hint: String = "") -> TMD750Menu {
         menu(number, title, TMD750Field(name: title, address: address, kind: .entry(entry), hint: hint))
     }
@@ -69,7 +69,7 @@ extension TMD750Settings {
     private static let ports = ["USB (Main Unit)", "USB (Panel)", "Bluetooth"]
     private static let updates = ["Auto Update", "SD Card"]
     private static let callsign = SettingTextRule.code(extra: " /")
-    private static let dtmf = SettingTextRule.code(extra: "*# ")
+    private static let dtmf = SettingTextRule.tones
 
     // MARK: 100s
 

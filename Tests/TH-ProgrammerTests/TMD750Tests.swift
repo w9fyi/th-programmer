@@ -231,8 +231,8 @@ final class TMD750Tests: XCTestCase {
     // MARK: Bluetooth
 
     @MainActor
-    func testAnnouncingBeforeTheAppHasStartedDoesNotCrash() {
-        XCTAssertNil(NSApp, "this test needs a process with no running app")
+    func testAnnouncingBeforeTheAppHasStartedDoesNotCrash() throws {
+        try XCTSkipIf(NSApp != nil, "an earlier test drew a window: run this test by itself")
         RadioStore.announce("TM-D750 detected")
     }
 

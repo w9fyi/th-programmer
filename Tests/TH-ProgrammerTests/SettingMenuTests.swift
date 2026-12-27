@@ -32,6 +32,13 @@ final class SettingMenuTests: XCTestCase {
         func radio(_ menu: String, _ expected: [Int: UInt8], line: UInt = #line, _ change: (inout RadioSettings) -> Void) {
             check(menu, expected, line: line, change)
         }
+        radio("100", [0x758: 0xC0, 0x759: 0xAC, 0x75A: 0x0D, 0x75B: 0x0D, 0x75C: 0x40, 0x75D: 0x31, 0x75E: 0x2C, 0x75F: 0x0D]) {
+            $0.vfoLimits[1] = SettingEntry.megahertz(216...259).bytes(from: "219-220")!
+        }
+        radio("163", bytes("HOME", at: 0x120)) { $0.dtmfNames[2] = "HOME" }
+        radio("163", bytes("1*#A 9", at: 0xD0)) { $0.dtmfCodes[9] = "1*#A 9" }
+        radio("164", bytes("ECHOTEST", at: 0x298)) { $0.echoLinkNames[9] = "ECHOTEST" }
+        radio("164", bytes("9999", at: 0x208)) { $0.echoLinkCodes[1] = "9999" }
         radio("201", bytes("ONE", at: 0x14810)) { $0.groupNames[1] = "ONE" }
         radio("203", [0x10BD: 7]) { $0.groupLinks[29] = 7 }
         radio("400", [0x1100: 1]) { $0.gpsEnabled = true }
@@ -110,6 +117,7 @@ final class SettingMenuTests: XCTestCase {
         func dstar(_ menu: String, _ expected: [Int: UInt8], line: UInt = #line, _ change: (inout DSTARSettings) -> Void) {
             check(menu, expected, line: line, change)
         }
+        dstar("312", [0x1A21: 2]) { $0.autoReplyMessage = 2 }
         dstar("650", [0x1CA0: 1]) { $0.gatewayMode = 1 }
         dstar("651", [0x1CA1: 5]) { $0.gatewayCallSelected = 5 }
         dstar("651", bytes("W1AW", at: 0x1CA8)) { $0.gatewayCallsigns[0] = "W1AW" }

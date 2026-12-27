@@ -4,7 +4,7 @@ Which radio menus TH-Programmer can edit, checked on 26 December 2026 and update
 
 ## Summary
 
-- **TH-D75:** 217 menus, of which 193 hold a setting. 179 have a control, 5 work in part, and 9 are missing. The notes further down say what was tried on a radio.
+- **TH-D75:** 217 menus, of which 193 hold a setting. 188 have a control, and 5 work in part. None are missing. The notes further down say what was tried on a radio.
 - **TM-D750:** 249 menus, of which 217 hold a setting. 203 have a control, 6 work in part, and 8 are missing. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
@@ -35,8 +35,10 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 
 ### Working Controls
 
+- 100 Programmable VFO
 - 101 Beat Shift
 - 102 USB Out Select
+- 103 FM Narrow
 - 104 MW/ SW Antenna
 - 105 WX Alert
 - 110 TX Inhibit
@@ -52,6 +54,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 134 Priority Scan
 - 135 Scan Auto Backlight
 - 136 Auto Weather Scan
+- 140 Offset Frequency
 - 141 Auto Offset
 - 142 CALL Key
 - 143 1750Hz TX Hold
@@ -62,6 +65,8 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 160 Encode Speed
 - 161 Pause Time
 - 162 TX Hold
+- 163 DTMF Memory
+- 164 EchoLink Memory
 - 170 Pitch Frequency
 - 171 Reverse
 - 180 QSO Log
@@ -71,8 +76,11 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 202 Recall Method
 - 203 Group Link
 - 204 CALL Ch List
+- 210 Repeater List: the repeaters in it can be edited
+- 220 Callsign List
 - 302 Recording Band
 - 311 TX Monitor
+- 312 Digital Auto Reply
 - 400 Built-in GPS
 - 402 Position Ambiguity
 - 403 Operating Mode
@@ -165,6 +173,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 654 Device Information
 - 700 FM Radio Mode
 - 701 Auto Mute RET. Time
+- 710 FM Radio List
 - 900 Backlight Control
 - 901 Backlight Timer
 - 902 LCD Brightness
@@ -242,17 +251,30 @@ The other cases were tested the same way:
 
 So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
 
-### Missing
+### The Last Nine Menus
 
-- 100 Programmable VFO: the likely place was found, but not proven
-- 103 FM Narrow: place not known
-- 140 Offset Frequency: place not known
-- 163 DTMF Memory: place not known
-- 164 EchoLink Memory: place not known
-- 210 Repeater List: the list lies beyond the part of the memory the app downloads
-- 220 Callsign List: the list lies beyond the part of the memory the app downloads
-- 312 Digital Auto Reply: place not known, and it picks a voice file on the radio
-- 710 FM Radio List: place not known
+These were found on 27 December 2026 by setting each menu on a TH-D75 and comparing its memory before and after. The two code lists, 163 and 164, are where the TM-D750 keeps its own.
+
+All nine were then written by the app to a TH-D75 with Kenwood's firmware 1.03, the same day over USB, and read back:
+
+- **100, 140, 163, 164 and 220:** one entry changed or added in each. The radio kept all five, and nothing else in the downloaded memory changed. The radio showed the new entries in 100, 163 and 164.
+- **103 and 312:** both turned off. FM Narrow was tried on the A band's 430 MHz VFO only, and turning it on from the app was not tried.
+- **710:** one station added. The radio showed it.
+- **210:** one repeater renamed, and then named back.
+
+- **100 Programmable VFO:** 0x0750, two 4-byte frequencies for each band: the lowest, and the first one above the range. Band A only.
+- **103 FM Narrow:** bit 0x08 in byte 9 of the band's VFO record. The mode in the same byte changes between FM and NFM with it.
+- **140 Offset Frequency:** 4 bytes, in hertz, at byte 4 of the band's VFO record.
+- **163 DTMF Memory:** ten codes at 0x0040 and ten names at 0x0100, 16 bytes each.
+- **164 EchoLink Memory:** ten codes at 0x0200 and ten names at 0x0250, 8 bytes each.
+- **210 Repeater List:** 0x2A000 to 0x49400, beyond the part the app downloads, so the Lists tab reads it by itself. 1,500 records of 80 bytes, three to a page. The app edits repeaters that are there, and cannot add or remove any.
+- **220 Callsign List:** 0x25000 to 0x29B00, inside the part the app downloads. 300 records of 64 bytes.
+- **312 Digital Auto Reply:** 0x1A21, 0 for Off or 1 to 4 for a voice message.
+- **710 FM Radio List:** 0x4CD00, ten records of 24 bytes, beyond the part the app downloads. The radio shows this menu only while 700 FM Radio Mode is on.
+
+The VFO records are 40 bytes, laid out like a memory channel. Band A has 144 MHz at 0x0400, 220 MHz at 0x0430 and 430 MHz at 0x0460. Band B has HF at 0x04C0, 144 MHz at 0x0590 and 430 MHz at 0x0630. The record in use is also held at 0x0300 for band A and 0x0328 for band B, and the app changes both.
+
+The callsign and repeater lists are linked by slot number in the order the radio shows them. If those links are not as expected, the app does not edit the list.
 
 ### Not Settings
 

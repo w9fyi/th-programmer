@@ -12,12 +12,17 @@ enum SettingTextRule {
     case codeList(count: Int, length: Int, extra: String)
     case digits
 
+    /// DTMF tones, and a space for a pause.
+    case tones
+
     func clean(_ text: String, maxLength: Int) -> String {
         switch self {
         case .text:
             return String(text.filter { $0.isASCII && !$0.isNewline }.prefix(maxLength))
         case .digits:
             return String(text.filter { $0.isASCII && $0.isNumber }.prefix(maxLength))
+        case .tones:
+            return String(text.uppercased().filter { "0123456789ABCD*# ".contains($0) }.prefix(maxLength))
         case let .code(extra):
             return String(Self.code(text, extra: extra).prefix(maxLength))
         case let .codeList(count, length, extra):
@@ -118,6 +123,53 @@ struct SettingNumberField: View {
         .onAppear { typed = Self.show(value, decimals: decimals) }
         .onChange(of: typed) { _, _ in if let parsed, parsed != value { value = parsed } }
         .onChange(of: value) { _, new in if parsed != new { typed = Self.show(new, decimals: decimals) } }
+    }
+}
+
+/// A setting the user types. It changes as soon as the text is something the
+/// radio takes. Until then the field says what it needs.
+struct SettingEntryField: View {
+    let title: String
+    let label: String
+    let hint: String
+    let entry: SettingEntry
+    @Binding var bytes: [UInt8]
+    @State private var typed: String
+
+    init(title: String, label: String, hint: String, entry: SettingEntry, bytes: Binding<[UInt8]>) {
+        self.title = title
+        self.label = label
+        self.hint = hint
+        self.entry = entry
+        _bytes = bytes
+        _typed = State(initialValue: entry.show(bytes.wrappedValue))
+    }
+
+    private var isValid: Bool { typed == entry.show(bytes) || entry.bytes(from: typed) != nil }
+
+    var body: some View {
+        LabeledContent(title) {
+            VStack(alignment: .trailing) {
+                TextField(title, text: $typed)
+                    .labelsHidden()
+                    .frame(width: entry == .position ? 220 : 140)
+                    .accessibilityLabel(label)
+                    .accessibilityHint(hint.isEmpty ? entry.need : "\(entry.need). \(hint)")
+                if !isValid {
+                    Text("\(entry.need). The setting is still \(entry.show(bytes)).").font(.caption)
+                }
+            }
+        }
+        .onChange(of: typed) { _, new in
+            // Text that shows the stored value is left alone: a position can
+            // hold more than the text does.
+            guard new != entry.show(bytes), let stored = entry.bytes(from: new) else { return }
+            bytes = stored
+        }
+        .onChange(of: bytes) { _, new in
+            // Changed by something other than typing: a download, or Revert.
+            if entry.bytes(from: typed) != new { typed = entry.show(new) }
+        }
     }
 }
 

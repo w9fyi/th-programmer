@@ -18,6 +18,13 @@ enum ChannelBackups {
         return url
     }
 
+    /// Pages of a TH-D75 list, exactly as the radio stored them.
+    static func save(listPages: Data, named name: String, in folder: URL = folder, date: Date = Date()) throws -> URL {
+        let url = try newFile("TH-D75 \(name)", "bin", in: folder, date: date)
+        try listPages.write(to: url, options: .atomic)
+        return url
+    }
+
     private static func newFile(_ name: String, _ type: String, in folder: URL, date: Date) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = DateFormatter()

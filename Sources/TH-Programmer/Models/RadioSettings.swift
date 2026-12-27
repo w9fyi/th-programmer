@@ -21,6 +21,13 @@ struct RadioSettings: ImageSettings {
     var callKey: UInt8 = 0               // Menu 142: 0=CALL 1=1750 Hz
     var toneBurstHold: Bool = false      // Menu 143
 
+    /// Menu 100: the tuning range of each band A VFO, as a SettingEntry.
+    var vfoLimits = [[UInt8]](repeating: Array(repeating: 0xFF, count: 8), count: VFOBand.limits.count)
+    /// Menu 140: one for each of `VFOBand.offsets`, as a SettingEntry.
+    var offsets = [[UInt8]](repeating: Array(repeating: 0, count: 4), count: VFOBand.offsets.count)
+    /// Menu 103: one for each of `VFOBand.narrow`.
+    var fmNarrow = [Bool](repeating: false, count: VFOBand.narrow.count)
+
     // MARK: - Scan
     var scanResumeAnalog: UInt8 = 0      // Menu 130
     var scanResumeDigital: UInt8 = 0     // Menu 131
@@ -38,6 +45,10 @@ struct RadioSettings: ImageSettings {
 
     // MARK: - DTMF
     var dtmfSpeed: UInt8 = 0             // Menu 160
+    var dtmfNames = [String](repeating: "", count: 10)       // Menu 163: up to 16 characters
+    var dtmfCodes = [String](repeating: "", count: 10)       // Menu 163: up to 16 tones
+    var echoLinkNames = [String](repeating: "", count: 10)   // Menu 164: up to 8 characters
+    var echoLinkCodes = [String](repeating: "", count: 10)   // Menu 164: up to 8 tones
     var dtmfPause: UInt8 = 0             // Menu 161
     var dtmfTxHold: Bool = false         // Menu 162
 
@@ -153,7 +164,18 @@ struct RadioSettings: ImageSettings {
     var dvGatewayInterface: UInt8 = 0    // Menu 985
 
     static var places: [SettingPlace<RadioSettings>] {
-        menuPlaces + groupPlaces + gpsPlaces + equalizerPlaces
+        menuPlaces + groupPlaces + gpsPlaces + equalizerPlaces + listPlaces
+    }
+
+    func write(to image: inout Data) {
+        let current = RadioSettings(from: image)
+        writePlaces(to: &image)
+        for (i, band) in VFOBand.offsets.enumerated() where offsets[i] != current.offsets[i] {
+            band.setOffset(offsets[i], in: &image)
+        }
+        for (i, band) in VFOBand.narrow.enumerated() where fmNarrow[i] != current.fmNarrow[i] {
+            band.setNarrow(fmNarrow[i], in: &image)
+        }
     }
 
     private static var groupPlaces: [SettingPlace<RadioSettings>] {
@@ -176,6 +198,13 @@ struct RadioSettings: ImageSettings {
             .word(\.trackLogInterval, 0x1110),
             .word(\.trackLogDistance, 0x1112),
         ]
+    }
+
+    private static var listPlaces: [SettingPlace<RadioSettings>] {
+        (0..<10).flatMap { i -> [SettingPlace<RadioSettings>] in
+            [.text(\.dtmfCodes[i], 0x0040 + 16 * i, length: 16), .text(\.dtmfNames[i], 0x0100 + 16 * i, length: 16),
+             .text(\.echoLinkCodes[i], 0x0200 + 8 * i, length: 8), .text(\.echoLinkNames[i], 0x0250 + 8 * i, length: 8)]
+        } + VFOBand.limits.indices.map { .bytes(\.vfoLimits[$0], 0x0750 + 8 * $0, length: 8) }
     }
 
     private static var equalizerPlaces: [SettingPlace<RadioSettings>] {
@@ -284,6 +313,15 @@ struct RadioSettings: ImageSettings {
             .text(\.powerOnMessage, 0x10C0, length: 16),
             .text(\.bluetoothName, 0x10D0, length: 19),
         ]
+    }
+}
+
+extension RadioSettings {
+    init(from image: Data) {
+        self.init()
+        readPlaces(from: image)
+        offsets = VFOBand.offsets.map { $0.offset(in: image) }
+        fmNarrow = VFOBand.narrow.map { $0.isNarrow(in: image) }
     }
 }
 
@@ -849,6 +887,7 @@ struct DSTARSettings: ImageSettings {
     // MARK: - DV Options
     // Break Call (Menu 619) is not stored: the radio cancels it at power off.
     var autoReply: UInt8 = 0
+    var autoReplyMessage: UInt8 = 0      // Menu 312: 0 = off, 1–4 = the voice message
     var directReply: Bool = false        // Menu 612
     var autoReplyTiming: UInt8 = 0       // Menu 613
     var dataTxEndTiming: UInt8 = 0       // Menu 614
@@ -920,6 +959,7 @@ struct DSTARSettings: ImageSettings {
             .byte(\.callsignAnnounce, 0x1A11),
             .flag(\.standbyBeep, 0x1A12),
             .byte(\.autoReply, 0x1A20),
+            .byte(\.autoReplyMessage, 0x1A21),
 
             .byte(\.txMessageSelected, 0x1A60),
             .callsign(\.txMessage1, 0x1A61, length: 20),
@@ -952,6 +992,7 @@ extension DSTARSettings {
     static let rxBreakInHoldOptions     = ["0 sec", "3 sec", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec", "Infinite"]
     static let callsignAnnounceOptions  = ["Off", "Kerchunk", "Except Kerchunk", "My Station Only", "All"]
     static let autoReplyOptions         = ["Off", "On", "On (Voice)"]
+    static let autoReplyMessageOptions  = ["Off"] + (1...4).map { "Voice Message \($0)" }
     static let autoReplyTimingOptions   = ["Immediate", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec"]
     static let dataTxEndTimingOptions   = ["Off", "0.5 sec", "1 sec", "1.5 sec", "2 sec"]
     static let dataFrameOutputOptions   = ["All", "Related to DSQ", "DATA Mode"]

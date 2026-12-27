@@ -159,6 +159,10 @@ struct DSTARSettingsView: View {
                           options: DSTARSettings.autoReplyOptions,
                           label: "D-STAR auto reply mode, off, on, or on with voice message")
 
+            SettingPicker("Auto Reply Message", selection: $settings.autoReplyMessage,
+                          options: DSTARSettings.autoReplyMessageOptions,
+                          label: "Auto reply message, the voice message sent when auto reply is on with voice")
+
             Toggle("Direct Reply", isOn: $settings.directReply)
                 .accessibilityLabel("D-STAR direct reply, replies without going through a repeater")
 

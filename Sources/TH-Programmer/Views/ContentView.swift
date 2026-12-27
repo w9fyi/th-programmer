@@ -6,7 +6,7 @@ struct ContentView: View {
     @EnvironmentObject var store: RadioStore
 
     enum Tab: Int, CaseIterable {
-        case memories, callChannels, scanEdges, weather, drRepeaters, hotspots, reflector
+        case memories, callChannels, scanEdges, weather, lists, hotspots, reflector
 
         var title: String {
             switch self {
@@ -14,7 +14,7 @@ struct ContentView: View {
             case .callChannels: return "Call Channels"
             case .scanEdges:    return "Scan Edges"
             case .weather:      return "Weather"
-            case .drRepeaters:  return "DR Repeaters"
+            case .lists:  return "Lists"
             case .hotspots:     return "Hotspots"
             case .reflector:    return "Reflector"
             }
@@ -26,7 +26,7 @@ struct ContentView: View {
             case .callChannels: return "phone.fill"
             case .scanEdges:    return "waveform.path.ecg"
             case .weather:      return "cloud.rain.fill"
-            case .drRepeaters:  return "dot.radiowaves.up.forward"
+            case .lists:  return "list.bullet"
             case .hotspots:     return "wifi"
             case .reflector:    return "antenna.radiowaves.left.and.right"
             }
@@ -57,9 +57,9 @@ struct ContentView: View {
                         .tabItem { Label("Weather", systemImage: Tab.weather.icon) }
                         .tag(Tab.weather)
 
-                    DRRepeaterView()
-                        .tabItem { Label("DR Repeaters", systemImage: Tab.drRepeaters.icon) }
-                        .tag(Tab.drRepeaters)
+                    HandheldListsView()
+                        .tabItem { Label("Lists", systemImage: Tab.lists.icon) }
+                        .tag(Tab.lists)
 
                     HotspotView()
                         .tabItem { Label("Hotspots", systemImage: Tab.hotspots.icon) }

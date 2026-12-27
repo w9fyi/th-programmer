@@ -22,7 +22,11 @@ macOS asks whether TH-Programmer may use Bluetooth. Choose Allow if you want to 
 **TH-D75 and TH-D74 only:**
 - Live Control
 - Call channels, scan edges and weather channels
-- Radio, APRS and D-STAR settings
+- APRS settings
+
+**TH-D75 only:**
+- Radio and D-STAR settings
+- The repeater, callsign and FM station lists
 
 **TM-D750 only:**
 - APRS Messages
@@ -133,9 +137,27 @@ Shows the 10 weather channels (WX1–WX10). These have fixed frequencies and mos
 
 ---
 
-## Tab 5: DR Repeaters
+## Tab 5: Lists
 
-Displays D-STAR DR (Digital Repeater) mode repeater entries for use with MMDVM hotspots and D-STAR repeaters.
+Edits three lists stored in a TH-D75. Choose one at the top of the tab. In each list, press Return or choose the Edit action in VoiceOver to change an entry. Each entry is one line.
+
+### Repeaters
+
+The D-STAR repeaters used in DR mode, Menu 210 on the radio. This list is not part of a normal download.
+
+1. Connect the TH-D75, and press Read Repeaters. There are about 1,500, so this takes a while.
+2. Find a repeater by name, area, callsign or frequency, and edit it.
+3. Press Write to TH-D75.
+
+The app saves a backup, writes only what you changed, and reads it back to check it. If the list was changed on the radio in the meantime, nothing is written. The app cannot add or remove repeaters. To replace the whole list, import one from the microSD card with Menu 812 on the radio.
+
+### Callsigns
+
+Callsigns to call and commands to send, Menu 220 on the radio. This list is part of a normal download. You can add, edit and remove entries here, then upload as usual. The list holds up to 300. Spaces in a callsign count: a command such as Unlink is seven spaces and then the letter U.
+
+### FM Stations
+
+The ten FM broadcast stations, Menu 710 on the radio. Press Read FM Stations, edit a channel, and press Write to TH-D75. To clear a channel, empty its frequency. The radio shows Menu 710 only while FM radio mode, Menu 700, is on.
 
 ---
 
@@ -501,9 +523,13 @@ These settings are for the TH-D75. Open Settings (Command-comma) and choose the 
 
 - **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift, CALL key, 1750 Hz TX hold, QSO log
 - **Filters:** SSB high cut, CW width, AM high cut
+- **A Band Tuning Range:** The lowest and highest megahertz of each band A VFO (Menu 100)
+- **VFO Offset Frequency:** The offset of each band (Menu 140)
+- **VFO FM Narrow:** FM Narrow on or off for each band (Menu 103)
 - **Scan:** Resume method, time restart, carrier restart, priority scan, backlight during scan, auto weather scan
 - **VOX:** Enable, gain, delay, TX on busy
 - **DTMF:** Encode speed, pause time, TX hold
+- **DTMF Memory and EchoLink Memory:** Ten names and codes each. Codes use 0 to 9, A to D, * and #. In a DTMF memory, a space is a pause.
 - **CW:** Pitch, reverse
 - **Display:** Backlight, backlight timer, brightness, meter type, background color, single band display, info backlight, power-on message, LEDs
 - **Audio:** Balance, beep, beep volume, voice guidance, USB audio output level, TX monitor, recording band, memory recall method
@@ -530,7 +556,7 @@ These settings are for the TH-D75. Open Settings (Command-comma) and choose the 
 - **My Station:** The first of the radio's own callsigns (Menu 610), up to 8 characters, and a suffix of up to 4
 - **A Band Repeater and B Band Repeater:** RPT1 and RPT2 of the frequency in use on each band. They can be edited when the band is on DV and not on a memory channel. In DR mode the radio takes them from its chosen repeater or hotspot, and on a memory channel it takes them from that channel, so they are only shown.
 - **TX Message:** Five messages of up to 20 characters, and which one is sent
-- **DV Options:** Auto reply, direct reply, auto reply timing, data TX end timing, RX AFC, FM auto detect
+- **DV Options:** Auto reply, the voice message it sends (Menu 312), direct reply, auto reply timing, data TX end timing, RX AFC, FM auto detect
 - **Digital Squelch and Data:** EMR volume, data frame output, digital squelch (off, code or callsign), digital code (00 to 99)
 - **GPS Data in Transmissions:** Whether your position is sent, which GPS sentences, and how often the radio sends it by itself
 - **Received Calls:** Which calls are shown, their display size and hold time, callsign announce, standby beep

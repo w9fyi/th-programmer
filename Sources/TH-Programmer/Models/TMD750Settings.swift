@@ -12,7 +12,7 @@ enum TMD750Kind {
     case toggle(mask: UInt8 = 0xFF)
     case choice([SettingOption])
     case text(SettingTextRule, length: Int)
-    case entry(TMD750Entry)
+    case entry(SettingEntry)
     /// Menu 203: a list of group numbers.
     case groups
 }
@@ -74,7 +74,7 @@ struct TMD750MenuSection: Identifiable {
 // MARK: - Settings typed as text
 
 /// A setting the user types, and the bytes it is stored as.
-enum TMD750Entry: Equatable {
+enum SettingEntry: Equatable {
     case number(ClosedRange<Int>, unit: String)
     /// Two bytes, the low one first. With 2 decimals, the radio stores hundredths.
     case word(ClosedRange<Int>, decimals: Int, unit: String)
@@ -83,6 +83,8 @@ enum TMD750Entry: Equatable {
     /// The lowest and highest megahertz of a VFO band. The radio stores the
     /// first frequency in hertz, and the first one above the range.
     case megahertz(ClosedRange<Int>)
+    /// Megahertz between transmit and receive, in steps of 0.05. Stored in hertz.
+    case offset
     /// Degrees, minutes and ten-thousandths of a minute, then the directions.
     case position
     /// Meters, in four bytes with a sign.
@@ -92,7 +94,7 @@ enum TMD750Entry: Equatable {
         switch self {
         case .number: return [0xFF]
         case .word: return [0xFF, 0xFF]
-        case .ipAddress, .altitude: return Array(repeating: 0xFF, count: 4)
+        case .ipAddress, .altitude, .offset: return Array(repeating: 0xFF, count: 4)
         case .megahertz: return Array(repeating: 0xFF, count: 8)
         case .position: return Array(repeating: 0xFF, count: 8) + [0x0C]
         }
@@ -108,6 +110,7 @@ enum TMD750Entry: Equatable {
         case .ipAddress: return "Enter four numbers with periods, such as 192.168.0.1"
         case let .megahertz(range):
             return "Enter the lowest and highest megahertz with a hyphen, within \(range.lowerBound)-\(range.upperBound)"
+        case .offset: return "Enter 0.00 to 29.95 megahertz, in steps of 0.05"
         case .position: return "Enter latitude and longitude in degrees with a comma, such as 40.6892, -74.0445"
         case .altitude: return "Enter -500 to 15000 meters"
         }
@@ -120,6 +123,7 @@ enum TMD750Entry: Equatable {
             let value = Int(b[0]) | Int(b[1]) << 8
             return decimals == 0 ? "\(value)" : String(format: "%d.%02d", value / 100, value % 100)
         case .ipAddress: return b.reversed().map(String.init).joined(separator: ".")
+        case .offset: return String(format: "%.2f", Double(Self.long(b, 0)) / 1_000_000)
         case .altitude: return "\(Int32(bitPattern: Self.long(b, 0)))"
         case .megahertz:
             return "\(Self.long(b, 0) / 1_000_000)-\(Int(Self.long(b, 4) / 1_000_000) - 1)"
@@ -149,6 +153,11 @@ enum TMD750Entry: Equatable {
             let parts = text.split(separator: ".", omittingEmptySubsequences: false).map { UInt8($0) }
             guard parts.count == 4, !parts.contains(nil) else { return nil }
             return parts.compactMap { $0 }.reversed()
+        case .offset:
+            guard let number = Double(text), number.isFinite, (0...29.95).contains(number) else { return nil }
+            let steps = (number * 20).rounded()
+            guard abs(number * 20 - steps) < 0.001 else { return nil }
+            return Self.bytes(UInt32(steps) * 50_000)
         case .altitude:
             guard let value = Int32(text), (-500...15_000).contains(value) else { return nil }
             return Self.bytes(UInt32(bitPattern: value))

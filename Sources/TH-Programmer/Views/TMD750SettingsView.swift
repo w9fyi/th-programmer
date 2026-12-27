@@ -140,7 +140,7 @@ struct TMD750FieldView: View {
                              maxLength: length, rule: rule, label: label)
                 .accessibilityHint(field.hint.isEmpty ? "Up to \(length) characters" : field.hint)
         case let .entry(entry):
-            TMD750EntryField(title: title, label: label, hint: field.hint, entry: entry,
+            SettingEntryField(title: title, label: label, hint: field.hint, entry: entry,
                              bytes: Binding(get: { settings.bytes(field) }, set: { settings.set(field, $0) }))
         case .groups:
             ForEach(0..<GROUP_COUNT, id: \.self) { group in
@@ -150,49 +150,6 @@ struct TMD750FieldView: View {
                     set: { settings.setGroup(group, linked: $0, field) }))
                     .accessibilityLabel("Link \(name), group \(group), menu \(menu.number)")
             }
-        }
-    }
-}
-
-/// A setting the user types. It changes as soon as the text is something the
-/// radio takes. Until then the field says what it needs.
-private struct TMD750EntryField: View {
-    let title: String
-    let label: String
-    let hint: String
-    let entry: TMD750Entry
-    @Binding var bytes: [UInt8]
-    @State private var typed: String
-
-    init(title: String, label: String, hint: String, entry: TMD750Entry, bytes: Binding<[UInt8]>) {
-        self.title = title
-        self.label = label
-        self.hint = hint
-        self.entry = entry
-        _bytes = bytes
-        _typed = State(initialValue: entry.show(bytes.wrappedValue))
-    }
-
-    private var isValid: Bool { typed == entry.show(bytes) || entry.bytes(from: typed) != nil }
-
-    var body: some View {
-        LabeledContent(title) {
-            VStack(alignment: .trailing) {
-                TextField(title, text: $typed)
-                    .labelsHidden()
-                    .frame(width: entry == .position ? 220 : 140)
-                    .accessibilityLabel(label)
-                    .accessibilityHint(hint.isEmpty ? entry.need : "\(entry.need). \(hint)")
-                if !isValid {
-                    Text("\(entry.need). The setting is still \(entry.show(bytes)).").font(.caption)
-                }
-            }
-        }
-        .onChange(of: typed) { _, new in
-            // Text that shows the stored value is left alone: a position can
-            // hold more than the text does.
-            guard new != entry.show(bytes), let stored = entry.bytes(from: new) else { return }
-            bytes = stored
         }
     }
 }
