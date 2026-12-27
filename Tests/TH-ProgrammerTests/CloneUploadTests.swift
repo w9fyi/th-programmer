@@ -14,6 +14,8 @@ private final class FakeRadio: @unchecked Sendable {
     var drops: [Int] = []
     /// Connections that fail to open, counted from the second one.
     var refusals = 0
+    /// Times it was put into clone mode.
+    var entered = 0
 }
 
 private final class FakeRadioStream: RadioByteStream, @unchecked Sendable {
@@ -50,7 +52,7 @@ private final class FakeRadioStream: RadioByteStream, @unchecked Sendable {
             case "ID\r": replies += Data("ID \(radio.name)\r".utf8)
             case "TY\r": replies += Data("TY K,2\r".utf8)
             case "FV\r": replies += Data("FV 1.03\r".utf8)
-            case "0M PROGRAM\r": replies += Data("0M\r".utf8)
+            case "0M PROGRAM\r": radio.entered += 1; replies += Data("0M\r".utf8)
             case "E": radio.finished += 1
             default: XCTFail("unexpected \(data as NSData)")
             }
@@ -76,11 +78,17 @@ private final class FakeRadioStream: RadioByteStream, @unchecked Sendable {
 final class CloneUploadTests: XCTestCase {
     nonisolated deinit {}
 
-    private let map = MemoryMap(data: Data((0..<172_800).map { UInt8(truncatingIfNeeded: $0 / 256 + $0) }))
+    private let map = CloneUploadTests.image(from: .d75)
 
-    private func upload(to radio: FakeRadio, bluetooth: Bool = true, patience: TimeInterval = 20,
+    private static func image(from handheld: HandheldModel?) -> MemoryMap {
+        let map = MemoryMap(data: Data((0..<172_800).map { UInt8(truncatingIfNeeded: $0 / 256 + $0) }))
+        map.handheld = handheld
+        return map
+    }
+
+    private func upload(_ file: MemoryMap? = nil, to radio: FakeRadio, bluetooth: Bool = true, patience: TimeInterval = 20,
                         progress: ((CloneProgress) -> Void)? = nil) throws {
-        try THD75Connection.upload(map, patience: patience, pause: 0, connect: {
+        try THD75Connection.upload(file ?? map, patience: patience, pause: 0, connect: {
             THD75Connection(port: FakeRadioStream(radio, bluetooth: bluetooth))
         }, progress: progress)
     }
@@ -154,5 +162,36 @@ final class CloneUploadTests: XCTestCase {
         XCTAssertThrowsError(try upload(to: radio)) { XCTAssertTrue($0 is RadioIdentityError, "\($0)") }
         XCTAssertTrue(radio.blocksReceived.isEmpty)
         XCTAssertEqual(radio.sessions, 1)
+    }
+
+    /// The two handhelds keep many settings in different places.
+    func testNeverWritesAFileFromTheOtherHandheld() {
+        for (file, name) in [(HandheldModel.d74, "TH-D75"), (.d75, "TH-D74")] {
+            let radio = FakeRadio()
+            radio.name = name
+            XCTAssertThrowsError(try upload(Self.image(from: file), to: radio)) {
+                XCTAssertEqual($0 as? RadioIdentityError,
+                               .wrongHandheld(connected: HandheldModel(rawValue: name)!, file: file))
+                XCTAssertTrue($0.localizedDescription.hasPrefix(
+                    "These memories and settings are from a \(file.rawValue), but the connected radio is a \(name)."))
+                XCTAssertTrue($0.localizedDescription.contains("nothing was written"))
+            }
+            XCTAssertEqual([radio.sessions, radio.entered, radio.blocksReceived.count], [1, 0, 0])
+        }
+    }
+
+    func testWritesATHD74FileToATHD74() throws {
+        let radio = FakeRadio()
+        radio.name = "TH-D74"
+        try upload(Self.image(from: .d74), to: radio)
+        XCTAssertEqual(radio.memory, map.raw)
+    }
+
+    func testDoesNotConnectForAFileFromAnUnknownHandheld() {
+        let radio = FakeRadio()
+        XCTAssertThrowsError(try upload(Self.image(from: nil), to: radio)) {
+            XCTAssertEqual($0 as? RadioIdentityError, .unknownHandheldFile)
+        }
+        XCTAssertEqual(radio.sessions, 0)
     }
 }

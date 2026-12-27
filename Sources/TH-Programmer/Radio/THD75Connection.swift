@@ -107,13 +107,19 @@ final class THD75Connection: @unchecked Sendable {
     /// flow control must be off.
     var isBluetooth: Bool { port.isBluetooth }
 
+    /// Which handheld answered. Known once `open` has returned.
+    private(set) var handheld: HandheldModel?
+
     /// Open the port and enter clone mode.
     /// Uses 9600 8N1 throughout (no stop-bit switch needed).
     /// After the "0M\r" echo is received, flushInput() instantly discards any
     /// trailing bytes so the first R command is sent within the radio's clone-mode
     /// window (~300–500 ms).  readAvailable() must NOT be used here because VTIME=10
     /// causes every read() to block up to 1 s before returning empty.
-    func open() throws {
+    ///
+    /// - Parameter file: the handheld that the data to be written came from. Another
+    ///   handheld is refused before it enters clone mode.
+    func open(toWrite file: HandheldModel? = nil) throws {
         THD75Log.startSession(port: portPath)
         THD75Log.note("isBluetooth=\(isBluetooth)")
 
@@ -126,7 +132,10 @@ final class THD75Connection: @unchecked Sendable {
         // Never enter clone mode on a radio that has not named itself: block
         // addresses mean something else on a TM-D750, and it can hang.
         do {
-            try RadioIdentity.require(.handheld, on: port)
+            handheld = try RadioIdentity.require(.handheld, on: port)
+            if let file, let handheld, handheld != file {
+                throw RadioIdentityError.wrongHandheld(connected: handheld, file: file)
+            }
         } catch {
             THD75Log.note("identity check failed: \(error.localizedDescription)")
             throw error
@@ -367,7 +376,9 @@ final class THD75Connection: @unchecked Sendable {
             THD75Log.note("WARNING: image long by \(raw.count - Self.protoImageSize) bytes — trimming")
             raw = raw.prefix(Self.protoImageSize)
         }
-        return MemoryMap(data: raw)
+        let map = MemoryMap(data: raw)
+        map.handheld = handheld
+        return map
     }
 
     /// Read the hotspot list, which lies beyond the part `download` covers.
@@ -498,6 +509,7 @@ final class THD75Connection: @unchecked Sendable {
         _ map: MemoryMap, maxDrops: Int = 3, patience: TimeInterval = 90, pause: TimeInterval = 5,
         connect: () -> THD75Connection, progress: ((CloneProgress) -> Void)? = nil
     ) throws {
+        guard let file = map.handheld else { throw RadioIdentityError.unknownHandheldFile }
         var next = 0
         var drops = 0
         var giveUp = Date.distantFuture
@@ -506,7 +518,7 @@ final class THD75Connection: @unchecked Sendable {
             defer { conn.close() }
             var isOpen = false
             do {
-                try conn.open()
+                try conn.open(toWrite: file)
                 isOpen = true
                 try conn.upload(map, from: next, progress: progress)
                 if drops > 0 { THD75Log.note("upload finished after \(drops) drop(s)") }
@@ -514,6 +526,7 @@ final class THD75Connection: @unchecked Sendable {
             } catch {
                 if drops == 0 && !isOpen { throw error }          // nothing was sent
                 if case RadioIdentityError.wrongRadio = error { throw error }
+                if case RadioIdentityError.wrongHandheld = error { throw error }
                 if isOpen {
                     drops += 1
                     next = conn.blocksWritten

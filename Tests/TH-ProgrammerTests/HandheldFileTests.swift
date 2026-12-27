@@ -97,7 +97,8 @@ final class HandheldFileTests: XCTestCase {
         XCTAssertEqual(panel.allowedContentTypes.first?.preferredFilenameExtension, "d74")
         let namer = panel.delegate as? MemorySavePanel.Namer
         XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1", confirmed: true), "test-1.d74")
-        XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1.d75", confirmed: true), "test-1.d75")
+        XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1.d75", confirmed: true), "test-1.d74", "the ending says which radio it is for")
+        XCTAssertEqual(MemorySavePanel.Namer.name("a.d74", ending: "d75"), "a.d74", "the handheld is not known")
         XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1", confirmed: false), "test-1")
     }
 

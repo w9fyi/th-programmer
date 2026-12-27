@@ -632,7 +632,7 @@ The app opens .d74 and .d75 files from Kenwood's software, and keeps the parts i
 - **Download:** Press Shift-Command-D to read the radio.
 - **Upload:** Press Shift-Command-U to write to the radio.
 
-Both work by USB or Bluetooth. The app first checks which radio is connected, so it cannot write one model's memory to another. Progress is spoken and shown in the status bar. A TM-D750 restarts after every download or upload, and a TH-D75 or TH-D74 restarts after an upload.
+Both work by USB or Bluetooth. The app first checks which radio is connected, so it cannot write one model's memory to another. This includes the TH-D74 and TH-D75: a file from one is not uploaded to the other. The app goes by the label in the file and by the ending of its name, .d74 or .d75, so keep the right ending when you rename a file. Progress is spoken and shown in the status bar. A TM-D750 restarts after every download or upload, and a TH-D75 or TH-D74 restarts after an upload.
 
 Leave the radio's menus before you start, and stay out of them until the radio has restarted. This also applies when you read or write a list. A TM-D750 with a menu open sometimes accepts no data over Bluetooth.
 

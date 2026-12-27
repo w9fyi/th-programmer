@@ -464,7 +464,6 @@ final class RadioStore: ObservableObject {
         errorMessage = nil
         do {
             let port = portPath   // the selection may change while this runs
-            let handheld = HandheldModel(radioName: radioName)
             let model = try await identifyRadio(on: port)
             let onProgress: @Sendable (CloneProgress) -> Void = { [weak self] p in
                 Task { @MainActor [weak self] in
@@ -481,7 +480,6 @@ final class RadioStore: ObservableObject {
             switch model {
             case .handheld:
                 map = try await THD75Connection.asyncDownload(portPath: port, onProgress: onProgress)
-                map.handheld = handheld
             case .tmd750:
                 map = try await withRestart(of: port) {
                     try await TMD750Connection.asyncDownload(portPath: port, onProgress: onProgress)
