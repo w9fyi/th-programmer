@@ -43,6 +43,7 @@
 		435809C07347CE9A782CEF25 /* ambe3600x2400.c in Sources */ = {isa = PBXBuildFile; fileRef = 33ADF2DFB160B97F2243BC2B /* ambe3600x2400.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		45BD05B824C5EDE144D6F634 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F2286E8053D4DDD65939EF7 /* AudioDeviceManager.swift */; };
 		46387DA490FC117EC49D5DA5 /* DCSProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F121863CEB2219C450634C9 /* DCSProtocolTests.swift */; };
+		4692F30E253127E717EC7D46 /* IRCDDBProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB673D2B09D7DB4036675CE /* IRCDDBProtocol.swift */; };
 		47AA6D92862CFBA02A9F5D3C /* ecc.c in Sources */ = {isa = PBXBuildFile; fileRef = 9C6CAEBA208D946A5B0EA2D9 /* ecc.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		4D9F6C9E6A3AFE43A0940935 /* DRRepeaterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8239947C6081AF47E40E60EA /* DRRepeaterView.swift */; };
 		4DDC19F9A2EFF72EE0186BBD /* DPlusClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D696CA474D2E08A0DF2BC604 /* DPlusClient.swift */; };
@@ -52,6 +53,7 @@
 		5EC1030BEDE1B9F3777C7B8C /* RadioConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3223836CB9EB7EEB6DEEE2DD /* RadioConstants.swift */; };
 		60CF72359936CF0217F11A7D /* DSTARSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A16782094B82184D4923A33 /* DSTARSettingsView.swift */; };
 		63ABB9D7293D05F9C1FF1750 /* RadioSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F9DA30B15F36513AD817EE /* RadioSettings.swift */; };
+		64F3C7FA2B1021B6FD4D23B4 /* QuadNetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724B878204862F5BF4FEB88A /* QuadNetTests.swift */; };
 		68597C880043C2C49BBDACE3 /* TerminalModeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8C7E87D08578B7A1BB19C41 /* TerminalModeClient.swift */; };
 		68C0089DA276D245D74E3FF9 /* ChannelMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9209B21CA2A445E671DDEE4B /* ChannelMemory.swift */; };
 		68C041BE2C89E731A19DD29A /* DPlusAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 422C953119F022DCAEF4AE83 /* DPlusAuthenticator.swift */; };
@@ -77,9 +79,11 @@
 		8B0AD2FE85F0C8299E919EFE /* APRSSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C352622C78641E5200E9FE42 /* APRSSettingsView.swift */; };
 		8B0BF65B7F1BED7B679E0B5D /* SerialPortDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3BDBD2AADD87916ECFEC60C /* SerialPortDiscovery.swift */; };
 		8C586FB98DDEF07B54A1A949 /* ChannelListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9245B3B8AC23F7B912B899AB /* ChannelListView.swift */; };
+		8C6B1C59B8F5DC1F83BDCC6C /* QuadNetGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DFD5A05BD4101111D98F69E /* QuadNetGroup.swift */; };
 		8D086BE5EB965CD5B876202C /* USBRadioDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6927321EF873A4E46CC8A0A7 /* USBRadioDetector.swift */; };
 		907BB6F148C8605AAB33BCE6 /* ReflectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A666BC4A74047CE7804AFF4 /* ReflectorView.swift */; };
 		92C237D560CBF1247877DEDD /* AMBEDeinterleaveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8556614B2B656025DAD5F7DC /* AMBEDeinterleaveTests.swift */; };
+		947E97CD3BFFCE5DE6943963 /* QuadNetClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86025E787237A5C335695F3B /* QuadNetClient.swift */; };
 		955670AD02EC7EFBD29173B9 /* APRSPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AC6CB8043140E118C3673F /* APRSPacket.swift */; };
 		95E16D8FDBB09736AE66B176 /* CommunicationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FDD994784BC0C05312E68E /* CommunicationSettingsView.swift */; };
 		9B336A7FC8532B3FA18A50A6 /* LiveControlSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF5E181DED3F7746B432A06 /* LiveControlSheet.swift */; };
@@ -117,6 +121,7 @@
 		CEF662526CB5DD6E5EBF4201 /* HandheldOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51CFF7DC002B72A26E0E4875 /* HandheldOnly.swift */; };
 		D082922750FF08C34CA65A2D /* AnnouncementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD57AA3D251F3BA9479212EA /* AnnouncementTests.swift */; };
 		D4186DC1839C122E6AED4F98 /* AMBEEncoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E852FBAC8A9551632A91425 /* AMBEEncoderTests.swift */; };
+		D50063610CA683B7873CBCEE /* IRCDDBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32132C5388741F197BB6EB6 /* IRCDDBTests.swift */; };
 		D71549F2DA36414D5D204141 /* RadioByteStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F1E8970F4B72D289504B10 /* RadioByteStream.swift */; };
 		D9674ACF2C4FCFD9D328259B /* MMDVMSerialTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F03A5ACA9DD409F6D45DA900 /* MMDVMSerialTransport.swift */; };
 		D9A46FCB8E18FE3AC3BC1A3D /* BluetoothManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1F7829B3B1E38A9866C1E7 /* BluetoothManager.swift */; };
@@ -125,7 +130,9 @@
 		DD9E2609DE97976373A06D9C /* BluetoothManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C0D4351896BA629F72DD5A9 /* BluetoothManagerTests.swift */; };
 		DF36D9264E81B99D434C342D /* mbelib.c in Sources */ = {isa = PBXBuildFile; fileRef = 39EBC5F98CCA5AA17952A720 /* mbelib.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		DF7A1ADDF6C487DA0415F2B1 /* MMDVMBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD084255725B53C80CDEB75 /* MMDVMBridge.swift */; };
+		E190A7D02C8187D1B9772CBC /* IRCDDBClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F0A3DE2556DCF9CDB14B05 /* IRCDDBClient.swift */; };
 		E563E48325E2E511E6DFEA3C /* RepeaterEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CB3298280D9C25D0D153900 /* RepeaterEntryTests.swift */; };
+		E78221AAE5F7C6C050D3544C /* G2Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E4970F7F54B829224EF315 /* G2Protocol.swift */; };
 		EAE9ECCBAB14C66AAE8F1ADE /* PosixUDPSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A00423B6162F7B560BA2D7 /* PosixUDPSocket.swift */; };
 		EC54718B56888FD2D827960C /* AudioRingBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA705A20F485A07E7622358 /* AudioRingBuffer.swift */; };
 		EDF27305A6BB497AC26938A1 /* APRSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C78A9561957817600BB451DF /* APRSTests.swift */; };
@@ -166,6 +173,7 @@
 		17E3B76314A78604BDF3A702 /* TMD750Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Connection.swift; sourceTree = "<group>"; };
 		1AF9EB3C912442F9CB83E2F8 /* ambe_encode.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe_encode.c; sourceTree = "<group>"; };
 		1D30395625DB5E54A5B74BAC /* ReflectorDirectorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorDirectorySheet.swift; sourceTree = "<group>"; };
+		1DFD5A05BD4101111D98F69E /* QuadNetGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuadNetGroup.swift; sourceTree = "<group>"; };
 		1E16890F093A98F2FD6D3A8F /* KISSSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KISSSession.swift; sourceTree = "<group>"; };
 		1F121863CEB2219C450634C9 /* DCSProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DCSProtocolTests.swift; sourceTree = "<group>"; };
 		209CB45ECA780828F2ACE530 /* ReflectorStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorStore.swift; sourceTree = "<group>"; };
@@ -220,6 +228,7 @@
 		704532EA908C92535013A32B /* TMD750Memory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Memory.swift; sourceTree = "<group>"; };
 		709E4E2130834F0505E6C211 /* TMD750WiFi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750WiFi.swift; sourceTree = "<group>"; };
 		71F4471A92421A907E6B6439 /* APRSMailbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSMailbox.swift; sourceTree = "<group>"; };
+		724B878204862F5BF4FEB88A /* QuadNetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuadNetTests.swift; sourceTree = "<group>"; };
 		7426888580A1AFF3C4CEDE14 /* RepeaterEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeaterEntry.swift; sourceTree = "<group>"; };
 		7C0D4351896BA629F72DD5A9 /* BluetoothManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManagerTests.swift; sourceTree = "<group>"; };
 		7CB3298280D9C25D0D153900 /* RepeaterEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeaterEntryTests.swift; sourceTree = "<group>"; };
@@ -229,6 +238,7 @@
 		84503B212A0C7396C8ED5AA2 /* ChannelBackups.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelBackups.swift; sourceTree = "<group>"; };
 		84AEE33868C8CE1869BC86D5 /* ambe3600x2450_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2450_const.h; sourceTree = "<group>"; };
 		8556614B2B656025DAD5F7DC /* AMBEDeinterleaveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBEDeinterleaveTests.swift; sourceTree = "<group>"; };
+		86025E787237A5C335695F3B /* QuadNetClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuadNetClient.swift; sourceTree = "<group>"; };
 		8A396A50E8532099A21101FF /* DExtraClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DExtraClient.swift; sourceTree = "<group>"; };
 		8A4F6E96878342FCCF0B4A13 /* ReflectorClientProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorClientProtocol.swift; sourceTree = "<group>"; };
 		8DC064DA28E12E9964A90553 /* StationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationSettingsView.swift; sourceTree = "<group>"; };
@@ -242,6 +252,7 @@
 		9C6CAEBA208D946A5B0EA2D9 /* ecc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ecc.c; sourceTree = "<group>"; };
 		9D7A05DB111C8589930F2EA5 /* AudioRingBufferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRingBufferTests.swift; sourceTree = "<group>"; };
 		9E893C7A8457C8724D25EE0F /* bit_extract.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bit_extract.h; sourceTree = "<group>"; };
+		9FB673D2B09D7DB4036675CE /* IRCDDBProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IRCDDBProtocol.swift; sourceTree = "<group>"; };
 		A3DC727B0C0128D9BE66540B /* TH_ProgrammerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TH_ProgrammerApp.swift; sourceTree = "<group>"; };
 		A48199DA4CFE7A72EF57D497 /* HotspotView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotspotView.swift; sourceTree = "<group>"; };
 		A8F1E8970F4B72D289504B10 /* RadioByteStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioByteStream.swift; sourceTree = "<group>"; };
@@ -253,6 +264,7 @@
 		BB9441C08EC601F0C4AABC39 /* DSTARSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSTARSettingsTests.swift; sourceTree = "<group>"; };
 		BC15414932F90BBDAB7AB22C /* DVFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DVFrame.swift; sourceTree = "<group>"; };
 		BDD084255725B53C80CDEB75 /* MMDVMBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMBridge.swift; sourceTree = "<group>"; };
+		C1E4970F7F54B829224EF315 /* G2Protocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = G2Protocol.swift; sourceTree = "<group>"; };
 		C352622C78641E5200E9FE42 /* APRSSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSSettingsView.swift; sourceTree = "<group>"; };
 		C3BDBD2AADD87916ECFEC60C /* SerialPortDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerialPortDiscovery.swift; sourceTree = "<group>"; };
 		C4AC6CB8043140E118C3673F /* APRSPacket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSPacket.swift; sourceTree = "<group>"; };
@@ -268,6 +280,8 @@
 		D0D84661A9CD96AD135470CF /* ReflectorTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorTarget.swift; sourceTree = "<group>"; };
 		D1631AA6D1E7EF61FE886ED4 /* TH-Programmer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TH-Programmer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D2A00423B6162F7B560BA2D7 /* PosixUDPSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosixUDPSocket.swift; sourceTree = "<group>"; };
+		D32132C5388741F197BB6EB6 /* IRCDDBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IRCDDBTests.swift; sourceTree = "<group>"; };
+		D3F0A3DE2556DCF9CDB14B05 /* IRCDDBClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IRCDDBClient.swift; sourceTree = "<group>"; };
 		D40EA98EE501075145E10D97 /* imbe7200x4400_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = imbe7200x4400_const.h; sourceTree = "<group>"; };
 		D446436C91B567059748F833 /* vuv_classify.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vuv_classify.h; sourceTree = "<group>"; };
 		D44A69C66CBBABA4EB91E1AF /* MMDVMParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMParserTests.swift; sourceTree = "<group>"; };
@@ -359,10 +373,12 @@
 				BB9441C08EC601F0C4AABC39 /* DSTARSettingsTests.swift */,
 				E43B99E301D89E237D23127E /* DVFrameDCSTests.swift */,
 				6BC1BD9C60292452144E9A7B /* DVFrameTests.swift */,
+				D32132C5388741F197BB6EB6 /* IRCDDBTests.swift */,
 				03E14EBC89FCAE4CC57A0D00 /* KISSLiveTests.swift */,
 				F8E28B26C863334B10FF4239 /* LiveBluetoothTests.swift */,
 				D44A69C66CBBABA4EB91E1AF /* MMDVMParserTests.swift */,
 				2D0B44E95AFCD4222410E462 /* NewCommandTests.swift */,
+				724B878204862F5BF4FEB88A /* QuadNetTests.swift */,
 				CEAC1592CC6EF270112A1F1C /* RadioSettingsTests.swift */,
 				91C5853D29BD147BD9005783 /* ReflectorHostLookupTests.swift */,
 				7CB3298280D9C25D0D153900 /* RepeaterEntryTests.swift */,
@@ -422,7 +438,11 @@
 				249E80DAF59561AC0C356A8E /* DPlusProtocol.swift */,
 				BC15414932F90BBDAB7AB22C /* DVFrame.swift */,
 				DCBF88117137CD84544B1C47 /* FavoritesManager.swift */,
+				C1E4970F7F54B829224EF315 /* G2Protocol.swift */,
+				D3F0A3DE2556DCF9CDB14B05 /* IRCDDBClient.swift */,
+				9FB673D2B09D7DB4036675CE /* IRCDDBProtocol.swift */,
 				D2A00423B6162F7B560BA2D7 /* PosixUDPSocket.swift */,
+				86025E787237A5C335695F3B /* QuadNetClient.swift */,
 				8A4F6E96878342FCCF0B4A13 /* ReflectorClientProtocol.swift */,
 				F6834A7A798C9C3E9668A242 /* ReflectorDirectory.swift */,
 				D95CE58190A0B3B4D74FB0EB /* ReflectorHostLookup.swift */,
@@ -485,6 +505,7 @@
 				3370B543091F9AD67A31CB9E /* HeardStation.swift */,
 				531B623E89FA28B9D2FBD464 /* HotspotList.swift */,
 				3999E29455D13C2A7E92C142 /* MemoryMap.swift */,
+				1DFD5A05BD4101111D98F69E /* QuadNetGroup.swift */,
 				3223836CB9EB7EEB6DEEE2DD /* RadioConstants.swift */,
 				3CDFF46625172D2306972B25 /* RadioModel.swift */,
 				27F9DA30B15F36513AD817EE /* RadioSettings.swift */,
@@ -680,11 +701,14 @@
 				F86080CBA6A65A7F999E3B42 /* DVFrame.swift in Sources */,
 				BAF32BD5A6B0C1806D4F471D /* DiagnosticLog.swift in Sources */,
 				1733B82ED144766BBF76FD27 /* FavoritesManager.swift in Sources */,
+				E78221AAE5F7C6C050D3544C /* G2Protocol.swift in Sources */,
 				75BD8B9E5A30F4C6FD5E00C6 /* GatewayMode.swift in Sources */,
 				CEF662526CB5DD6E5EBF4201 /* HandheldOnly.swift in Sources */,
 				5E4136534F1AD0CCAC2B1143 /* HeardStation.swift in Sources */,
 				409A08EE6C093139BFAE438A /* HotspotList.swift in Sources */,
 				3FDE74512FEF21B01AFDC380 /* HotspotView.swift in Sources */,
+				E190A7D02C8187D1B9772CBC /* IRCDDBClient.swift in Sources */,
+				4692F30E253127E717EC7D46 /* IRCDDBProtocol.swift in Sources */,
 				F643A9728716F7ECDC76543A /* KISSSession.swift in Sources */,
 				9B336A7FC8532B3FA18A50A6 /* LiveControlSheet.swift in Sources */,
 				DF7A1ADDF6C487DA0415F2B1 /* MMDVMBridge.swift in Sources */,
@@ -694,6 +718,8 @@
 				802CA79E195A9B302868BFF2 /* MMDVMTransport.swift in Sources */,
 				F11EFE26D73D5DBF3BDFE3EF /* MemoryMap.swift in Sources */,
 				EAE9ECCBAB14C66AAE8F1ADE /* PosixUDPSocket.swift in Sources */,
+				947E97CD3BFFCE5DE6943963 /* QuadNetClient.swift in Sources */,
+				8C6B1C59B8F5DC1F83BDCC6C /* QuadNetGroup.swift in Sources */,
 				B7C69B6883BA28199AC9F6B2 /* RFCOMMTransport.swift in Sources */,
 				D71549F2DA36414D5D204141 /* RadioByteStream.swift in Sources */,
 				5EC1030BEDE1B9F3777C7B8C /* RadioConstants.swift in Sources */,
@@ -770,10 +796,12 @@
 				72D1B2E8509D544B0F2A64D3 /* DSTARSettingsTests.swift in Sources */,
 				8159C2DA806F77902E98A0B9 /* DVFrameDCSTests.swift in Sources */,
 				B20F760BF6D83018B2752A5F /* DVFrameTests.swift in Sources */,
+				D50063610CA683B7873CBCEE /* IRCDDBTests.swift in Sources */,
 				2F8E910A8CDC71B8CB46697E /* KISSLiveTests.swift in Sources */,
 				0ED9FB143EC41711DA0A23C2 /* LiveBluetoothTests.swift in Sources */,
 				D9D1C4F29E8025084A788CCA /* MMDVMParserTests.swift in Sources */,
 				A1DC532ABB63C7022DE35962 /* NewCommandTests.swift in Sources */,
+				64F3C7FA2B1021B6FD4D23B4 /* QuadNetTests.swift in Sources */,
 				CD9846D7DDB5006B6D4247E1 /* RadioSettingsTests.swift in Sources */,
 				A09A78BF5618CBFDE3E76C50 /* ReflectorHostLookupTests.swift in Sources */,
 				E563E48325E2E511E6DFEA3C /* RepeaterEntryTests.swift in Sources */,

@@ -54,6 +54,32 @@ final class TerminalModeTests: XCTestCase {
                        "The radio on USB could not be opened.")
     }
 
+    // MARK: - Choosing between radios
+
+    func testOneRadioIsUsedWithoutAsking() {
+        XCTAssertNil(TerminalRadioFinder.choices(plan([], [d75]).candidates, lastUsed: nil))
+        XCTAssertNil(TerminalRadioFinder.choices([], lastUsed: d75Path))
+        // A D750 in Direct Mode cannot be used, so it is no choice.
+        XCTAssertNil(TerminalRadioFinder.choices(plan([("/dev/a", .commands(.tmd750, gateway: 1))], [d750, d75]).candidates, lastUsed: nil))
+    }
+
+    func testTwoRadiosKeepTheirNumbersAndReturnTakesTheLastUsed() throws {
+        for last in [d75Path, d750Path] {
+            let choices = try XCTUnwrap(TerminalRadioFinder.choices(plan([], [d750, d75], last: last).candidates, lastUsed: last))
+            XCTAssertEqual(choices.radios.map(\.path), [d75Path, d750Path])
+            XCTAssertEqual(choices.usual.path, last)
+            XCTAssertEqual(choices.radios.map(choices.title), ["TH-D75, Bluetooth", "TM-D750, Bluetooth"])
+        }
+        let new = try XCTUnwrap(TerminalRadioFinder.choices(plan([], [d750, d75], last: "gone").candidates, lastUsed: "gone"))
+        XCTAssertEqual(new.usual.path, d750Path)
+    }
+
+    func testTwoOfTheSameRadioCanBeToldApart() throws {
+        let other = BluetoothRadio(name: "TH-D75", addressString: "00-00-00-00-00-02", isConnected: false)
+        let choices = try XCTUnwrap(TerminalRadioFinder.choices(plan([("/dev/a", .silent)], [d75, other]).candidates, lastUsed: nil))
+        XCTAssertEqual(choices.radios.map(choices.title), ["TH-D75 (00-01), Bluetooth", "TH-D75 (00-02), Bluetooth", "Radio on USB"])
+    }
+
     // MARK: - Asking over USB
 
     private final class Port: RadioByteStream, @unchecked Sendable {

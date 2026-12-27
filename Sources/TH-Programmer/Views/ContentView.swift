@@ -113,6 +113,10 @@ struct ContentView: View {
         .sheet(isPresented: $reflectorStore.showConnect) {
             ConnectReflectorSheet().environmentObject(reflectorStore)
         }
+        .sheet(isPresented: Binding(get: { reflectorStore.radioChoices != nil },
+                                    set: { if !$0 { reflectorStore.chooseRadio(nil) } })) {
+            ChooseRadioSheet().environmentObject(reflectorStore)
+        }
         .sheet(isPresented: $reflectorStore.showAddFavorite) {
             AddFavoriteSheet().environmentObject(reflectorStore)
         }

@@ -27,6 +27,9 @@ final class MMDVMBridge: @unchecked Sendable {
     /// URCALL command callbacks — set by ReflectorStore to handle link/unlink/info/echo.
     var onLinkRequest: ((ReflectorTarget) -> Void)?
     var onUnlinkRequest: (() -> Void)?
+    var onGroupRequest: ((QuadNetGroup) -> Void)?
+    /// A transmission was not sent. Worded for the user.
+    var onNotSent: ((String) -> Void)?
     var onInfoRequest: (() -> Void)?
     var onEchoRequest: (() -> Void)?
 
@@ -347,6 +350,9 @@ final class MMDVMBridge: @unchecked Sendable {
     var reflectorCallsign: String = ""
     var reflectorModule: Character = "A"
 
+    /// The QuadNet group joined, if any. Its callsign in TO is then ordinary voice.
+    var activeGroup: QuadNetGroup?
+
     /// Radio started a TX — inspect URCALL for commands, then rewrite RPT1/RPT2 and forward.
     /// The radio sends DIRECT in RPT1/RPT2 (terminal mode). The reflector needs
     /// proper routing fields to process the stream:
@@ -374,7 +380,18 @@ final class MMDVMBridge: @unchecked Sendable {
         let command = URCALLCommand.parse(rawYourCall)
 
         switch command {
-        case .voice:
+        case .group(let group) where group != activeGroup:
+            isCommandTX = true
+            onError?("🔗 URCALL GROUP command: \(group.name)")
+            onGroupRequest?(group)
+            return
+
+        case .leaveGroup(let group):
+            isCommandTX = true
+            if group == activeGroup { onUnlinkRequest?() }
+            return
+
+        case .voice, .group:
             // Normal traffic — continue to forward below
             isCommandTX = false
 
@@ -406,7 +423,17 @@ final class MMDVMBridge: @unchecked Sendable {
         }
 
         // Normal voice — forward to reflector
-        guard let client = reflectorClient, state == .bridging else { return }
+        guard let client = reflectorClient, state == .bridging else {
+            isCommandTX = true   // drops the voice
+            onNotSent?("Not sent. No reflector or group is connected.")
+            return
+        }
+
+        if let problem = client.problem(myCallsign: header?.myCall ?? "", yourCallsign: rawYourCall) {
+            isCommandTX = true   // drops the voice, and no beep that would say it was sent
+            onNotSent?(problem)
+            return
+        }
 
         // Rewrite RPT1/RPT2 but preserve YOUR exactly as the radio sends it.
         // The radio sends YOUR="       E" (E in position 8) — this is correct

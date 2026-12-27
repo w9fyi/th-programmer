@@ -19,4 +19,10 @@ protocol ReflectorClientProtocol: AnyObject, Sendable {
     func sendVoiceFrame(_ frame: DVFrame)
     func sendHeader(streamID: UInt16, myCallsign: String, yourCallsign: String, rpt1Callsign: String, rpt2Callsign: String)
     func sendRawHeader(streamID: UInt16, headerPayload: Data)
+    /// Why a transmission with these callsigns cannot be sent, worded for the user.
+    func problem(myCallsign: String, yourCallsign: String) -> String?
+}
+
+extension ReflectorClientProtocol {
+    func problem(myCallsign: String, yourCallsign: String) -> String? { nil }
 }

@@ -14,6 +14,12 @@ enum URCALLCommand: Equatable, Sendable {
     /// Unlink from current reflector (e.g. "       U" or "REF001CU").
     case unlink
 
+    /// Join or talk to a QuadNet group (e.g. "DSTAR1  ").
+    case group(QuadNetGroup)
+
+    /// Leave a QuadNet group (e.g. "DSTAR1 T").
+    case leaveGroup(QuadNetGroup)
+
     /// Request reflector info (e.g. "       I").
     case info
 
@@ -52,6 +58,9 @@ enum URCALLCommand: Equatable, Sendable {
                 break
             }
         }
+
+        if let group = QuadNetGroup.joined(by: padded) { return .group(group) }
+        if let group = QuadNetGroup.left(by: padded) { return .leaveGroup(group) }
 
         // Check for link/unlink command: PREFIXnnnML or PREFIXnnnMU
         // Format: 3-char type + 3-digit number + 1-char module + L/U

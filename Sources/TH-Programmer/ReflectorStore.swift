@@ -17,6 +17,8 @@ final class ReflectorStore: ObservableObject {
 
     @Published var connectionState: ReflectorConnectionState = .disconnected
     @Published var connectedReflector: ReflectorTarget?
+    /// The QuadNet group joined, instead of a reflector.
+    @Published private(set) var connectedGroup: QuadNetGroup?
     @Published var heardStations: [HeardStation] = []
     @Published var isPTT: Bool = false
     /// Entered once, in Settings.
@@ -74,8 +76,15 @@ final class ReflectorStore: ObservableObject {
     @Published private(set) var radioName: String?
     @Published private(set) var radioStatus = "No radio connected."
 
+    /// Set while the user is being asked which radio to use.
+    @Published private(set) var radioChoices: RadioChoices?
+    private var radioChoice: CheckedContinuation<TerminalRadioCandidate?, Never>?
+
     /// The reflector used most recently, offered again when typing one.
     @Published private(set) var lastTarget: ReflectorTarget?
+
+    /// What is connected or being connected, such as "REF030 C" or "DSTAR1".
+    var linkName: String? { connectedGroup?.name ?? connectedReflector?.name }
 
     var radioReady: Bool { mmdvmState == .ready || mmdvmState == .bridging }
 
@@ -276,8 +285,8 @@ final class ReflectorStore: ObservableObject {
         Task { await findRadio() }
     }
 
-    /// Connect to whichever radio is in Terminal Mode. Returns true once one
-    /// has answered. The radio's own settings are never changed.
+    /// Connect to the radio in Terminal Mode, asking which one if there are
+    /// several. Returns true once it has answered. The radio's own settings are never changed.
     @discardableResult
     private func findRadio() async -> Bool {
         if radioReady { return true }
@@ -301,12 +310,24 @@ final class ReflectorStore: ObservableObject {
             usb.append((port, await TerminalRadioFinder.ask(port: port)))
         }
         guard !Task.isCancelled else { return false }
-        let plan = TerminalRadioFinder.plan(usb: usb, bluetooth: bluetoothManager.radios,
-                                            lastUsed: UserDefaults.standard.string(forKey: Self.lastRadioKey))
+        let lastUsed = UserDefaults.standard.string(forKey: Self.lastRadioKey)
+        let plan = TerminalRadioFinder.plan(usb: usb, bluetooth: bluetoothManager.radios, lastUsed: lastUsed)
         DiagnosticLog.write("Finding a radio: usb=\(usb) candidates=\(plan.candidates.map(\.name)) problems=\(plan.problems)")
 
         var problems = plan.problems
-        for radio in plan.candidates {
+        var candidates = plan.candidates
+        if let choices = TerminalRadioFinder.choices(candidates, lastUsed: lastUsed) {
+            let chosen = await ask(choices)
+            guard !Task.isCancelled else { return false }
+            guard let chosen else {
+                radioSay("No radio chosen.")
+                return false
+            }
+            // Only the chosen one: never fall back to a radio the user did not pick.
+            candidates = [chosen]
+            problems = []
+        }
+        for radio in candidates {
             radioStatus = "Trying \(radio.name)…"
             let outcome = await tryRadio(radio)
             DiagnosticLog.write("\(radio.name) at \(radio.path): \(outcome)")
@@ -328,6 +349,28 @@ final class ReflectorStore: ObservableObject {
         }
         radioSay(problems.joined(separator: " "))
         return false
+    }
+
+    /// Ask which radio to use. Nil if the user cancels.
+    private func ask(_ choices: RadioChoices) async -> TerminalRadioCandidate? {
+        // The box that asked for a reflector may still be closing, and a
+        // window shows only one sheet at a time.
+        for _ in 0..<30 where NSApp?.windows.contains(where: { $0.attachedSheet != nil }) == true {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard !Task.isCancelled else { return nil }
+        radioStatus = "Choose a radio."
+        return await withCheckedContinuation {
+            radioChoice = $0
+            radioChoices = choices
+        }
+    }
+
+    /// The answer to `radioChoices`. Safe to call again once it is answered.
+    func chooseRadio(_ radio: TerminalRadioCandidate?) {
+        radioChoices = nil
+        radioChoice?.resume(returning: radio)
+        radioChoice = nil
     }
 
     private func tryRadio(_ radio: TerminalRadioCandidate) async -> RadioAttempt.Outcome {
@@ -405,6 +448,17 @@ final class ReflectorStore: ObservableObject {
             }
         }
 
+        bridge.onGroupRequest = { [weak self] group in
+            Task { @MainActor in
+                self?.log("[radio] Group request: \(group.name)")
+                self?.join(group)
+            }
+        }
+
+        bridge.onNotSent = { [weak self] problem in
+            Task { @MainActor in self?.say(problem) }
+        }
+
         bridge.onUnlinkRequest = { [weak self] in
             Task { @MainActor in
                 self?.log("[radio] Unlink request")
@@ -420,7 +474,8 @@ final class ReflectorStore: ObservableObject {
                     let frames = target.map { player.linkedAnnouncement(type: $0.type.rawValue, number: $0.number, module: $0.module) }
                     bridge.playAnnouncement(frames ?? player.unlinkedAnnouncement(), callsign: self.myCallsign)
                 }
-                self.announceAccessibility(target.map { "Connected to \($0.name)" } ?? "Not connected to a reflector")
+                let name = self.connectionState == .connected ? self.linkName : nil
+                self.announceAccessibility(name.map { "Connected to \($0)" } ?? "Not connected to a reflector")
             }
         }
 
@@ -440,6 +495,7 @@ final class ReflectorStore: ObservableObject {
         disconnect()
         dropBridge()
         attempt?.finish(.stopped)
+        chooseRadio(nil)
         radioSay(wasReady ? "Radio disconnected. It stays in Terminal Mode until you change that on the radio." : "Stopped looking for a radio.")
     }
 
@@ -486,6 +542,15 @@ final class ReflectorStore: ObservableObject {
     /// Connect to a reflector from wherever things stand: finds the radio
     /// first if needed, and leaves the current reflector.
     func link(to target: ReflectorTarget) {
+        startLink { $0.connect(to: target) }
+    }
+
+    /// Join a QuadNet group, the same way.
+    func join(_ group: QuadNetGroup) {
+        startLink { $0.connect(to: group) }
+    }
+
+    private func startLink(_ connect: @escaping @MainActor (ReflectorStore) -> Void) {
         linkTask?.cancel()
         linkTask = Task {
             guard !myCallsign.isEmpty else { return say("Enter your callsign in Settings first. Press Command-comma.") }
@@ -498,8 +563,22 @@ final class ReflectorStore: ObservableObject {
                 for _ in 0..<30 where connectionState != .disconnected { try? await Task.sleep(for: .milliseconds(100)) }
             }
             guard !Task.isCancelled else { return }
-            connect(to: target)
+            connect(self)
         }
+    }
+
+    private func connect(to group: QuadNetGroup) {
+        guard connectionState == .disconnected else { return }
+        connectionState = .connecting
+        linkProblem = nil
+        connectedGroup = group
+        connectionLog = []
+
+        let client = QuadNetClient(group: group)
+        reflectorClient = client
+        setupClientCallbacks(client)
+        say("Joining \(group.name). This takes about ten seconds.")
+        client.connect(hostname: IRCDDBClient.quadNetHost, module: "A", callsign: myCallsign, localModule: "B")
     }
 
     private func connect(to target: ReflectorTarget) {
@@ -606,7 +685,7 @@ final class ReflectorStore: ObservableObject {
     }
 
     private func linkEnded() {
-        let name = connectedReflector?.name
+        let name = linkName
         connectionState = .disconnected
         // Say so on the radio too, while the bridge can still send.
         if gatewayMode == .terminalMode, let player = mmdvmBridge?.announcementPlayer {
@@ -614,6 +693,8 @@ final class ReflectorStore: ObservableObject {
             mmdvmBridge?.playAnnouncement(player.unlinkedAnnouncement(), callsign: myCallsign)
         }
         connectedReflector = nil
+        connectedGroup = nil
+        mmdvmBridge?.activeGroup = nil
         currentRXStreamID = nil
         reflectorClient = nil
         appNapActivity = nil   // allow App Nap again
@@ -727,7 +808,7 @@ final class ReflectorStore: ObservableObject {
 
                 switch newState {
                 case .connected:
-                    self.say("Connected to \(self.connectedReflector?.name ?? "the reflector").")
+                    self.say(self.connectedGroup.map { "Joined \($0.menuTitle)." } ?? "Connected to \(self.linkName ?? "the reflector").")
 
                     // Prevent App Nap from throttling voice frame pacing
                     self.appNapActivity = ProcessInfo.processInfo.beginActivity(
@@ -736,6 +817,7 @@ final class ReflectorStore: ObservableObject {
                     )
 
                     if self.gatewayMode == .terminalMode {
+                        self.mmdvmBridge?.activeGroup = self.connectedGroup
                         // Set reflector identity for header RPT1/RPT2 fields
                         if let target = self.connectedReflector {
                             let name = "\(target.type.rawValue)\(String(format: "%03d", target.number))"

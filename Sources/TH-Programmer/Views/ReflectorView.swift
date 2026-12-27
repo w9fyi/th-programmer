@@ -25,6 +25,8 @@ struct ReflectorView: View {
                 Divider()
                 favoritesSection
                 Divider()
+                groupsSection
+                Divider()
                 if reflectorStore.gatewayMode == .software {
                     audioSection
                     Divider()
@@ -84,7 +86,7 @@ struct ReflectorView: View {
                         .buttonStyle(.borderedProminent)
                 }
 
-                Text("Put the radio in Terminal Mode first, in Menu 650. Any radio that is paired or connected by USB is found by itself.")
+                Text("Put the radio in Terminal Mode first, in Menu 650. A radio that is paired or connected by USB is found by itself. If there are several, you choose which one to use.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -118,6 +120,30 @@ struct ReflectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("Favorites", systemImage: "star.fill")
+                .font(.headline)
+        }
+    }
+
+    // MARK: - QuadNet Groups Section
+
+    private var groupsSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Join a group, then transmit with TO set to CQCQCQ, as for a reflector. Joining shows your callsign and internet address on QuadNet, and everyone in the group hears you.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(QuadNetGroup.all) { group in
+                    if group == reflectorStore.connectedGroup {
+                        Button("Leave \(group.menuTitle)") { reflectorStore.disconnect() }
+                    } else {
+                        Button("Join \(group.menuTitle)") { reflectorStore.join(group) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("QuadNet Groups", systemImage: "person.3")
                 .font(.headline)
         }
     }

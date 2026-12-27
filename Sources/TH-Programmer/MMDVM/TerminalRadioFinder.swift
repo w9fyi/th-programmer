@@ -23,6 +23,18 @@ struct TerminalRadioCandidate: Equatable, Sendable {
     }
 }
 
+/// More than one radio could be used: the user decides.
+struct RadioChoices: Equatable, Sendable {
+    let radios: [TerminalRadioCandidate]
+    let usual: TerminalRadioCandidate
+
+    func title(of radio: TerminalRadioCandidate) -> String {
+        guard radio.isBluetooth else { return radio.name.hasPrefix("the ") ? "Radio on USB" : radio.name }
+        let twins = radios.filter { $0.name == radio.name }.count > 1
+        return radio.name + (twins ? " (\(radio.path.suffix(5)))" : "") + ", Bluetooth"
+    }
+}
+
 enum TerminalRadioFinder {
 
     enum USBAnswer: Equatable, Sendable {
@@ -88,6 +100,17 @@ enum TerminalRadioFinder {
             plan.problems.append("No radio found. Pair one with this Mac by Bluetooth, or connect it by USB.")
         }
         return plan
+    }
+
+    // MARK: - Choosing between radios
+
+    /// The radios in a fixed order, so that each keeps its number from one time
+    /// to the next, and the one that Return picks: the last used, if it is there.
+    static func choices(_ candidates: [TerminalRadioCandidate], lastUsed: String?) -> RadioChoices? {
+        guard candidates.count > 1, let first = candidates.first else { return nil }
+        let sorted = candidates.sorted { ($0.name.lowercased(), $0.path) < ($1.name.lowercased(), $1.path) }
+        let usual = candidates.first { $0.path == lastUsed } ?? first
+        return RadioChoices(radios: sorted, usual: usual)
     }
 
     /// What to tell the user when a radio could be reached but its modem said nothing.

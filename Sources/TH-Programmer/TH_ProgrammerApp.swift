@@ -38,15 +38,22 @@ struct TH_ProgrammerApp: App {
             }
 
             CommandMenu("Reflector") {
-                Button("Connect to Reflector…") { reflectorStore.showConnect = true }
+                Button("Connect to Reflector or Group…") { reflectorStore.showConnect = true }
                     .keyboardShortcut("k")
 
-                Button("Disconnect from Reflector") { reflectorStore.disconnect() }
+                Button(reflectorStore.connectedGroup.map { "Leave \($0.name)" } ?? "Disconnect from Reflector") { reflectorStore.disconnect() }
                     .keyboardShortcut("d")
                     .disabled(reflectorStore.connectionState == .disconnected)
 
                 Button("Browse Reflectors…") { reflectorStore.showDirectory = true }
                     .keyboardShortcut("b")
+
+                Menu("Join QuadNet Group") {
+                    ForEach(QuadNetGroup.all) { group in
+                        Button(group.menuTitle) { reflectorStore.join(group) }
+                            .disabled(group == reflectorStore.connectedGroup)
+                    }
+                }
 
                 Divider()
 
