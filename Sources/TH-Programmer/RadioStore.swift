@@ -641,6 +641,9 @@ final class RadioStore: ObservableObject {
             let onProgress: @Sendable (CloneProgress) -> Void = { [weak self] p in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
+                    if p.message == THD75Connection.reconnectingMessage, self.progress?.message != p.message {
+                        self.announceAccessibility("The Bluetooth connection dropped. Reconnecting. Leave the radio on.")
+                    }
                     self.progress = p
                     let milestone = Int(p.fraction * 4)
                     if milestone > self.progressMilestone && milestone > 0 {

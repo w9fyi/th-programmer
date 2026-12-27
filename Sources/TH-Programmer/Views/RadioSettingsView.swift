@@ -60,10 +60,14 @@ struct RadioSettingsForm: View {
             cwSection
             displaySection
             audioSection
+            equalizerSection
             powerBluetoothSection
             pfKeysSection
             lockSection
             unitsSection
+            gpsSection
+            trackLogSection
+            groupSection
             interfaceSection
             pcInterfaceSection
             txPowerSection
@@ -115,6 +119,9 @@ struct RadioSettingsForm: View {
                 Text("Internal").tag(UInt8(1))
             }
             .accessibilityLabel("Bar antenna selection")
+            SettingPicker("CALL Key", selection: $settings.callKey,
+                          options: RadioSettings.callKeyOptions,
+                          label: "What the CALL key does")
             Toggle("1750 Hz TX Hold", isOn: $settings.toneBurstHold)
             Toggle("QSO Log", isOn: $settings.qsoLog)
 
@@ -135,6 +142,12 @@ struct RadioSettingsForm: View {
             SettingPicker("Resume (Digital)", selection: $settings.scanResumeDigital,
                           options: RadioSettings.scanResumeOptions,
                           label: "Digital scan resume method")
+
+            SettingStepper("Time Restart", value: $settings.scanTimeRestart, in: 1...10, unit: "second",
+                           label: "Time restart, how long a scan stays on a signal when it resumes by time")
+
+            SettingStepper("Carrier Restart", value: $settings.scanCarrierRestart, in: 1...10, unit: "second",
+                           label: "Carrier restart, how long a scan waits after a signal ends when it resumes by carrier")
 
             Toggle("Priority Scan", isOn: $settings.priorityScan)
 
@@ -202,6 +215,9 @@ struct RadioSettingsForm: View {
             SettingPicker("Backlight", selection: $settings.displayBacklight,
                           options: RadioSettings.backlightOptions,
                           label: "Display backlight mode")
+
+            SettingStepper("Backlight Timer", value: $settings.displayBacklightTimer, in: 3...60, unit: "second",
+                           label: "Backlight timer, how long the backlight stays on")
 
             SettingPicker("Brightness", selection: $settings.displayBrightness,
                           options: RadioSettings.brightnessOptions,
@@ -283,6 +299,77 @@ struct RadioSettingsForm: View {
         }
     }
 
+    // MARK: - Equalizer
+
+    private var equalizerSection: some View {
+        Section("Equalizer") {
+            Toggle("RX Equalizer", isOn: $settings.rxEqualizer)
+                .accessibilityLabel("Receive equalizer")
+            ForEach(0..<5) { i in
+                let band = RadioSettings.equalizerBands[i]
+                SettingPicker("RX \(band)", selection: $settings.rxEqualizerLevels[i],
+                              options: RadioSettings.rxEqualizerOptions, label: "Receive equalizer level at \(band)")
+            }
+            Toggle("TX Equalizer (FM, NFM)", isOn: $settings.txEqualizerFM)
+                .accessibilityLabel("Transmit equalizer for FM and narrow FM")
+            Toggle("TX Equalizer (DV)", isOn: $settings.txEqualizerDV)
+                .accessibilityLabel("Transmit equalizer for DV")
+            ForEach(0..<4) { i in
+                let band = RadioSettings.equalizerBands[i]
+                SettingPicker("TX \(band)", selection: $settings.txEqualizerLevels[i],
+                              options: RadioSettings.txEqualizerOptions, label: "Transmit equalizer level at \(band)")
+            }
+        }
+    }
+
+    // MARK: - GPS
+
+    private var gpsSection: some View {
+        Section("GPS") {
+            Toggle("Built-in GPS", isOn: $settings.gpsEnabled)
+            SettingPicker("Position Ambiguity", selection: $settings.positionAmbiguity,
+                          options: RadioSettings.positionAmbiguityOptions,
+                          label: "Position ambiguity, how many digits of your position are left out")
+            SettingPicker("Operating Mode", selection: $settings.gpsOperatingMode,
+                          options: RadioSettings.gpsOperatingModeOptions, label: "GPS operating mode")
+            SettingPicker("GPS Battery Saver", selection: $settings.gpsBatterySaver,
+                          options: RadioSettings.gpsBatterySaverOptions, label: "GPS battery saver time")
+            Toggle("GPS PC Output", isOn: $settings.gpsPCOutput)
+                .accessibilityLabel("GPS PC output, sends GPS data to the computer")
+            ForEach(Array(RadioSettings.gpsOutputSentenceNames.enumerated()), id: \.offset) { bit, name in
+                Toggle("PC Output \(name)", isOn: $settings.gpsOutputSentences[bit: bit])
+                    .accessibilityLabel("Send \(name) to the computer")
+            }
+        }
+    }
+
+    private var trackLogSection: some View {
+        Section("Track Log") {
+            Toggle("Track Log", isOn: $settings.trackLog)
+            SettingPicker("Record Method", selection: $settings.trackLogMethod,
+                          options: RadioSettings.trackLogMethodOptions, label: "Track log record method")
+            SettingNumberField("Interval (sec)", value: $settings.trackLogInterval, in: 2...1800,
+                               label: "Track log interval in seconds")
+            SettingNumberField("Distance", value: $settings.trackLogDistance, in: 1...999, decimals: 2,
+                               label: "Track log distance, in the unit chosen under Units, Speed")
+        }
+    }
+
+    // MARK: - Memory groups
+
+    private var groupSection: some View {
+        Section("Memory Groups") {
+            ForEach(0..<GROUP_COUNT, id: \.self) { i in
+                SettingTextField("Group \(i) Name", text: $settings.groupNames[i], maxLength: NAME_LENGTH,
+                                 label: "Name of memory group \(i), up to \(NAME_LENGTH) characters")
+                Toggle("Group \(i) in Group Link", isOn: Binding(
+                    get: { settings.isGroupLinked(i) },
+                    set: { settings.setGroup(i, linked: $0) }))
+                    .accessibilityLabel("Group \(i) in group link, scans it together with the other linked groups")
+            }
+        }
+    }
+
     // MARK: - Power / Bluetooth
 
     private var powerBluetoothSection: some View {
@@ -300,6 +387,9 @@ struct RadioSettingsForm: View {
 
             Toggle("Bluetooth Auto-Connect", isOn: $settings.btAutoConnect)
                 .disabled(!settings.btEnabled)
+
+            SettingTextField("Bluetooth Name", text: $settings.bluetoothName, maxLength: 19,
+                             label: "The radio's Bluetooth name, up to 19 characters")
 
             SettingPicker("Battery Charging", selection: $settings.batteryCharging,
                           options: RadioSettings.battChargingOptions,
@@ -336,6 +426,10 @@ struct RadioSettingsForm: View {
 
     private var lockSection: some View {
         Section("Lock") {
+            Toggle("Key Lock Locks Keys", isOn: $settings.keyLockKeys)
+                .accessibilityLabel("Key lock type, key lock")
+            Toggle("Key Lock Locks Frequency", isOn: $settings.keyLockFrequency)
+                .accessibilityLabel("Key lock type, frequency lock")
             Toggle("DTMF Lock", isOn: $settings.dtmfLock)
             Toggle("Mic Lock", isOn: $settings.micLock)
             Toggle("Volume Lock", isOn: $settings.volumeLock)
@@ -380,7 +474,16 @@ struct RadioSettingsForm: View {
                           options: RadioSettings.callsignReadoutOptions,
                           label: "How alphabetic characters in callsigns are spoken by voice guidance")
 
+            SettingPicker("Time Zone", selection: $settings.timeZone,
+                          options: RadioSettings.timeZoneOptions, label: "Time zone")
+
+            SettingTextField("Secret Access Code", text: $settings.secretAccessCode, maxLength: 3, rule: .digits,
+                             label: "Secret access code for remote control, three digits")
+
             Toggle("FM Radio", isOn: $settings.fmRadioEnabled)
+
+            SettingStepper("FM Radio Auto Mute Return", value: $settings.fmRadioAutoMute, in: 1...10, unit: "second",
+                           label: "FM radio auto mute return time, how long until FM radio sound comes back after a signal")
         }
     }
 
@@ -407,6 +510,10 @@ struct RadioSettingsForm: View {
             SettingPicker("DV/DR Interface", selection: $settings.dvDrInterface,
                           options: RadioSettings.usbBtInterfaceOptions,
                           label: "D-STAR DV and DR data interface, USB or Bluetooth")
+
+            SettingPicker("DV Gateway Interface", selection: $settings.dvGatewayInterface,
+                          options: RadioSettings.usbBtInterfaceOptions,
+                          label: "DV Gateway interface, used by Terminal Mode, USB or Bluetooth")
         }
     }
 

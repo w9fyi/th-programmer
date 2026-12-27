@@ -26,6 +26,13 @@ struct APRSSettingsView: View {
                             pathSection
                             statusSection
                             dataSection
+                            if canEditNewerMenus {
+                                APRSMenuSections(settings: $settings)
+                            } else {
+                                Section("More APRS Menus") {
+                                    Text("Menus 516 to 595 can be edited for a TH-D75 only. They have not been checked on a TH-D74.")
+                                }
+                            }
                         }
                     }
                     .formStyle(.grouped)
@@ -52,6 +59,9 @@ struct APRSSettingsView: View {
         .onAppear { loadSettings(from: store.memoryMap) }
         .onReceive(store.$memoryMap) { loadSettings(from: $0) }
     }
+
+    /// These places were only checked for the TH-D75.
+    private var canEditNewerMenus: Bool { store.memoryMap?.handheld != .d74 }
 
     // MARK: - Live CAT APRS Controls
 
@@ -234,6 +244,20 @@ struct APRSSettingsView: View {
                 Stepper("Total Hops: \(settings.pathTotalHops)",
                         value: $settings.pathTotalHops, in: 0...7)
                     .accessibilityLabel("Total path hops, \(settings.pathTotalHops)")
+            } else if !canEditNewerMenus {
+                Text("The details of this path can be edited for a TH-D75 only.")
+            } else if settings.pathType == 1 {
+                Toggle("RELAY", isOn: $settings.pathRelay)
+                    .accessibilityLabel("Include RELAY in the path")
+                SettingPicker("Total Hops", selection: $settings.pathRelayHops,
+                              options: APRSSettings.hopOptions, label: "Total hops of the Relay path")
+            } else if settings.pathType == 2 {
+                SettingTextField("Region (ABBR)", text: $settings.pathRegionName, maxLength: 5, rule: .code(extra: ""),
+                                 label: "Region abbreviation, up to 5 characters")
+                SettingPicker("Total Hops", selection: $settings.pathRegionHops,
+                              options: APRSSettings.hopOptions, label: "Total hops of the Region path")
+            } else {
+                Text("Enter the text of this path on the radio, in Menu 504.")
             }
         }
     }
@@ -281,6 +305,13 @@ struct APRSSettingsView: View {
             SettingPicker("DCD Sense", selection: $settings.dcdSense,
                           options: APRSSettings.dcdSenseOptions,
                           label: "Data carrier detect sense mode, controls when the radio transmits")
+
+            Toggle("Lock Frequency", isOn: $settings.aprsLockFreq)
+                .accessibilityLabel("APRS lock, frequency")
+            Toggle("Lock PTT", isOn: $settings.aprsLockPTT)
+                .accessibilityLabel("APRS lock, PTT")
+            Toggle("Lock APRS Key", isOn: $settings.aprsLockKey)
+                .accessibilityLabel("APRS lock, APRS key")
         }
     }
 
@@ -315,9 +346,7 @@ struct APRSSettingsView: View {
             .accessibilityLabel("APRS symbol table, primary slash or alternate backslash")
             .frame(width: 160)
 
-            Stepper("Code: \(String(UnicodeScalar(settings.symbolCode)))",
-                    value: $settings.symbolCode, in: 33...126)
-                .accessibilityLabel("APRS symbol code character, \(String(UnicodeScalar(settings.symbolCode)))")
+            SymbolCodeStepper(code: $settings.symbolCode, label: "APRS symbol code character")
         }
     }
 

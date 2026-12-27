@@ -93,6 +93,11 @@ final class THD75Connection: @unchecked Sendable {
         }
     }
 
+    init(port: any RadioByteStream) {
+        self.portPath = "test"
+        self.port = port
+    }
+
     nonisolated deinit {}
 
     // MARK: - Open / Close
@@ -395,18 +400,75 @@ final class THD75Connection: @unchecked Sendable {
 
     // MARK: - Upload
 
-    /// Upload a memory image to the radio.
-    /// Calls `progress` periodically. Runs synchronously — call from a background thread.
-    func upload(_ map: MemoryMap, progress: ((CloneProgress) -> Void)? = nil) throws {
-        let total = Self.protoBlocks
+    /// Blocks the radio has confirmed, counted from the start of the image.
+    private(set) var blocksWritten = 0
 
-        for block in 0..<total {
+    /// Upload a memory image to the radio, or the rest of one from `first` on.
+    /// Calls `progress` periodically. Runs synchronously — call from a background thread.
+    func upload(_ map: MemoryMap, from first: Int = 0, progress: ((CloneProgress) -> Void)? = nil) throws {
+        let total = Self.protoBlocks
+        blocksWritten = first
+
+        for block in first..<total {
             try writeBlock(block, map: map.raw)
+            blocksWritten = block + 1
             progress?(CloneProgress(message: "Writing to radio", current: block + 1, total: total))
         }
 
         try port.write(Data([UInt8(ascii: "E")]))
     }
+
+    static let reconnectingMessage = "The Bluetooth connection dropped. Reconnecting to carry on"
+
+    /// Upload a whole image, and carry on after a Bluetooth drop.
+    ///
+    /// Now and then a TH-D75 stops answering partway through an upload over
+    /// Bluetooth, and closes the connection about 5 seconds later. The block
+    /// is not sent again on the same connection: if the radio is still waiting
+    /// for part of it, the repeat would be taken as that part. Once the radio
+    /// is back, the upload goes on from the block it did not confirm.
+    ///
+    /// - Parameters:
+    ///   - connect: makes a new, unopened connection for each try.
+    ///   - patience: how long to wait for the radio to come back after a drop.
+    static func upload(
+        _ map: MemoryMap, maxDrops: Int = 3, patience: TimeInterval = 90, pause: TimeInterval = 5,
+        connect: () -> THD75Connection, progress: ((CloneProgress) -> Void)? = nil
+    ) throws {
+        var next = 0
+        var drops = 0
+        var giveUp = Date.distantFuture
+        while true {
+            let conn = connect()
+            defer { conn.close() }
+            var isOpen = false
+            do {
+                try conn.open()
+                isOpen = true
+                try conn.upload(map, from: next, progress: progress)
+                if drops > 0 { THD75Log.note("upload finished after \(drops) drop(s)") }
+                return
+            } catch {
+                if drops == 0 && !isOpen { throw error }          // nothing was sent
+                if case RadioIdentityError.wrongRadio = error { throw error }
+                if isOpen {
+                    drops += 1
+                    next = conn.blocksWritten
+                    giveUp = Date().addingTimeInterval(patience)
+                    THD75Log.note("drop \(drops) at block \(next): \(error)")
+                }
+                guard conn.isBluetooth, drops <= maxDrops, Date() < giveUp else {
+                    throw CloneError.uploadStopped(bluetooth: conn.isBluetooth)
+                }
+                conn.disconnect()
+                progress?(CloneProgress(message: reconnectingMessage, current: next, total: protoBlocks))
+                Thread.sleep(forTimeInterval: pause)
+            }
+        }
+    }
+
+    /// Close the Bluetooth channel too, so the next connection starts afresh.
+    private func disconnect() { (port as? BluetoothLinkStream)?.disconnect() }
 
     // MARK: - Block Read
 
@@ -474,17 +536,27 @@ final class THD75Connection: @unchecked Sendable {
         var packet = Data([0x57, UInt8((block >> 8) & 0xFF), UInt8(block & 0xFF), 0x00, 0x00])
         packet.append(contentsOf: slice)
         if verbose { THD75Log.log("TX W[\(block)]", packet.prefix(21)) }  // header + first 16 bytes
+        let start = Date()
         try port.write(packet)
+        let sent = Date()
 
-        // Receive ACK (retry up to 10 times)
-        var ack: UInt8 = 0
+        // Receive ACK (retry up to 10 times), unless the connection closes.
+        var heard = Data()
+        var closed = false
         for _ in 0..<10 {
-            let b = try? port.read(count: 1, timeout: 2.0)
-            ack = b?[0] ?? 0
-            if ack == 0x06 { break }
+            do {
+                heard += try port.read(count: 1, timeout: 2.0)
+            } catch SerialError.portDied {
+                closed = true
+                break
+            } catch {}
+            if heard.last == 0x06 { break }
         }
-        if ack != 0x06 {
-            THD75Log.note("bad ACK block \(block): \(String(format: "%02X", ack))")
+        if heard.last != 0x06 {
+            THD75Log.note(String(format: "no ACK for block %d: sending took %.3f s, then %.1f s of waiting, %@", block,
+                                 sent.timeIntervalSince(start), Date().timeIntervalSince(sent),
+                                 closed ? "connection closed" : "connection still open"))
+            THD75Log.log("heard instead", heard)
             throw CloneError.noACK(block)
         }
         if verbose { THD75Log.note("write block \(block) OK") }
@@ -580,16 +652,9 @@ extension THD75Connection {
     ) async throws {
         return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
-                let conn = THD75Connection(portPath: portPath)
-                do {
-                    try conn.open()
-                    try conn.upload(map, progress: onProgress)
-                    conn.close()
-                    cont.resume(returning: ())
-                } catch {
-                    conn.close()
-                    cont.resume(throwing: error)
-                }
+                cont.resume(with: Result {
+                    try upload(map, connect: { THD75Connection(portPath: portPath) }, progress: onProgress)
+                })
             }
         }
     }
@@ -604,6 +669,7 @@ enum CloneError: Error, LocalizedError {
     case noACK(Int)
     case shortBlock(Int, Int)
     case imageSizeMismatch(Int, Int)
+    case uploadStopped(bluetooth: Bool)
 
     var errorDescription: String? {
         switch self {
@@ -614,11 +680,15 @@ enum CloneError: Error, LocalizedError {
         case .blockMismatch(let expected, let got):
             return "Block number mismatch: expected \(expected), got \(got)"
         case .noACK(let block):
-            return "No ACK for block \(block)"
+            return "The radio stopped answering at block \(block)"
         case .shortBlock(let block, let count):
             return "Block \(block) has only \(count) bytes (expected 256)"
         case .imageSizeMismatch(let got, let want):
             return "Image size mismatch: got \(got) bytes, expected \(want)"
+        case .uploadStopped(let bluetooth):
+            return (bluetooth ? "The Bluetooth connection to the radio dropped, and the upload could not be finished. "
+                              : "The radio stopped answering, so the upload could not be finished. ")
+                + "Only part of the file was sent. Turn the radio off and on, then upload again. Uploading again is safe."
         }
     }
 }

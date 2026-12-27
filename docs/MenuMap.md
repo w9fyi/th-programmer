@@ -1,12 +1,12 @@
 # Menu Map
 
-Which radio menus TH-Programmer can edit, checked on 26 December 2026. Menu numbers and names come from Kenwood's manuals.
+Which radio menus TH-Programmer can edit, checked on 26 December 2026 and updated on 27 December 2026. Menu numbers and names come from Kenwood's manuals.
 
 ## Summary
 
-- **TH-D75:** 217 menus, of which 193 hold a setting. 103 have a working control, 4 work in part, 16 are stored correctly but have no control, and 70 are missing.
+- **TH-D75:** 217 menus, of which 193 hold a setting. 179 have a control, 5 work in part, and 9 are missing. The notes further down say what was tried on a radio.
 - **TM-D750:** 249 menus, of which 217 hold a setting. 3 can be edited, at least in part.
-- **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places.
+- **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
 ## Settings Bugs Fixed on 26 December 2026
 
@@ -22,9 +22,14 @@ Saving now changes only the settings that were edited. On a copy of a real TH-D7
 
 - The app's code was compared with Kenwood's menu lists.
 - Its storage locations were compared with a public map of the TH-D75's settings, in the swiftraccoon/kenwood project on GitHub, and with one real TH-D75 file.
-- On 27 December 2026, 916 Voice Guidance was checked on a TH-D75: the radio showed Auto1, as the app did. 136 Auto Weather Scan offered the same choices as the app, but the app stored 60 minutes as 4, which the radio showed as Off. Set on the radio, it is 3, and the app now uses that. A whole upload over Bluetooth also worked. Nothing else was tried on a radio. "Working" means the location and the choices match, not that each one was tried.
+- On 27 December 2026, 916 Voice Guidance was checked on a TH-D75: the radio showed Auto1, as the app did. 136 Auto Weather Scan offered the same choices as the app, but the app stored 60 minutes as 4, which the radio showed as Off. Set on the radio, it is 3, and the app now uses that. A whole upload over Bluetooth also worked. "Working" means the location and the choices match, not that each one was tried.
+- The menus added on 27 December 2026 were tried the same day on a TH-D75 with Kenwood's own firmware 1.03. A test file that changed nearly all of them, 604 bytes in all, was uploaded over Bluetooth and downloaded again. The radio kept every change, and nothing else in its memory changed. Uploading the original file then brought back every original setting.
+- Eight of those menus were also read out on the radio, and all eight matched the app: 412 Distance, 570 Mine, 573 Entire Display, 574 30 seconds, 586 NOID, 592 RX Only, 640 Related to DSQ, and the time zone in 950. The other names have not been compared with the radio.
+- With 403 set to GPS Receiver, the APRS menus could not be reached on the radio until 403 was set back to Normal.
+- Three of ten uploads over Bluetooth stopped that day with "No ACK for block", each time because the radio stopped answering. None of twelve downloads did. The cause is not known. The app now reconnects and carries on. In five more uploads the radio stopped answering once, and the app finished that upload by itself.
+- The checks of 916 and 136 were made on OpenD74, which is based on Kenwood's firmware 1.03. They have not been repeated on Kenwood's own firmware.
 
-The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. None of its code was copied. It was used to check where the settings are stored, and which number stands for each choice. Ask before using more of it.
+The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. None of its code was copied. It was used to learn where the settings are stored, and which number stands for each choice. On 27 December 2026 this was also done for 61 menus the app did not have yet. Our thanks go to that project.
 
 ## TH-D75
 
@@ -42,10 +47,13 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 122 AM High Cut
 - 130 Resume
 - 131 Resume (Digital)
+- 132 Time Restart
+- 133 Carrier Restart
 - 134 Priority Scan
 - 135 Scan Auto Backlight
 - 136 Auto Weather Scan
 - 141 Auto Offset
+- 142 CALL Key
 - 143 1750Hz TX Hold
 - 150 VOX
 - 151 Gain
@@ -59,149 +67,12 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 180 QSO Log
 - 181 LED Control
 - 200 Memory Channel List
+- 201 Group Name
 - 202 Recall Method
+- 203 Group Link
 - 204 CALL Ch List
 - 302 Recording Band
 - 311 TX Monitor
-- 500 My Callsign (APRS)
-- 501 Icon
-- 502 Position Comment
-- 503 Status Text
-- 505 Data Speed
-- 506 Data Band
-- 507 DCD Sense
-- 508 TX Delay
-- 510 Method
-- 511 Initial Interval
-- 512 Decay Algorithm
-- 513 Prop. Pathing
-- 514 Speed
-- 515 Altitude
-- 530 Low/High Speed
-- 531 Slow Rate
-- 532 Fast Rate
-- 533 Turn Angle
-- 534 Turn Slope
-- 535 Turn Time
-- 612 Direct Reply
-- 613 Auto Reply Timing
-- 614 Data TX End Timing
-- 615 EMR Volume Level
-- 616 RX AFC
-- 617 FM Auto Det. on DV
-- 618 Data Frame Output
-- 620 Select Type
-- 621 Digital Code
-- 700 FM Radio Mode
-- 900 Backlight Control
-- 902 LCD Brightness
-- 903 Power-on Message
-- 904 Single Band Display
-- 905 Meter Type
-- 906 Background Color
-- 907 Info. Backlight
-- 910 Balance
-- 914 Beep
-- 915 Beep Volume
-- 916 Voice Guidance
-- 917 Voice Guidance Vol.
-- 918 VoiceGuidanceSpeed
-- 919 Callsign Readout
-- 91A USB Audio Out. Lvl.
-- 920 Battery Saver
-- 921 APO: Auto Power Off
-- 923 Charging
-- 930 Bluetooth
-- 936 Auto Connect
-- 940 PF1 Key
-- 941 PF2 Key
-- 942 PF1 (Mic)
-- 943 PF2 (Mic)
-- 944 PF3 (Mic)
-- 945 Cursor Shift
-- 961 DTMF Keys Lock
-- 962 Mic Keys Lock
-- 963 Volume Lock
-- 970 Speed, Distance
-- 971 Altitude, Rain
-- 972 Temperature
-- 973 Latitude, Longitude
-- 974 Grid Square Format
-- 980 USB Function
-- 981 PC Output (GPS)
-- 982 PC Output (APRS)
-- 983 KISS
-- 984 DV/DR
-- 990 Language
-
-### Work in Part
-
-- 230 Hotspot List: the app reads the hotspot list, but cannot change it
-- 401 My Position: the source can be chosen in the live controls only, and the stored positions cannot be edited
-- 504 Packet Path: type, WIDE1-1 and hops only; not RELAY, ABBR or the custom path
-- 610 My Callsign (D-STAR): the first of the radio's own callsigns only
-
-### RPT1 and RPT2 on the D-STAR Tab
-
-These fields are not menus. They change the frequency in use on each band.
-
-On 27 December 2026 they were tested on a TH-D75 whose A band was in DR mode, using its hotspot. RPT1 was changed in both places where the image holds it, at 0x0317 and 0x06A7, and uploaded. Both had the hotspot's own RPT1 back in the next download. So in DR mode RPT1 follows the chosen repeater or hotspot, and cannot be set here.
-
-The same test was then run with the A band in VFO mode on DV, at 446.1 MHz. RPT1 was set to TESTA at 0x0317, the working copy the app writes, and to TESTB at 0x0477, the copy saved for that frequency range. The next download had TESTA in both. So on DV the change is kept, and the app writes the right place.
-
-The app now reads the mode from each band's record, and locks the two fields when that band is in DR mode.
-
-The other cases were tested the same way:
-
-- **A band on DV, RPT2:** kept.
-- **B band on DV, RPT1 and RPT2:** both kept.
-- **B band on a memory channel, RPT1:** not kept. The channel's own callsigns came back.
-- **RPT1 stored in a memory channel:** kept in the channel.
-
-So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
-
-### Stored Correctly, but No Control
-
-- 132 Time Restart
-- 133 Carrier Restart
-- 142 CALL Key
-- 509 APRS Lock
-- 611 TX Message
-- 630 GPS Info. in Frame
-- 631 GPS Sentence
-- 632 Auto TX
-- 640 Display Method
-- 641 Single Display Size
-- 642 Dual Display Size
-- 643 Display Hold Time
-- 644 Callsign Announce
-- 645 Standby Beep
-- 701 Auto Mute RET. Time
-- 901 Backlight Timer
-
-### Missing
-
-#### 100s: transmit and receive
-
-- 100 Programmable VFO
-- 103 FM Narrow
-- 140 Offset Frequency
-- 163 DTMF Memory
-- 164 EchoLink Memory
-
-#### 200s: memory
-
-- 201 Group Name
-- 203 Group Link
-- 210 Repeater List
-- 220 Callsign List
-
-#### 300s: audio files
-
-- 312 Digital Auto Reply
-
-#### 400s: GPS
-
 - 400 Built-in GPS
 - 402 Position Ambiguity
 - 403 Operating Mode
@@ -212,14 +83,31 @@ So the app locks the two fields when a band is in DR mode or on a memory channel
 - 412 Record Method
 - 413 Interval
 - 414 Distance
-
-#### 500s: APRS
-
-- 516 Object
+- 500 My Callsign (APRS)
+- 501 Icon
+- 502 Position Comment
+- 503 Status Text
+- 505 Data Speed
+- 506 Data Band
+- 507 DCD Sense
+- 508 TX Delay
+- 509 APRS Lock
+- 510 Method
+- 511 Initial Interval
+- 512 Decay Algorithm
+- 513 Prop. Pathing
+- 514 Speed
+- 515 Altitude
 - 520 QSY Info. in Status
 - 521 Tone/Narrow
 - 522 Shift/Offset
 - 523 QSY Limit Distance
+- 530 Low/High Speed
+- 531 Slow Rate
+- 532 Fast Rate
+- 533 Turn Angle
+- 534 Turn Slope
+- 535 Turn Time
 - 540 Waypoint Format
 - 541 Waypoint Name Length
 - 542 Waypoint Output
@@ -251,29 +139,120 @@ So the app locks the two fields when a band is in DR mode or on a memory channel
 - 593 VA Frequency
 - 594 Message Group Code
 - 595 Bulletin Group Code
-
-#### 600s: D-STAR
-
+- 611 TX Message
+- 612 Direct Reply
+- 613 Auto Reply Timing
+- 614 Data TX End Timing
+- 615 EMR Volume Level
+- 616 RX AFC
+- 617 FM Auto Det. on DV
+- 618 Data Frame Output
+- 620 Select Type
+- 621 Digital Code
+- 630 GPS Info. in Frame
+- 631 GPS Sentence
+- 632 Auto TX
+- 640 Display Method
+- 641 Single Display Size
+- 642 Dual Display Size
+- 643 Display Hold Time
+- 644 Callsign Announce
+- 645 Standby Beep
 - 650 DV Gateway Mode
 - 651 My Callsign (DV Gateway)
 - 652 RPT1
 - 653 RPT2
 - 654 Device Information
-
-#### 700s: FM radio
-
-- 710 FM Radio List
-
-#### 900s: configuration
-
+- 700 FM Radio Mode
+- 701 Auto Mute RET. Time
+- 900 Backlight Control
+- 901 Backlight Timer
+- 902 LCD Brightness
+- 903 Power-on Message
+- 904 Single Band Display
+- 905 Meter Type
+- 906 Background Color
+- 907 Info. Backlight
+- 910 Balance
 - 911 TX/RX EQ
 - 912 TX EQ Level
 - 913 RX EQ Level
+- 914 Beep
+- 915 Beep Volume
+- 916 Voice Guidance
+- 917 Voice Guidance Vol.
+- 918 VoiceGuidanceSpeed
+- 919 Callsign Readout
+- 91A USB Audio Out. Lvl.
+- 920 Battery Saver
+- 921 APO: Auto Power Off
+- 923 Charging
+- 930 Bluetooth
 - 935 Device Information
+- 936 Auto Connect
+- 940 PF1 Key
+- 941 PF2 Key
+- 942 PF1 (Mic)
+- 943 PF2 (Mic)
+- 944 PF3 (Mic)
+- 945 Cursor Shift
 - 946 Secret Access Code
-- 950 Date and Time
+- 950 Date and Time: the time zone; the date and time are not part of the file
 - 960 Keys Lock Type
+- 961 DTMF Keys Lock
+- 962 Mic Keys Lock
+- 963 Volume Lock
+- 970 Speed, Distance
+- 971 Altitude, Rain
+- 972 Temperature
+- 973 Latitude, Longitude
+- 974 Grid Square Format
+- 980 USB Function
+- 981 PC Output (GPS)
+- 982 PC Output (APRS)
+- 983 KISS
+- 984 DV/DR
 - 985 DV Gateway
+- 990 Language
+
+### Work in Part
+
+- 230 Hotspot List: the app reads the hotspot list, but cannot change it
+- 401 My Position: the source can be chosen in the live controls only, and the stored positions cannot be edited
+- 504 Packet Path: everything but the text of the Others paths
+- 516 Object: everything but the position, which has to be set on the radio
+- 610 My Callsign (D-STAR): the first of the radio's own callsigns only
+
+### RPT1 and RPT2 on the D-STAR Tab
+
+These fields are not menus. They change the frequency in use on each band.
+
+On 27 December 2026 they were tested on a TH-D75 whose A band was in DR mode, using its hotspot. RPT1 was changed in both places where the image holds it, at 0x0317 and 0x06A7, and uploaded. Both had the hotspot's own RPT1 back in the next download. So in DR mode RPT1 follows the chosen repeater or hotspot, and cannot be set here.
+
+The same test was then run with the A band in VFO mode on DV, at 446.1 MHz. RPT1 was set to TESTA at 0x0317, the working copy the app writes, and to TESTB at 0x0477, the copy saved for that frequency range. The next download had TESTA in both. So on DV the change is kept, and the app writes the right place.
+
+The app now reads the mode from each band's record, and locks the two fields when that band is in DR mode.
+
+The other cases were tested the same way:
+
+- **A band on DV, RPT2:** kept.
+- **B band on DV, RPT1 and RPT2:** both kept.
+- **B band on a memory channel, RPT1:** not kept. The channel's own callsigns came back.
+- **RPT1 stored in a memory channel:** kept in the channel.
+
+So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
+
+### Missing
+
+- 100 Programmable VFO: the likely place was found, but not proven
+- 103 FM Narrow: place not known
+- 140 Offset Frequency: place not known
+- 163 DTMF Memory: place not known
+- 164 EchoLink Memory: place not known
+- 210 Repeater List: the list lies beyond the part of the memory the app downloads
+- 220 Callsign List: the list lies beyond the part of the memory the app downloads
+- 312 Digital Auto Reply: place not known, and it picks a voice file on the radio
+- 710 FM Radio List: place not known
 
 ### Not Settings
 

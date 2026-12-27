@@ -80,6 +80,7 @@ final class SettingPlaceTests: XCTestCase {
             places.flatMap { place -> [Int] in
                 switch place {
                 case let .byte(_, o), let .flag(_, o): return (0..<8).map { o * 8 + $0 }
+                case let .word(_, o): return (o * 8..<(o + 2) * 8).map { $0 }
                 case let .lowBits(_, o, m), let .bit(_, o, m): return (0..<8).filter { m & (1 << $0) != 0 }.map { o * 8 + $0 }
                 case let .text(_, o, n), let .callsign(_, o, n): return (o * 8..<(o + n) * 8).map { $0 }
                 }
@@ -126,6 +127,38 @@ final class SettingPlaceTests: XCTestCase {
         check("983", [0x1090: 1]) { $0.kissInterface = 1 }
         check("984", [0x1091: 1]) { $0.dvDrInterface = 1 }
         check("990", [0x1092: 1]) { $0.language = 1 }
+    }
+
+    /// The menus that got their controls on 27 December 2026.
+    func testSettingsWithNewControls() {
+        XCTAssertEqual(edit(RadioSettings.self) { $0.scanTimeRestart = 5 }, [0x100E: 5], "132")
+        XCTAssertEqual(edit(RadioSettings.self) { $0.scanCarrierRestart = 2 }, [0x100F: 2], "133")
+        XCTAssertEqual(edit(RadioSettings.self) { $0.callKey = 1 }, [0x1019: 1], "142")
+        XCTAssertEqual(edit(RadioSettings.self) { $0.fmRadioAutoMute = 3 }, [0x1041: 3], "701")
+        XCTAssertEqual(edit(RadioSettings.self) { $0.displayBacklightTimer = 10 }, [0x1061: 10], "901")
+        XCTAssertEqual(edit(APRSSettings.self) { $0.aprsLockFreq = true; $0.aprsLockKey = true }, [0x120A: 5], "509")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.txMessageSelected = 5 }, [0x1A60: 5], "611")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.txMessage5 = "HI" }, [0x1AB1: 0x48, 0x1AB2: 0x49], "611")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.gpsAutoTx = 10 }, [0x1A0C: 10], "632")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.rxBreakInDisplay = 3 }, [0x1A0D: 3], "640")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.rxBreakInSizeSingle = 1 }, [0x1A0E: 1], "641")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.rxBreakInSizeDual = 1 }, [0x1A0F: 1], "642")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.rxBreakInHoldTime = 7 }, [0x1A10: 7], "643")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.callsignAnnounce = 4 }, [0x1A11: 4], "644")
+        XCTAssertEqual(edit(DSTARSettings.self) { $0.standbyBeep = true }, [0x1A12: 1], "645")
+    }
+
+    /// Menu 631 keeps one bit for each sentence, and the top bit is not ours.
+    func testGPSSentencesAreOneBitEach() {
+        XCTAssertEqual(DSTARSettings.gpsSentenceNames.count, 7)
+        for bit in 0..<7 {
+            XCTAssertEqual(edit(DSTARSettings.self) { $0.gpsSentences[bit: bit] = true }, [0x1A0B: 1 << bit])
+        }
+        let map = MemoryMap(data: Data(repeating: 0xFF, count: MEMORY_SIZE))
+        var s = map.dstarSettings()
+        s.gpsSentences[bit: 4] = false
+        map.setDSTARSettings(s)
+        XCTAssertEqual(map.raw[0x1A0B], 0xEF)
     }
 
     func testStatusTextKeepsItsTXRate() {

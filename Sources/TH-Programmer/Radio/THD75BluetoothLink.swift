@@ -242,7 +242,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 isChannelOpen = true
                 rxBuffer.removeAll()
                 cond.unlock()
-                log("SUCCESS: RFCOMM ch\(channelID) open")
+                log("SUCCESS: RFCOMM ch\(channelID) open, MTU \(rfcommChannel.getMTU())")
                 return
             }
 

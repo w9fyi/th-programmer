@@ -476,9 +476,20 @@ The full APRS configuration is available when a memory image is loaded (via down
 - **My Station:** Callsign, SSID, position comment, symbol
 - **Beacon:** Mode, interval, decay algorithm, proportional pathing, speed/altitude inclusion
 - **SmartBeaconing:** Low/high speed thresholds, slow/fast rates, turn angle/slope/time
-- **Path:** Digipeater path type, WIDE1-1, total hops
+- **Path:** Digipeater path type, WIDE1-1, RELAY, region, total hops
 - **Status Texts:** Up to 5 status messages of up to 42 characters, with individual TX rates
-- **Data:** Band, speed (1200/9600), TX delay, DCD sense
+- **Data:** Band, speed (1200/9600), TX delay, DCD sense, and the APRS lock for frequency, PTT and APRS key
+- **Objects:** Name, type, method, symbol and comment of the three objects, and which one is in use. Set the position on the radio, in Menu 516.
+- **QSY Information:** What is added to the status text, and the limit distance
+- **Waypoint:** Format, name length, output
+- **Packet Filter:** Position limit and the types of station
+- **Message Auto Reply:** On or off, who gets a reply, delay, reply text
+- **User Phrases:** 20 phrases of up to 32 characters
+- **Notification:** RX and TX beep, special call, display area, interrupt time, APRS voice
+- **Digipeater:** Digipeat, UIcheck, UIdigipeat, UIflood, UItrace and their aliases
+- **Other APRS Settings:** PC output, network, voice alert and its tone, message and bulletin group codes
+
+The sections from Objects on are for the TH-D75 only. In a list of codes or aliases, separate the entries with commas.
 
 Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
 
@@ -488,20 +499,24 @@ Click **Save** to write changes to the memory image. Upload to the radio to appl
 
 These settings are for the TH-D75. Open Settings (Command-comma) and choose the Radio tab. The TH-D74 keeps many of these settings elsewhere, so this tab is closed for a TH-D74 or TM-D750. If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
 
-- **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift, 1750 Hz TX hold, QSO log
+- **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift, CALL key, 1750 Hz TX hold, QSO log
 - **Filters:** SSB high cut, CW width, AM high cut
-- **Scan:** Resume method, priority scan, backlight during scan, auto weather scan
+- **Scan:** Resume method, time restart, carrier restart, priority scan, backlight during scan, auto weather scan
 - **VOX:** Enable, gain, delay, TX on busy
 - **DTMF:** Encode speed, pause time, TX hold
 - **CW:** Pitch, reverse
-- **Display:** Backlight, brightness, meter type, background color, single band display, info backlight, power-on message, LEDs
+- **Display:** Backlight, backlight timer, brightness, meter type, background color, single band display, info backlight, power-on message, LEDs
 - **Audio:** Balance, beep, beep volume, voice guidance, USB audio output level, TX monitor, recording band, memory recall method
+- **Equalizer:** Receive and transmit equalizer on or off, and the level of each frequency band
 - **Power:** Battery saver, auto power off, battery charging
-- **Bluetooth:** Enable, auto connect
+- **Bluetooth:** Enable, auto connect, the radio's Bluetooth name
 - **PF Keys:** PF1, PF2, mic PF1/PF2/PF3 assignments, cursor shift
-- **Lock:** DTMF lock, mic lock, volume lock
+- **Lock:** What the key lock locks, DTMF lock, mic lock, volume lock
 - **Units:** Speed, altitude, temperature, lat/long format, grid square
-- **Interface:** Language, callsign readout, FM radio, USB function, and USB or Bluetooth for GPS, APRS, KISS and DV/DR data
+- **GPS:** Built-in GPS, position ambiguity, operating mode, battery saver, PC output and its sentences
+- **Track Log:** On or off, record method, interval, distance
+- **Memory Groups:** The name of each group, and whether it is part of the group link
+- **Interface:** Language, callsign readout, time zone, secret access code, FM radio and its auto mute return time, USB function, and USB or Bluetooth for GPS, APRS, KISS, DV/DR data and DV Gateway
 - **TX Power:** A band and B band
 
 Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
@@ -514,8 +529,12 @@ These settings are for the TH-D75. Open Settings (Command-comma) and choose the 
 
 - **My Station:** The first of the radio's own callsigns (Menu 610), up to 8 characters, and a suffix of up to 4
 - **A Band Repeater and B Band Repeater:** RPT1 and RPT2 of the frequency in use on each band. They can be edited when the band is on DV and not on a memory channel. In DR mode the radio takes them from its chosen repeater or hotspot, and on a memory channel it takes them from that channel, so they are only shown.
+- **TX Message:** Five messages of up to 20 characters, and which one is sent
 - **DV Options:** Auto reply, direct reply, auto reply timing, data TX end timing, RX AFC, FM auto detect
 - **Digital Squelch and Data:** EMR volume, data frame output, digital squelch (off, code or callsign), digital code (00 to 99)
+- **GPS Data in Transmissions:** Whether your position is sent, which GPS sentences, and how often the radio sends it by itself
+- **Received Calls:** Which calls are shown, their display size and hold time, callsign announce, standby beep
+- **DV Gateway:** Mode, six callsigns and which one is in use, RPT1, RPT2, device name. If you turn on Reflector Terminal Mode here, the radio is in that mode after you upload.
 
 Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
 
@@ -548,6 +567,8 @@ The app opens .d74 and .d75 files from Kenwood's software, and keeps the parts i
 - **Upload:** Press Shift-Command-U to write to the radio.
 
 Both work by USB or Bluetooth. The app first checks which radio is connected, so it cannot write one model's memory to another. Progress is spoken and shown in the status bar. A TM-D750 restarts after every download or upload, and a TH-D75 or TH-D74 restarts after an upload.
+
+If the Bluetooth connection to a TH-D75 or TH-D74 drops during an upload, the app says so, reconnects, and carries on where it stopped. Leave the radio on while it does this.
 
 ### TM-D750 Channels and Backups
 
@@ -602,7 +623,8 @@ For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 - Check that the Radio menu names the right radio. If not, press Shift-Command-K to choose another.
 - Make sure that the radio is not in Terminal Mode or Direct Mode.
-- Use a USB cable if a download over Bluetooth fails.
+- If an upload could not be finished, turn the radio off and on, then upload again. This is safe.
+- Use a USB cable if a download or upload over Bluetooth keeps failing.
 - Make sure no other app (CHIRP, MCP-D75, etc.) has the serial port open.
 - If the radio beeps and the download stalls, power-cycle the radio and try again.
 

@@ -18,8 +18,12 @@ struct DSTARSettingsView: View {
                         myStationSection
                         aBandRepeaterSection
                         bBandRepeaterSection
+                        txMessageSection
                         dvOptionsSection
                         dvMenuOptionsSection
+                        gpsDataSection
+                        rxNotificationSection
+                        gatewaySection
                     }
                     .formStyle(.grouped)
                     .padding(.bottom, 8)
@@ -66,6 +70,87 @@ struct DSTARSettingsView: View {
     private var bBandRepeaterSection: some View {
         BandRepeaterSection(band: "B", source: settings.bBandCallSource,
                             rpt1: $settings.bBandRPT1, rpt2: $settings.bBandRPT2)
+    }
+
+    private var txMessageSection: some View {
+        Section("TX Message") {
+            SettingPicker("Message to Send", selection: $settings.txMessageSelected,
+                          options: DSTARSettings.txMessageOptions,
+                          label: "D-STAR message sent with each transmission")
+            messageField(1, $settings.txMessage1)
+            messageField(2, $settings.txMessage2)
+            messageField(3, $settings.txMessage3)
+            messageField(4, $settings.txMessage4)
+            messageField(5, $settings.txMessage5)
+        }
+    }
+
+    private func messageField(_ number: Int, _ text: Binding<String>) -> some View {
+        CallField(title: "Message \(number)", text: text, maxLen: DSTARSettings.txMessageLength,
+                  label: "D-STAR message \(number), up to \(DSTARSettings.txMessageLength) characters")
+    }
+
+    private var gpsDataSection: some View {
+        Section("GPS Data in Transmissions") {
+            Toggle("GPS Info in Frame", isOn: $settings.gpsDataTxMode)
+                .accessibilityLabel("GPS info in frame, sends your position with D-STAR transmissions")
+
+            ForEach(Array(DSTARSettings.gpsSentenceNames.enumerated()), id: \.offset) { bit, name in
+                Toggle(name, isOn: $settings.gpsSentences[bit: bit])
+                    .accessibilityLabel("Send \(name)")
+            }
+
+            SettingPicker("Auto TX", selection: $settings.gpsAutoTx,
+                          options: DSTARSettings.gpsAutoTxOptions,
+                          label: "Auto TX, how often the radio sends your position by itself")
+        }
+    }
+
+    private var rxNotificationSection: some View {
+        Section("Received Calls") {
+            SettingPicker("Display Method", selection: $settings.rxBreakInDisplay,
+                          options: DSTARSettings.rxBreakInDisplayOptions,
+                          label: "Display method, which received calls are shown")
+            SettingPicker("Single Display Size", selection: $settings.rxBreakInSizeSingle,
+                          options: DSTARSettings.rxBreakInSizeOptions,
+                          label: "Size of the received call display when one band is shown")
+            SettingPicker("Dual Display Size", selection: $settings.rxBreakInSizeDual,
+                          options: DSTARSettings.rxBreakInSizeOptions,
+                          label: "Size of the received call display when both bands are shown")
+            SettingPicker("Display Hold Time", selection: $settings.rxBreakInHoldTime,
+                          options: DSTARSettings.rxBreakInHoldOptions,
+                          label: "Display hold time, how long a received call stays shown")
+            SettingPicker("Callsign Announce", selection: $settings.callsignAnnounce,
+                          options: DSTARSettings.callsignAnnounceOptions,
+                          label: "Callsign announce, which received callsigns the radio speaks")
+            Toggle("Standby Beep", isOn: $settings.standbyBeep)
+                .accessibilityLabel("Standby beep, sounds when the other station stops transmitting")
+        }
+    }
+
+    private var gatewaySection: some View {
+        Section {
+            SettingPicker("DV Gateway Mode", selection: $settings.gatewayMode,
+                          options: DSTARSettings.gatewayModeOptions, label: "DV Gateway mode")
+            SettingPicker("Callsign in Use", selection: $settings.gatewayCallSelected,
+                          options: DSTARSettings.gatewayCallOptions, label: "DV Gateway callsign in use")
+            ForEach(0..<6) { i in
+                SettingTextField("Callsign \(i + 1)", text: $settings.gatewayCallsigns[i], maxLength: 8,
+                                 rule: .code(extra: " "), label: "DV Gateway callsign \(i + 1), up to 8 characters")
+                SettingTextField("Suffix \(i + 1)", text: $settings.gatewaySuffixes[i], maxLength: 4,
+                                 label: "DV Gateway callsign \(i + 1), up to 4 characters sent after it")
+            }
+            SettingTextField("Gateway RPT1", text: $settings.gatewayRPT1, maxLength: 8, rule: .code(extra: " "),
+                             label: "DV Gateway RPT1, up to 8 characters")
+            SettingTextField("Gateway RPT2", text: $settings.gatewayRPT2, maxLength: 8, rule: .code(extra: " "),
+                             label: "DV Gateway RPT2, up to 8 characters")
+            SettingTextField("Device Name", text: $settings.gatewayDeviceName, maxLength: 16,
+                             label: "DV Gateway device name, up to 16 characters")
+        } header: {
+            Text("DV Gateway")
+        } footer: {
+            Text("Reflector Terminal Mode stops normal radio use. If you turn it on here, the radio is in that mode after you upload.")
+        }
     }
 
     private var dvOptionsSection: some View {
@@ -196,5 +281,13 @@ private struct CallField: View {
                 }
         }
         .accessibilityLabel(label)
+    }
+}
+
+extension UInt8 {
+    /// One bit as an on and off setting. The other bits stay as they are.
+    subscript(bit bit: Int) -> Bool {
+        get { self & (1 << bit) != 0 }
+        set { self = newValue ? self | (1 << bit) : self & ~(1 << bit) }
     }
 }

@@ -120,7 +120,76 @@ struct RadioSettings: ImageSettings {
     var aBandAttenuator: Bool = false
     var dualBandMode: UInt8 = 0          // 0=dual 1=single
 
+    // MARK: - Memory groups
+    var groupNames = [String](repeating: "", count: GROUP_COUNT)   // Menu 201
+    /// Menu 203: the linked groups in order. 0xFF is an empty entry.
+    var groupLinks = [UInt8](repeating: 0xFF, count: GROUP_COUNT)
+
+    // MARK: - GPS
+    var gpsEnabled: Bool = false         // Menu 400
+    var positionAmbiguity: UInt8 = 0     // Menu 402
+    var gpsOperatingMode: UInt8 = 0      // Menu 403
+    var gpsBatterySaver: UInt8 = 0       // Menu 404
+    var gpsPCOutput: Bool = false        // Menu 405
+    var gpsOutputSentences: UInt8 = 0    // Menu 406, one bit each: GGA GLL GSA GSV RMC VTG
+    var trackLog: Bool = false           // Menu 410
+    var trackLogMethod: UInt8 = 0        // Menu 412
+    var trackLogInterval: UInt16 = 10    // Menu 413: seconds, 2–1800
+    var trackLogDistance: UInt16 = 1     // Menu 414: hundredths, 1–999
+
+    // MARK: - Equalizer. Stored so that 9 is 0 dB.
+    var rxEqualizer: Bool = false        // Menu 911
+    var txEqualizerFM: Bool = false      // Menu 911, for FM and NFM
+    var txEqualizerDV: Bool = false      // Menu 911
+    var txEqualizerLevels = [UInt8](repeating: 9, count: 4)   // Menu 912: 0–12
+    var rxEqualizerLevels = [UInt8](repeating: 9, count: 5)   // Menu 913: 0–18
+
+    // MARK: - Names, codes and locks
+    var bluetoothName: String = ""       // Menu 935
+    var secretAccessCode: String = ""    // Menu 946: three digits
+    var timeZone: UInt8 = 56             // Menu 950: quarter hours from UTC-14:00
+    var keyLockKeys: Bool = false        // Menu 960
+    var keyLockFrequency: Bool = false   // Menu 960
+    var dvGatewayInterface: UInt8 = 0    // Menu 985
+
     static var places: [SettingPlace<RadioSettings>] {
+        menuPlaces + groupPlaces + gpsPlaces + equalizerPlaces
+    }
+
+    private static var groupPlaces: [SettingPlace<RadioSettings>] {
+        (0..<GROUP_COUNT).flatMap { i -> [SettingPlace<RadioSettings>] in
+            [.text(\.groupNames[i], NAMES_OFFSET + (GROUP_NAME_OFFSET + i) * NAME_LENGTH, length: NAME_LENGTH),
+             .byte(\.groupLinks[i], 0x10A0 + i)]
+        }
+    }
+
+    private static var gpsPlaces: [SettingPlace<RadioSettings>] {
+        [
+            .flag(\.gpsEnabled, 0x1100),
+            .byte(\.positionAmbiguity, 0x1101),
+            .byte(\.gpsOperatingMode, 0x1102),
+            .byte(\.gpsBatterySaver, 0x1103),
+            .flag(\.gpsPCOutput, 0x1104),
+            .lowBits(\.gpsOutputSentences, 0x1105, mask: 0x3F),
+            .flag(\.trackLog, 0x1106),
+            .byte(\.trackLogMethod, 0x1108),
+            .word(\.trackLogInterval, 0x1110),
+            .word(\.trackLogDistance, 0x1112),
+        ]
+    }
+
+    private static var equalizerPlaces: [SettingPlace<RadioSettings>] {
+        let switches: [SettingPlace<RadioSettings>] = [
+            .bit(\.rxEqualizer, 0x1067, mask: 0x01),
+            .bit(\.txEqualizerFM, 0x1067, mask: 0x02),
+            .bit(\.txEqualizerDV, 0x1067, mask: 0x04),
+        ]
+        let tx = (0..<4).map { SettingPlace<RadioSettings>.byte(\.txEqualizerLevels[$0], 0x1068 + $0) }
+        let rx = (0..<5).map { SettingPlace<RadioSettings>.byte(\.rxEqualizerLevels[$0], 0x106C + $0) }
+        return switches + tx + rx
+    }
+
+    private static var menuPlaces: [SettingPlace<RadioSettings>] {
         [
             .byte(\.aBandTxPower, 0x0359),
             .byte(\.aBandSquelch, 0x035B),
@@ -189,6 +258,10 @@ struct RadioSettings: ImageSettings {
             .byte(\.pf2MicKey, 0x107D),
             .byte(\.pf3MicKey, 0x107E),
             .byte(\.cursorShift, 0x107F),
+            .text(\.secretAccessCode, 0x1080, length: 3),
+            .byte(\.timeZone, 0x1083),
+            .bit(\.keyLockKeys, 0x1084, mask: 0x01),
+            .bit(\.keyLockFrequency, 0x1084, mask: 0x02),
             .flag(\.dtmfLock, 0x1085),
             .flag(\.micLock, 0x1086),
             .flag(\.volumeLock, 0x1087),
@@ -203,11 +276,13 @@ struct RadioSettings: ImageSettings {
             .byte(\.kissInterface, 0x1090),
             .byte(\.dvDrInterface, 0x1091),
             .byte(\.language, 0x1092),
+            .byte(\.dvGatewayInterface, 0x1093),
             .byte(\.batteryCharging, 0x1094),
             .byte(\.callsignReadout, 0x1095),
             .byte(\.infoBacklight, 0x1096),
             .byte(\.voiceGuidanceSpeed, 0x1097),
             .text(\.powerOnMessage, 0x10C0, length: 16),
+            .text(\.bluetoothName, 0x10D0, length: 19),
         ]
     }
 }
@@ -215,12 +290,43 @@ struct RadioSettings: ImageSettings {
 // MARK: - Option label tables
 
 extension RadioSettings {
+    static let positionAmbiguityOptions = ["Off", "1 digit", "2 digits", "3 digits", "4 digits"]
+    static let gpsOperatingModeOptions = ["Normal", "GPS Receiver"]
+    static let gpsBatterySaverOptions = ["Off", "1 min", "2 min", "4 min", "8 min", "Auto"]
+    static let trackLogMethodOptions = ["Time", "Distance", "Beacon"]
+    /// Menu 406: one bit each, the first in bit 0.
+    static let gpsOutputSentenceNames = ["GPGGA", "GPGLL", "GPGSA", "GPGSV", "GPRMC", "GPVTG"]
+    static let equalizerBands        = ["0.4 kHz", "0.8 kHz", "1.6 kHz", "3.2 kHz", "6.4 kHz"]
+    static let txEqualizerOptions    = decibels(0...12)
+    static let rxEqualizerOptions    = decibels(0...18)
+    private static func decibels(_ stored: ClosedRange<UInt8>) -> [SettingOption] {
+        stored.map { SettingOption(value: $0, name: $0 > 9 ? "+\($0 - 9) dB" : $0 == 9 ? "0 dB" : "-\(9 - $0) dB") }
+    }
+    /// Quarter hours from UTC-14:00. UTC-0:15 to UTC-0:45 are stored in
+    /// another way and are not used anywhere, so they are left out.
+    static let timeZoneOptions: [SettingOption] = ((8...52).map { $0 } + (56...112).map { $0 }).map { stored in
+        let minutes = (stored - 56) * 15
+        return SettingOption(value: UInt8(stored), name: String(format: "UTC%@%d:%02d", minutes < 0 ? "-" : "+",
+                                                                 abs(minutes) / 60, abs(minutes) % 60))
+    }
+
+    /// Menu 203 as one switch for each group. Turning one on adds it after the
+    /// others, and turning it off closes the gap.
+    func isGroupLinked(_ group: Int) -> Bool { groupLinks.contains(UInt8(group)) }
+    mutating func setGroup(_ group: Int, linked: Bool) {
+        guard linked != isGroupLinked(group) else { return }
+        var linkedGroups = groupLinks.filter { $0 != 0xFF && $0 != UInt8(group) }
+        if linked { linkedGroups.append(UInt8(group)) }
+        groupLinks = (0..<GROUP_COUNT).map { $0 < linkedGroups.count ? linkedGroups[$0] : 0xFF }
+    }
+
     static let ssbHighCutOptions     = ["2.2 kHz", "2.4 kHz", "2.6 kHz", "2.8 kHz", "3.0 kHz"]
     static let cwWidthOptions        = ["0.3 kHz", "0.5 kHz", "1.0 kHz", "1.5 kHz", "2.0 kHz"]
     static let amHighCutOptions      = ["3.0 kHz", "4.5 kHz", "6.0 kHz", "7.5 kHz"]
     static let timeOutTimerOptions   = ["0.5 min", "1.0 min", "1.5 min", "2.0 min", "2.5 min", "3.0 min", "3.5 min", "4.0 min", "4.5 min", "5.0 min", "10.0 min"]
     static let micSensOptions        = ["High", "Medium", "Low"]
     static let scanResumeOptions     = ["Time", "Carrier", "Seek"]
+    static let callKeyOptions        = ["CALL", "1750 Hz"]
     static let voxDelayOptions       = ["250 ms", "500 ms", "750 ms", "1000 ms", "1500 ms", "2000 ms", "3000 ms"]
     static let dtmfSpeedOptions      = ["50 ms", "100 ms", "150 ms"]
     static let dtmfPauseOptions      = ["100 ms", "250 ms", "500 ms", "750 ms", "1000 ms", "1500 ms", "2000 ms"]
@@ -336,6 +442,27 @@ extension MemoryMap {
 
 // MARK: - APRS Settings
 
+/// One of the three objects in Menu 516, without its position.
+struct APRSObject: Equatable {
+    static let nameLength = 9
+    static let commentLength = 42
+
+    var name: String = ""
+    var type: UInt8 = 0
+    var method: UInt8 = 0
+    var symbolTable = UInt8(ascii: "/")
+    var symbolCode = UInt8(ascii: "E")
+    var comment: String = ""
+
+    static let typeOptions = ["Live Object", "Killed Object", "Live Item", "Killed Item"]
+    static let methodOptions = ["Off", "Temporary", "Auto (15 min)", "Auto (30 min)", "Auto (60 min)"]
+    static let symbolTableOptions = [SettingOption(value: UInt8(ascii: "/"), name: "Primary (/)"),
+                                     SettingOption(value: UInt8(ascii: "\\"), name: "Alternate (\\)")]
+        + "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".utf8.map {
+            SettingOption(value: $0, name: "Alternate with \(String(UnicodeScalar($0)))")
+        }
+}
+
 struct APRSSettings: ImageSettings {
 
     // MARK: - Basic Settings (Menus 500–509)
@@ -383,10 +510,144 @@ struct APRSSettings: ImageSettings {
     var smartBeaconingTurnSlope: UInt8 = 26  // Menu 534: 1–255
     var smartBeaconingTurnTime: UInt8 = 60   // Menu 535: 5–180 sec
 
+    // MARK: - Packet path (Menu 504), for Relay and Region
+    var pathRelay: Bool = true
+    var pathRelayHops: UInt8 = 1         // 0–7
+    var pathRegionName: String = ""      // up to 5 characters
+    var pathRegionHops: UInt8 = 1        // 0–7
+
+    // MARK: - Objects (Menu 516)
+    var objects = [APRSObject](repeating: APRSObject(), count: 3)
+    var objectSelected: UInt8 = 0        // 0–2, the object in use
+
+    // MARK: - QSY (Menus 520–523)
+    var qsyInStatus: Bool = false        // Menu 520
+    var qsyToneNarrow: Bool = false      // Menu 521
+    var qsyShiftOffset: Bool = false     // Menu 522
+    var qsyLimit: UInt8 = 0              // Menu 523: tens of miles, km or nm, 0 = off
+
+    // MARK: - Waypoint and packet filter (Menus 540–551)
+    var waypointFormat: UInt8 = 0        // Menu 540
+    var waypointLength: UInt8 = 6        // Menu 541: 6–9 characters
+    var waypointOutput: UInt8 = 0        // Menu 542
+    var positionLimit: UInt8 = 0         // Menu 550: as the QSY limit
+    var filterTypes: UInt8 = 0x7F        // Menu 551, one bit each
+
+    // MARK: - Messages (Menus 560–564)
+    var userPhrases = [String](repeating: "", count: 20)   // Menu 560: up to 32 characters
+    var autoReply: Bool = false          // Menu 561
+    var autoReplyTo: String = ""         // Menu 562
+    var autoReplyDelay: UInt8 = 1        // Menu 563
+    var autoReplyText: String = ""       // Menu 564: up to 50 characters
+
+    // MARK: - Notification (Menus 570–575)
+    var rxBeep: UInt8 = 0                // Menu 570
+    var txBeep: Bool = false             // Menu 571
+    var specialCall: String = ""         // Menu 572
+    var displayArea: UInt8 = 0           // Menu 573
+    var interruptTime: UInt8 = 0         // Menu 574
+    var aprsVoice: Bool = false          // Menu 575
+
+    // MARK: - Digipeat (Menus 580–588)
+    var digipeatMyCall: Bool = false     // Menu 580
+    var uiCheck: UInt8 = 28              // Menu 581: seconds, 0–250
+    var uiDigipeat: Bool = false         // Menu 582
+    var uiDigiAliases: String = ""       // Menu 583: up to 4, separated by commas
+    var uiFlood: Bool = false            // Menu 584
+    var uiFloodAlias: String = ""        // Menu 585
+    var uiFloodSubstitution: UInt8 = 2   // Menu 586
+    var uiTrace: Bool = false            // Menu 587
+    var uiTraceAlias: String = ""        // Menu 588
+
+    // MARK: - Others (Menus 590–595)
+    var pcOutput: UInt8 = 0              // Menu 590
+    var network: UInt8 = 0               // Menu 591
+    var altnetAddress: String = ""       // Menu 591, for Altnet
+    var voiceAlert: UInt8 = 0            // Menu 592
+    var voiceAlertTone: UInt8 = 12       // Menu 593
+    var messageGroups: String = ""       // Menu 594: up to 6, separated by commas
+    var bulletinGroups: String = ""      // Menu 595: up to 6, separated by commas
+
     /// Longest status text the radio takes.
     static let statusTextLength = 42
 
     static var places: [SettingPlace<APRSSettings>] {
+        basicPlaces + objectPlaces + packetPlaces + messagePlaces + digipeatPlaces
+    }
+
+    private static var objectPlaces: [SettingPlace<APRSSettings>] {
+        [.byte(\.objectSelected, 0x19C0)] + (0..<3).flatMap { i -> [SettingPlace<APRSSettings>] in
+            // The position comes first, in bytes 0 to 8. It is left alone.
+            let start = 0x1900 + i * 0x40
+            return [
+                .text(\.objects[i].name, start + 9, length: APRSObject.nameLength),
+                .byte(\.objects[i].type, start + 18),
+                .byte(\.objects[i].method, start + 19),
+                .byte(\.objects[i].symbolTable, start + 20),
+                .byte(\.objects[i].symbolCode, start + 21),
+                .text(\.objects[i].comment, start + 22, length: APRSObject.commentLength),
+            ]
+        }
+    }
+
+    private static var packetPlaces: [SettingPlace<APRSSettings>] {
+        [
+            .flag(\.qsyInStatus, 0x1361),
+            .flag(\.qsyToneNarrow, 0x1362),
+            .flag(\.qsyShiftOffset, 0x1363),
+            .byte(\.qsyLimit, 0x1364),
+            .byte(\.waypointFormat, 0x1213),
+            .byte(\.waypointLength, 0x1214),
+            .byte(\.waypointOutput, 0x1215),
+            .byte(\.positionLimit, 0x1365),
+            .lowBits(\.filterTypes, 0x1366, mask: 0x7F),
+            .flag(\.pathRelay, 0x1378),
+            .byte(\.pathRelayHops, 0x1379),
+            .text(\.pathRegionName, 0x137A, length: 5),
+            .byte(\.pathRegionHops, 0x137F),
+            .byte(\.pcOutput, 0x1216),
+            .byte(\.network, 0x1460),
+            .text(\.altnetAddress, 0x1461, length: 6),
+        ]
+    }
+
+    private static var messagePlaces: [SettingPlace<APRSSettings>] {
+        let phrases = (0..<20).map {
+            SettingPlace<APRSSettings>.text(\.userPhrases[$0], 0x1500 + $0 * 32, length: userPhraseLength)
+        }
+        return phrases + [
+            .flag(\.autoReply, 0x14B0),
+            .byte(\.autoReplyDelay, 0x14B1),
+            .text(\.autoReplyText, 0x14B2, length: 67),
+            .text(\.autoReplyTo, 0x14F5, length: 9),
+            .byte(\.rxBeep, 0x185E),
+            .flag(\.txBeep, 0x185F),
+            .text(\.specialCall, 0x1860, length: 9),
+            .byte(\.displayArea, 0x1869),
+            .byte(\.interruptTime, 0x186A),
+            .flag(\.aprsVoice, 0x1219),
+            .byte(\.voiceAlert, 0x121A),
+            .byte(\.voiceAlertTone, 0x121B),
+            .text(\.messageGroups, 0x1800, length: 59),
+            .text(\.bulletinGroups, 0x183B, length: 35),
+        ]
+    }
+
+    private static var digipeatPlaces: [SettingPlace<APRSSettings>] {
+        [
+            .flag(\.digipeatMyCall, 0x146C),
+            .byte(\.uiCheck, 0x146D),
+            .flag(\.uiDigipeat, 0x146E),
+            .text(\.uiDigiAliases, 0x146F, length: 39),
+            .flag(\.uiTrace, 0x14A0),
+            .text(\.uiTraceAlias, 0x14A1, length: 5),
+            .flag(\.uiFlood, 0x14A6),
+            .text(\.uiFloodAlias, 0x14A7, length: 5),
+            .byte(\.uiFloodSubstitution, 0x14AC),
+        ]
+    }
+
+    private static var basicPlaces: [SettingPlace<APRSSettings>] {
         [
             .bit(\.aprsLockFreq, 0x120A, mask: 0x01),
             .bit(\.aprsLockPTT, 0x120A, mask: 0x02),
@@ -464,6 +725,31 @@ extension APRSSettings {
 }
 
 extension APRSSettings {
+    static let userPhraseLength       = 32
+    static let autoReplyTextLength    = 50
+    /// Menus 523 and 550. The unit is the one chosen in Menu 970.
+    static let distanceLimitOptions   = (0...250).map { $0 == 0 ? "Off" : "\($0 * 10)" }
+    static let waypointFormatOptions  = ["NMEA", "MAGELLAN", "KENWOOD"]
+    static let waypointLengthOptions  = (6...9).map { SettingOption(value: UInt8($0), name: "\($0) characters") }
+    static let waypointOutputOptions  = ["All", "Local", "Filtered"]
+    /// Menu 551: one bit each, the first in bit 0.
+    static let filterTypeNames        = ["Weather", "Digipeater", "Mobile", "Object", "NAVITRA", "1-WAY", "Others"]
+    static let autoReplyDelayOptions  = ["0 sec", "10 sec", "20 sec", "30 sec", "60 sec"]
+    static let rxBeepOptions          = ["All", "All New", "Mine", "Message Only", "Off"]
+    static let displayAreaOptions     = ["One Line", "Entire Display", "Entire Always"]
+    static let interruptTimeOptions   = ["3 sec", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec", "Infinite"]
+    static let uiFloodSubstitutionOptions = ["ID", "NOID", "First"]
+    static let pcOutputOptions        = ["Off", "Raw Packets", "Waypoints"]
+    static let networkOptions         = ["APRS (APK005)", "Altnet"]
+    static let voiceAlertOptions      = ["Off", "On", "RX Only"]
+    static let voiceAlertToneOptions  = [
+        "67.0", "69.3", "71.9", "74.4", "77.0", "79.7", "82.5", "85.4", "88.5", "91.5",
+        "94.8", "97.4", "100.0", "103.5", "107.2", "110.9", "114.8", "118.8", "123.0", "127.3",
+        "131.8", "136.5", "141.3", "146.2", "151.4", "156.7", "159.8", "162.2", "165.5", "167.9",
+        "171.3", "173.8", "177.3", "179.9", "183.5", "186.2", "189.9", "192.8", "196.6", "199.5",
+        "203.5", "206.5", "210.7", "218.1", "225.7", "229.1", "233.6", "241.8", "250.3", "254.1",
+    ].map { "\($0) Hz" }
+    static let hopOptions             = (0...7).map { "\($0)" }
     static let beaconModeOptions      = ["Manual", "PTT", "Auto", "SmartBeaconing"]
     static let beaconIntervalOptions  = ["0.2 min", "0.5 min", "1 min", "2 min", "3 min", "5 min", "10 min", "20 min", "30 min", "60 min"]
     static let pathTypeOptions        = ["New-N", "Relay", "Region", "Others1", "Others2", "Others3"]
@@ -529,6 +815,7 @@ struct DSTARSettings: ImageSettings {
     var myCallsignSuffix: String = ""    // up to 4 characters, sent after the callsign
 
     // MARK: - TX Messages (Menu 611): up to 20 characters each
+    var txMessageSelected: UInt8 = 0     // 0 = off, 1–5 = the message in use
     var txMessage1: String = ""
     var txMessage2: String = ""
     var txMessage3: String = ""
@@ -572,13 +859,37 @@ struct DSTARSettings: ImageSettings {
     var digitalSquelchType: UInt8 = 0    // Menu 620
     var digitalCode: UInt8 = 0           // Menu 621: 0–99
 
+    // MARK: - DV Gateway (Menus 650–654)
+    var gatewayMode: UInt8 = 0           // Menu 650
+    var gatewayCallSelected: UInt8 = 0   // Menu 651: 0–5, the callsign in use
+    var gatewayCallsigns = [String](repeating: "", count: 6)   // up to 8 characters
+    var gatewaySuffixes = [String](repeating: "", count: 6)    // up to 4 characters
+    var gatewayRPT1: String = ""         // Menu 652
+    var gatewayRPT2: String = ""         // Menu 653
+    var gatewayDeviceName: String = ""   // Menu 654: up to 16 characters
+
+    private static var gatewayPlaces: [SettingPlace<DSTARSettings>] {
+        [
+            .byte(\.gatewayMode, 0x1CA0),
+            .byte(\.gatewayCallSelected, 0x1CA1),
+            .callsign(\.gatewayRPT1, 0x1CF0, length: 8),
+            .callsign(\.gatewayRPT2, 0x1CF8, length: 8),
+            .text(\.gatewayDeviceName, 0x1AD0, length: 16),
+        ] + (0..<6).flatMap { i -> [SettingPlace<DSTARSettings>] in
+            [.callsign(\.gatewayCallsigns[i], 0x1CA8 + i * 12, length: 8),
+             .callsign(\.gatewaySuffixes[i], 0x1CB0 + i * 12, length: 4)]
+        }
+    }
+
     // The frequency in use on each band is kept as a record laid out like a
     // memory channel: the mode in byte 9, digital squelch at byte 14, UR at 15,
     // RPT1 at 23, RPT2 at 31 and the digital code at 39.
     private static let aBand = 0x0300
     private static let bBand = 0x0328
 
-    static var places: [SettingPlace<DSTARSettings>] {
+    static var places: [SettingPlace<DSTARSettings>] { menuPlaces + gatewayPlaces }
+
+    private static var menuPlaces: [SettingPlace<DSTARSettings>] {
         [
             .callsign(\.myCallsign, 0x02B1, length: 8),
             .callsign(\.myCallsignSuffix, 0x02B9, length: 4),
@@ -610,6 +921,7 @@ struct DSTARSettings: ImageSettings {
             .flag(\.standbyBeep, 0x1A12),
             .byte(\.autoReply, 0x1A20),
 
+            .byte(\.txMessageSelected, 0x1A60),
             .callsign(\.txMessage1, 0x1A61, length: 20),
             .callsign(\.txMessage2, 0x1A75, length: 20),
             .callsign(\.txMessage3, 0x1A89, length: 20),
@@ -628,6 +940,12 @@ extension DSTARSettings {
         bBandCallSource = RepeaterCallSource(selection: image.uint8(at: 0x0363), mode: image.uint8(at: Self.bBand + 9))
     }
 
+    static let gatewayModeOptions       = ["Off", "Reflector Terminal Mode"]
+    static let gatewayCallOptions       = (1...6).map { "Callsign \($0)" }
+    static let txMessageLength = 20
+    static let txMessageOptions         = ["Off"] + (1...5).map { "Message \($0)" }
+    /// Menu 631: one bit each, the first in bit 0.
+    static let gpsSentenceNames         = ["GPGGA", "GPGLL", "GPGSA", "GPGSV", "GPRMC", "GPVTG", "APRS sentence"]
     static let gpsAutoTxOptions         = ["Off", "0.2 min", "0.5 min", "1 min", "2 min", "3 min", "5 min", "10 min", "20 min", "30 min", "60 min"]
     static let rxBreakInDisplayOptions  = ["Off", "All", "Related to DSQ", "My Station Only"]
     static let rxBreakInSizeOptions     = ["Half", "Entire"]

@@ -9,6 +9,8 @@ import Foundation
 enum SettingPlace<Settings> {
     case byte(WritableKeyPath<Settings, UInt8>, Int)
     case flag(WritableKeyPath<Settings, Bool>, Int)
+    /// Two bytes, the low one first.
+    case word(WritableKeyPath<Settings, UInt16>, Int)
     /// Part of a byte that also holds other settings. The mask starts at bit 0.
     case lowBits(WritableKeyPath<Settings, UInt8>, Int, mask: UInt8)
     /// One bit of a byte that also holds other settings.
@@ -24,6 +26,8 @@ enum SettingPlace<Settings> {
             settings[keyPath: key] = image.uint8(at: offset)
         case let .flag(key, offset):
             settings[keyPath: key] = image.uint8(at: offset) != 0
+        case let .word(key, offset):
+            settings[keyPath: key] = UInt16(image.uint8(at: offset)) | UInt16(image.uint8(at: offset + 1)) << 8
         case let .lowBits(key, offset, mask):
             settings[keyPath: key] = image.uint8(at: offset) & mask
         case let .bit(key, offset, mask):
@@ -44,6 +48,10 @@ enum SettingPlace<Settings> {
         case let .flag(key, offset):
             guard settings[keyPath: key] != current[keyPath: key] else { return }
             image.setUInt8(settings[keyPath: key] ? 1 : 0, at: offset)
+        case let .word(key, offset):
+            guard settings[keyPath: key] != current[keyPath: key] else { return }
+            image.setUInt8(UInt8(settings[keyPath: key] & 0xFF), at: offset)
+            image.setUInt8(UInt8(settings[keyPath: key] >> 8), at: offset + 1)
         case let .lowBits(key, offset, mask):
             guard settings[keyPath: key] != current[keyPath: key] else { return }
             image.setUInt8(image.uint8(at: offset) & ~mask | settings[keyPath: key] & mask, at: offset)
