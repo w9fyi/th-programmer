@@ -5,7 +5,7 @@ Which radio menus TH-Programmer can edit, checked on 26 December 2026 and update
 ## Summary
 
 - **TH-D75:** 217 menus, of which 193 hold a setting. 179 have a control, 5 work in part, and 9 are missing. The notes further down say what was tried on a radio.
-- **TM-D750:** 249 menus, of which 217 hold a setting. 3 can be edited, at least in part.
+- **TM-D750:** 249 menus, of which 217 hold a setting. 203 have a control, 6 work in part, and 8 are missing. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
 ## Settings Bugs Fixed on 26 December 2026
@@ -285,21 +285,23 @@ These are lists, actions or information, or are not kept when the radio is off.
 
 ## TM-D750
 
-### Can Be Edited
+The app reads and writes these for the set of settings the radio is using: PM Off, or one of PM 1 to PM 5. They were added on 27 December 2026.
 
-- 200 Memory Channel List: memory channels
-- 230 Hotspot List: hotspots can be added
-- 711 Access Point List: the saved Wi-Fi network can be replaced
+How they were checked:
 
-The public project also has a map for the TM-D750, with about 290 settings.
+- The places and choices come from the public map for the TM-D750.
+- They were compared with two copies of a real TM-D750's memory, firmware 1.03. One was made after a reset. Every setting in both held a value the app knows.
+- On 27 December 2026 the app downloaded a TM-D750 over Bluetooth. Every setting held a value the app knows. The settings that differed from a copy made four days earlier look like ones changed since then.
+- The same day, a test file that changed 128 menus, 768 bytes in all, was uploaded over Bluetooth and downloaded again. The radio kept every change. Three other bytes differed, in the area that holds the state of the VFOs. Uploading the original file then brought back every original setting.
+- Ten of those menus were also read out on the radio, and all ten matched the app: 401 with its position, 503, 523, 570, 640, 944, 950, 970, 971 and 974. Before that, 921 was changed by itself, and the radio showed the new level.
+- The test left out menus that affect transmitting, callsigns, the network, DV Gateway, the USB and Bluetooth ports, voice guidance and most keys. Those have been read from a radio, but not changed on one.
 
-### Missing
+### Working Controls
 
 #### 100s: transmit and receive
 
 - 100 Programmable VFO
 - 101 Beat Shift
-- 102 FM Narrow
 - 103 S-Meter Squelch
 - 104 SM SQL Hangup Time
 - 105 Mute Hangup Time
@@ -318,7 +320,6 @@ The public project also has a map for the TM-D750, with about 290 settings.
 - 135 Scan Auto Backlight
 - 136 Visual Scan
 - 137 Auto Weather Scan
-- 140 Offset Frequency
 - 141 Auto Offset
 - 142 1750Hz TX Hold
 - 150 VOX
@@ -337,9 +338,6 @@ The public project also has a map for the TM-D750, with about 290 settings.
 - 201 Group Name
 - 202 Recall Method
 - 203 Group Link
-- 204 CALL Ch List
-- 210 Repeater List
-- 220 Callsign List
 - 240 Auto PM Store
 
 #### 300s: audio files
@@ -442,8 +440,6 @@ The public project also has a map for the TM-D750, with about 290 settings.
 - 617 FM Auto Det. on DV
 - 618 Data Frame Output
 - 61A Auto Reply
-- 620 Select Type
-- 621 Digital Code
 - 630 GPS Info. in Frame
 - 631 GPS Sentence
 - 632 Auto TX
@@ -459,13 +455,11 @@ The public project also has a map for the TM-D750, with about 290 settings.
 - 661 Gateway RPT Server
 - 662 Gateway Type
 - 663 UDP Hole Punch
-- 664 Reflector Hosts
 - 670 TERM Mode Select
 - 671 RPT1
 - 672 RPT2
 - 673 Device Information
 - 680 Repeater Moni Timer
-- 681 Repeater Hosts
 
 #### 700s: IP network
 
@@ -508,7 +502,6 @@ The public project also has a map for the TM-D750, with about 290 settings.
 - 945 PF3 (Mic)
 - 946 PF4 (Mic)
 - 947 Cursor Shift
-- 950 Date and Time
 - 951 NTP Auto Correction
 - 952 NTP Server Address
 - 960 Keys Lock Type
@@ -531,6 +524,26 @@ The public project also has a map for the TM-D750, with about 290 settings.
 - 989 SQLC Output Source
 - 990 Language
 - 991 APO: Auto Power Off
+
+### Working in Part
+
+- 200 Memory Channel List: memory channels
+- 230 Hotspot List: hotspots can be added
+- 664 Reflector Hosts: the choice, not the internet address
+- 681 Repeater Hosts: the choice, not the internet address
+- 950 Date and Time: the time zone, not the date and time
+- 711 Access Point List: the saved Wi-Fi network can be replaced
+
+### Missing
+
+- 102 FM Narrow
+- 140 Offset Frequency
+- 204 CALL Ch List
+- 210 Repeater List
+- 220 Callsign List
+- 620 Select Type
+- 621 Digital Code
+- 850 Memory card slot to use
 
 ### Not Settings
 

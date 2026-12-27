@@ -95,6 +95,10 @@ final class HandheldFileTests: XCTestCase {
         let panel = MemorySavePanel.make(for: map)
         XCTAssertEqual(panel.nameFieldStringValue, "memory.d74")
         XCTAssertEqual(panel.allowedContentTypes.first?.preferredFilenameExtension, "d74")
+        let namer = panel.delegate as? MemorySavePanel.Namer
+        XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1", confirmed: true), "test-1.d74")
+        XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1.d75", confirmed: true), "test-1.d75")
+        XCTAssertEqual(namer?.panel(panel, userEnteredFilename: "test-1", confirmed: false), "test-1")
     }
 
     /// A TH-D74 keeps many radio and D-STAR settings in other places.

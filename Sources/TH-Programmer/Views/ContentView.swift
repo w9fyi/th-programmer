@@ -90,12 +90,18 @@ struct ContentView: View {
             Text(store.errorMessage ?? "")
         })
         .confirmationDialog(
-            "Replace the TM-D750’s channels with this file?",
+            store.fileHasTMD750Settings ? "Replace the TM-D750’s channels and settings with this file?"
+                : "Replace the TM-D750’s channels with this file?",
             isPresented: $store.confirmingFileUpload,
             titleVisibility: .visible
         ) {
-            Button("Replace Channels", role: .destructive) {
-                Task { await store.uploadToRadio(confirmed: true) }
+            if store.fileHasTMD750Settings {
+                Button("Replace Channels and Settings", role: .destructive) {
+                    Task { await store.uploadToRadio(confirmed: true) }
+                }
+            }
+            Button(store.fileHasTMD750Settings ? "Replace Channels Only" : "Replace Channels", role: .destructive) {
+                Task { await store.uploadToRadio(confirmed: true, includeSettings: false) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {

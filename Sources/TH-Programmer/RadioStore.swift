@@ -39,6 +39,8 @@ final class RadioStore: ObservableObject {
 
     /// Set when an upload would replace a TM-D750's channels with a file's.
     @Published var confirmingFileUpload = false
+    /// Whether the open TM-D750 image holds menu settings as well as channels.
+    var fileHasTMD750Settings: Bool { memoryMap.flatMap { $0.model == .tmd750 ? TMD750Settings(image: $0.raw) : nil } != nil }
 
     @Published var showingRadioSettings = false
     @Published var showingRepeaterBook  = false
@@ -609,7 +611,8 @@ final class RadioStore: ObservableObject {
 
     /// - Parameter confirmed: true once the user has agreed to replace a
     ///   TM-D750's channels with those from a file.
-    func uploadToRadio(confirmed: Bool = false) async {
+    /// - Parameter includeSettings: false sends a TM-D750 its channels only.
+    func uploadToRadio(confirmed: Bool = false, includeSettings: Bool = true) async {
         guard !portPath.isEmpty else {
             errorMessage = "No serial port selected."
             return
@@ -660,13 +663,13 @@ final class RadioStore: ObservableObject {
                 let sent = map.raw   // edits made during the upload stay pending
                 let written = try await withRestart(of: port) {
                     try await TMD750Connection.asyncUpload(
-                        portPath: port, map: map, baseline: d750Baseline,
+                        portPath: port, map: map, baseline: d750Baseline, includeSettings: includeSettings,
                         backup: { _ = try ChannelBackups.save($0) }, onProgress: onProgress)
                 }
-                d750Baseline = sent
-                summary = written.isEmpty
-                    ? "The TM-D750 already had these channels. Nothing was written."
-                    : "\(written.count) channel\(written.count == 1 ? "" : "s") written to the TM-D750 and checked."
+                // Channels only leaves the settings as they were: nothing here
+                // says what the radio holds, so ask again before replacing them.
+                d750Baseline = includeSettings || TMD750Settings(image: sent) == nil ? sent : nil
+                summary = Self.summary(of: written)
                 summary += " The radio is restarting."
             }
             modifiedChannels = []
@@ -679,6 +682,15 @@ final class RadioStore: ObservableObject {
             progress = nil
         }
         isBusy = false
+    }
+
+    static func summary(of upload: TMD750UploadResult) -> String {
+        func count(_ number: Int, _ thing: String) -> String { "\(number) \(thing)\(number == 1 ? "" : "s")" }
+        var parts: [String] = []
+        if !upload.channels.isEmpty { parts.append(count(upload.channels.count, "channel")) }
+        if !upload.menus.isEmpty { parts.append(count(upload.menus.count, "menu")) }
+        return parts.isEmpty ? "The TM-D750 already had all of this. Nothing was written."
+            : parts.joined(separator: " and ") + " written to the TM-D750 and checked."
     }
 
     // MARK: - File I/O
@@ -767,6 +779,17 @@ final class RadioStore: ObservableObject {
         memoryMap?.setRadioSettings(settings)
         statusMessage = "Radio settings updated."
         announceAccessibility("Radio settings saved to image.")
+    }
+
+    /// Put the edited TM-D750 settings into the open image.
+    func applyTMD750Settings(_ settings: TMD750Settings, since original: TMD750Settings) {
+        guard let map = memoryMap, map.model == .tmd750 else { return }
+        var raw = map.raw
+        settings.merge(since: original, into: &raw)
+        map.raw = raw
+        memoryMap = map
+        statusMessage = "Settings saved to the image. Upload to send them to the TM-D750."
+        announceAccessibility(statusMessage)
     }
 
     func applyAPRSSettings(_ settings: APRSSettings) {

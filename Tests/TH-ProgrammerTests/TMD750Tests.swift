@@ -305,7 +305,8 @@ final class TMD750Tests: XCTestCase {
         source.setChannel(repeater(500)); radio.image = source.raw
         let map = try TMD750Connection(port: radio).download()
         XCTAssertEqual(map.channel(number: 500), source.channel(number: 500))
-        XCTAssertTrue(radio.reads.allSatisfy { a in TMD750.readRanges.contains { $0.contains(a) } })
+        let settings = TMD750Settings.pages(profiles: [0]).map(\.address)
+        XCTAssertTrue(radio.reads.allSatisfy { a in settings.contains(a) || TMD750.readRanges.contains { $0.contains(a) } })
         XCTAssertEqual(radio.exits, 1)
         XCTAssertTrue(radio.writes.isEmpty)
     }
@@ -319,7 +320,7 @@ final class TMD750Tests: XCTestCase {
         map.setChannel(repeater(20))
         var saved: Data?
         let written = try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { saved = $0.raw })
-        XCTAssertEqual(written, [20])
+        XCTAssertEqual(written.channels, [20])
         XCTAssertEqual(saved, baseline)
         var expected = original
         for range in TMD750.slotRanges(20) { expected.replaceSubrange(range, with: map.raw.subdata(in: range)) }
@@ -328,11 +329,82 @@ final class TMD750Tests: XCTestCase {
         XCTAssertEqual(radio.exits, 2)
     }
 
+    /// A radio with settings in the set it is using.
+    private func radioWithSettings(profile: Int = 1) -> FakeRadio {
+        let radio = FakeRadio()
+        for page in TMD750Settings.pages(profiles: [0, profile]) {
+            radio.image.replaceSubrange(page.address..<page.address + page.count, with: Data(count: page.count))
+        }
+        radio.image.setUInt8(UInt8(profile), at: TMD750Settings.profilePlace)
+        return radio
+    }
+
+    private func beep() -> TMD750Field { TMD750Settings.allMenus.first { $0.number == "920" }!.fields[0] }
+
+    private func turnOnBeep(in map: MemoryMap) throws {
+        let original = try XCTUnwrap(TMD750Settings(image: map.raw))
+        var edited = original
+        edited[isOn: beep()] = true
+        edited.merge(since: original, into: &map.raw)
+    }
+
+    func testUploadWritesOnlyTheEditedSettingInTheSetInUse() throws {
+        let radio = radioWithSettings(), original = radio.image
+        let map = try TMD750Connection(port: radio).download()
+        let baseline = map.raw
+        try turnOnBeep(in: map)
+        map.setChannel(repeater(20))
+        let written = try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in })
+        XCTAssertEqual(written, TMD750UploadResult(channels: [20], menus: ["920"]))
+        var expected = original
+        expected.setUInt8(1, at: 0x5252F)   // PM 1
+        for range in TMD750.slotRanges(20) { expected.replaceSubrange(range, with: map.raw.subdata(in: range)) }
+        XCTAssertEqual(radio.image, expected)
+        XCTAssertEqual(radio.writes.first, 0x52500)
+    }
+
+    func testChannelsOnlyLeavesTheSettingsAlone() throws {
+        let radio = radioWithSettings(), original = radio.image
+        let map = try TMD750Connection(port: radio).download()
+        try turnOnBeep(in: map)
+        let written = try TMD750Connection(port: radio).upload(map, baseline: nil, includeSettings: false, backup: { _ in })
+        XCTAssertTrue(written.isEmpty)
+        XCTAssertEqual(radio.image, original)
+    }
+
+    func testAFileFromAnotherSetIsWrittenToThatSetAndBothAreBackedUp() throws {
+        let map = try TMD750Connection(port: radioWithSettings(profile: 2)).download()
+        try turnOnBeep(in: map)
+        let radio = radioWithSettings(profile: 1)
+        for page in TMD750Settings.pages(profiles: [2]) where page.address >= 0x50000 {
+            radio.image.replaceSubrange(page.address..<page.address + page.count, with: Data(count: page.count))
+        }
+        var saved: MemoryMap?
+        let written = try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { saved = $0 })
+        XCTAssertEqual(written.menus, ["920"])
+        XCTAssertEqual(radio.image.uint8(at: 0x5452F), 1)
+        XCTAssertEqual(radio.image.uint8(at: 0x5252F), 0)
+        XCTAssertEqual(radio.image.uint8(at: TMD750Settings.profilePlace), 1, "the radio stays on its own set")
+        XCTAssertEqual(TMD750Settings(image: try XCTUnwrap(saved).raw)?.profile, 1)
+        XCTAssertEqual(saved?.raw.uint8(at: 0x5452F), 0)
+    }
+
+    func testSettingsStoredInAnotherWayAreNotWritten() throws {
+        let radio = radioWithSettings()
+        let map = try TMD750Connection(port: radio).download()
+        try turnOnBeep(in: map)
+        radio.image.setUInt8(1, at: 0x0A)
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload(map, baseline: nil, backup: { _ in })) {
+            XCTAssertEqual($0 as? TMD750Error, .unfamiliarSettings)
+        }
+        XCTAssertTrue(radio.writes.isEmpty)
+    }
+
     func testUploadWithNoChangesWritesNothing() throws {
         let radio = FakeRadio()
         let map = try TMD750Connection(port: radio).download()
         let written = try TMD750Connection(port: radio).upload(map, baseline: map.raw, backup: { _ in XCTFail("no backup needed") })
-        XCTAssertEqual(written, [])
+        XCTAssertTrue(written.isEmpty)
         XCTAssertTrue(radio.writes.isEmpty)
     }
 
@@ -353,7 +425,7 @@ final class TMD750Tests: XCTestCase {
         // An unrelated edit goes through and leaves the radio's own change alone.
         map.raw = baseline
         map.setChannel(repeater(8, "MAC"))
-        XCTAssertEqual(try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in }), [8])
+        XCTAssertEqual(try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in }).channels, [8])
         XCTAssertEqual(MemoryMap(data: radio.image, model: .tmd750).channel(number: 6).name, "RADIO")
     }
 

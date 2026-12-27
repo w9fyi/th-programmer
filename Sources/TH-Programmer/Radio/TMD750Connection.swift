@@ -6,8 +6,9 @@
 //   W addr24 len data → 0x06
 //   E → 0x06, after which the radio restarts (about 12 seconds)
 //
-// Only pages holding regular channels are written, and only when a channel in
-// them changed. Every page written is read back and compared.
+// Only pages holding channels, menu settings, hotspots or the Wi-Fi network are
+// written, and only when something in them changed. Every page written is read
+// back and compared.
 
 import Foundation
 
@@ -18,6 +19,9 @@ enum TMD750Error: Error, LocalizedError, Equatable {
     case verifyFailed(Int)
     case changedOnRadio([Int])
     case frequencyOutOfRange([Int])
+    case settingsChangedOnRadio([String])
+    case settingsNotValid([String])
+    case unfamiliarSettings
 
     var errorDescription: String? {
         switch self {
@@ -29,12 +33,19 @@ enum TMD750Error: Error, LocalizedError, Equatable {
             return "Contact with the TM-D750 was lost (\(detail)). Turn the radio off and on, then download again to see what it holds."
         case .verifyFailed(let address):
             return "The TM-D750 did not store the page at \(String(address, radix: 16)) correctly. "
-                + "The channels from before this upload are in the backup folder."
+                + "What the radio held before this upload is in the backup folder."
         case .changedOnRadio(let channels):
             return "These channels were changed on the radio since you downloaded: \(Self.list(channels)). "
                 + "Nothing was written. Download again, then redo your edits."
         case .frequencyOutOfRange(let channels):
             return "These channels are outside the TM-D750’s 108 to 524 megahertz range: \(Self.list(channels)). Nothing was written."
+        case .settingsChangedOnRadio(let menus):
+            return "These menus were changed on the radio since you downloaded: \(menus.joined(separator: ", ")). "
+                + "Nothing was written. Download again, then redo your edits."
+        case .settingsNotValid(let menus):
+            return "These menus hold values the TM-D750 does not take: \(menus.joined(separator: ", ")). Nothing was written."
+        case .unfamiliarSettings:
+            return "This TM-D750 stores its settings in a way this app does not know. Nothing was written."
         }
     }
 
@@ -42,6 +53,15 @@ enum TMD750Error: Error, LocalizedError, Equatable {
         let shown = channels.prefix(10).map(String.init).joined(separator: ", ")
         return channels.count > 10 ? "\(shown), and \(channels.count - 10) more" : shown
     }
+}
+
+/// What an upload changed on the radio.
+struct TMD750UploadResult: Equatable {
+    var channels: [Int] = []
+    /// Menu numbers.
+    var menus: [String] = []
+
+    var isEmpty: Bool { channels.isEmpty && menus.isEmpty }
 }
 
 final class TMD750Connection: @unchecked Sendable {
@@ -55,26 +75,28 @@ final class TMD750Connection: @unchecked Sendable {
 
     // MARK: - Operations
 
-    /// Read every regular channel.
+    /// Read every regular channel, and the settings the radio is using.
     func download(progress: ((CloneProgress) -> Void)? = nil) throws -> MemoryMap {
         try session {
-            MemoryMap(data: try readChannels(message: "Reading from TM-D750", progress), model: .tmd750)
+            MemoryMap(data: try readImage(message: "Reading from TM-D750", progress), model: .tmd750)
         }
     }
 
-    /// Write the channels that differ, and return their numbers.
+    /// Write the channels and settings that differ, and return what was written.
     ///
     /// - Parameters:
     ///   - baseline: the image last read from this radio. Only channels edited
     ///     since then are written, and an edit is refused if the radio's copy
     ///     has changed too. Nil (an image from a file) writes every difference.
-    ///   - backup: receives the radio's channels before anything is written.
+    ///   - includeSettings: false leaves the radio's settings alone.
+    ///   - backup: receives what the radio holds before anything is written.
     ///     If it throws, nothing is written.
-    func upload(_ map: MemoryMap, baseline: Data?, backup: (MemoryMap) throws -> Void,
-                progress: ((CloneProgress) -> Void)? = nil) throws -> [Int] {
+    func upload(_ map: MemoryMap, baseline: Data?, includeSettings: Bool = true, backup: (MemoryMap) throws -> Void,
+                progress: ((CloneProgress) -> Void)? = nil) throws -> TMD750UploadResult {
         precondition(map.model == .tmd750)
+        let settings = includeSettings ? TMD750Settings(image: map.raw) : nil
         return try session {
-            let current = try readChannels(message: "Checking TM-D750", progress)
+            let current = try readImage(message: "Checking TM-D750", profile: settings?.profile, progress)
             let different = TMD750.changedSlots(from: current, to: map.raw)
             let slots: [Int]
             if let baseline {
@@ -90,11 +112,18 @@ final class TMD750Connection: @unchecked Sendable {
                 return !channel.empty && !(108_000_000...524_000_000).contains(channel.freq)
             }
             guard outOfRange.isEmpty else { throw TMD750Error.frequencyOutOfRange(outOfRange) }
-            guard !slots.isEmpty else { return [] }
+            var changes = TMD750SettingChanges(image: current)
+            if let settings {
+                // Settings are only written over settings stored the known way.
+                guard TMD750Settings(image: current) != nil else { throw TMD750Error.unfamiliarSettings }
+                changes = try settings.changes(on: current, baseline: baseline)
+            }
+            let result = TMD750UploadResult(channels: slots, menus: changes.menus)
+            guard !result.isEmpty else { return result }
 
             try backup(MemoryMap(data: current, model: .tmd750))
-            try write(slots, from: map.raw, over: current, progress)
-            return slots
+            try write(slots, from: map.raw, settings: changes.image, over: current, progress)
+            return result
         }
     }
 
@@ -236,7 +265,7 @@ final class TMD750Connection: @unchecked Sendable {
         let page = count == 256 && address % 256 == 0
             && (TMD750.readRanges.contains { $0.contains(address) } || HotspotList.addresses.contains(address))
         let wifi = count == TMD750WiFiRecord.size && address == TMD750WiFiRecord.address
-        precondition(page || wifi, "Address outside the TM-D750 areas this app uses")
+        precondition(page || wifi || TMD750Settings.isPage(address, count), "Address outside the TM-D750 areas this app uses")
         return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF),
                      UInt8(address & 0xFF), UInt8(count & 0xFF)])
     }
@@ -275,17 +304,32 @@ final class TMD750Connection: @unchecked Sendable {
         guard try readPage(address, count: page.count) == page else { throw TMD750Error.verifyFailed(address) }
     }
 
-    private func readChannels(message: String, _ progress: ((CloneProgress) -> Void)?) throws -> Data {
-        let pages = TMD750.readRanges.flatMap { stride(from: $0.lowerBound, to: $0.upperBound, by: 256) }
-        var image = Data(repeating: 0xFF, count: TMD750.imageSize)
-        for (done, address) in pages.enumerated() {
-            image.replaceSubrange(address..<address + 256, with: try readPage(address))
-            progress?(CloneProgress(message: message, current: done + 1, total: pages.count))
+    /// The channels, and the settings of the set the radio is using.
+    ///
+    /// - Parameter profile: another set to read as well.
+    private func readImage(message: String, profile: Int? = nil, _ progress: ((CloneProgress) -> Void)?) throws -> Data {
+        var image = Data(repeating: 0xFF, count: TMD750.imageSize), done = 0
+        // Which set is in use is known only after the first read.
+        func read(_ pages: [(address: Int, count: Int)], of total: Int) throws {
+            for page in pages {
+                image.replaceSubrange(page.address..<page.address + page.count,
+                                      with: try readPage(page.address, count: page.count))
+                done += 1
+                progress?(CloneProgress(message: message, current: done, total: total))
+            }
         }
+        try read([(TMD750Settings.profilePlace & ~0xFF, 0x100)], of: Self.channelPages.count)
+        let profiles = Set([TMD750Settings.profile(in: image)] + (profile.map { [$0] } ?? []))
+        let rest = Self.channelPages + TMD750Settings.pages(profiles: profiles).filter { $0.address != TMD750Settings.profilePlace & ~0xFF }
+        try read(rest, of: rest.count + 1)
         return image
     }
 
-    private func write(_ slots: [Int], from new: Data, over current: Data,
+    private static let channelPages: [(address: Int, count: Int)] = TMD750.readRanges.flatMap {
+        stride(from: $0.lowerBound, to: $0.upperBound, by: 256).map { ($0, 256) }
+    }
+
+    private func write(_ slots: [Int], from new: Data, settings: Data, over current: Data,
                        _ progress: ((CloneProgress) -> Void)?) throws {
         // Three passes, so an interruption never leaves a used slot pointing at
         // half-written data: free cleared slots, write contents, mark used.
@@ -296,17 +340,18 @@ final class TMD750Connection: @unchecked Sendable {
             }
         }
         let cleared = slots.filter { new[TMD750.slotRanges($0)[0].lowerBound] == 0xFF }
-        let first = image(current, cleared, [0])
+        // `settings` is the radio's own memory with the new settings in it.
+        let first = image(settings, cleared, [0])
         let second = image(first, slots, [1, 2])
         let third = image(second, slots, [0])
 
+        let pages = Self.channelPages + TMD750Settings.pages(profiles: Set(0...5))
         var work: [(Int, Data)] = []
-        for (before, after) in [(current, first), (first, second), (second, third)] {
-            for range in TMD750.readRanges {
-                for address in stride(from: range.lowerBound, to: range.upperBound, by: 256) {
-                    let page = after.subdata(in: address..<address + 256)
-                    if page != before.subdata(in: address..<address + 256) { work.append((address, page)) }
-                }
+        for (before, after) in [(current, settings), (settings, first), (first, second), (second, third)] {
+            for page in pages {
+                let range = page.address..<page.address + page.count
+                let bytes = after.subdata(in: range)
+                if bytes != before.subdata(in: range) { work.append((page.address, bytes)) }
             }
         }
         for (done, item) in work.enumerated() {
@@ -356,13 +401,14 @@ extension TMD750Connection {
         }.value
     }
 
-    static func asyncUpload(portPath: String, map: MemoryMap, baseline: Data?, backup: @escaping @Sendable (MemoryMap) throws -> Void,
-                            onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> [Int] {
+    static func asyncUpload(portPath: String, map: MemoryMap, baseline: Data?, includeSettings: Bool,
+                            backup: @escaping @Sendable (MemoryMap) throws -> Void,
+                            onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> TMD750UploadResult {
         // Work on a copy so edits made while uploading can't change what is sent.
         let copy = MemoryMap(data: map.raw, model: map.model)
         return try await Task.detached(priority: .userInitiated) {
             try TMD750Connection(portPath: portPath)
-                .upload(copy, baseline: baseline, backup: backup, progress: onProgress)
+                .upload(copy, baseline: baseline, includeSettings: includeSettings, backup: backup, progress: onProgress)
         }.value
     }
 }

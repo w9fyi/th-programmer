@@ -12,13 +12,19 @@ struct AppSettingsView: View {
             CommunicationSettingsView()
                 .tabItem { Label("Communication", systemImage: "cable.connector") }
 
-            HandheldOnly(feature: "Radio settings", thd75Only: true) { RadioSettingsTabContent() }
+            SettingsForRadio(sections: TMD750Settings.radioSections) {
+                HandheldOnly(feature: "Radio settings", thd75Only: true) { RadioSettingsTabContent() }
+            }
                 .tabItem { Label("Radio", systemImage: "radio") }
 
-            HandheldOnly(feature: "APRS settings") { APRSSettingsView() }
+            SettingsForRadio(sections: TMD750Settings.aprsSections) {
+                HandheldOnly(feature: "APRS settings") { APRSSettingsView() }
+            }
                 .tabItem { Label("APRS", systemImage: "location.circle") }
 
-            HandheldOnly(feature: "D-STAR settings", thd75Only: true) { DSTARSettingsView() }
+            SettingsForRadio(sections: TMD750Settings.dstarSections) {
+                HandheldOnly(feature: "D-STAR settings", thd75Only: true) { DSTARSettingsView() }
+            }
                 .tabItem { Label("D-STAR", systemImage: "dot.radiowaves.left.and.right") }
         }
         .frame(minWidth: 600, minHeight: 480)

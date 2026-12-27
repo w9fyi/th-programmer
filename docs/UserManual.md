@@ -58,8 +58,8 @@ The main window has seven tabs across the top, a toolbar, and a status bar at th
 ### Toolbar Buttons
 
 - **Find Repeaters:** Search RepeaterBook for local repeaters and import them into empty channels.
-- **Download:** Reads the memory channels from the radio, and the settings too on a TH-D75 or TH-D74.
-- **Upload:** Writes to the radio. A TH-D75 or TH-D74 gets everything back. A TM-D750 gets only the channels you changed.
+- **Download:** Reads the memory channels and the settings from the radio.
+- **Upload:** Writes to the radio. A TH-D75 or TH-D74 gets everything back. A TM-D750 gets only the channels and settings you changed.
 - **Live:** Controls a TH-D75 or TH-D74 in real time, without downloading first.
 
 ### Status Bar
@@ -456,7 +456,7 @@ Click **Disconnect** to end the live session, or **Done** to close the panel and
 
 ## APRS Settings
 
-These settings are for the TH-D75 and TH-D74. To send and receive messages with a TM-D750, see APRS Messages.
+This section is about the TH-D75 and TH-D74. For the TM-D750, see [TM-D750 Settings](#tm-d750-settings). To send and receive messages with a TM-D750, see APRS Messages.
 
 Access APRS settings from the window menu or the APRS tab. This view has two modes:
 
@@ -497,7 +497,7 @@ Click **Save** to write changes to the memory image. Upload to the radio to appl
 
 ## Radio Settings
 
-These settings are for the TH-D75. Open Settings (Command-comma) and choose the Radio tab. The TH-D74 keeps many of these settings elsewhere, so this tab is closed for a TH-D74 or TM-D750. If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
+These settings are for the TH-D75. Open Settings (Command-comma) and choose the Radio tab. The TH-D74 keeps many of these settings elsewhere, so this tab is closed for a TH-D74. For the TM-D750, see [TM-D750 Settings](#tm-d750-settings). If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
 
 - **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift, CALL key, 1750 Hz TX hold, QSO log
 - **Filters:** SSB high cut, CW width, AM high cut
@@ -525,7 +525,7 @@ Click **Save** to write changes to the memory image. Upload to the radio to appl
 
 ## D-STAR Settings
 
-These settings are for the TH-D75. Open Settings (Command-comma) and choose the D-STAR tab. This tab is closed for a TH-D74 or TM-D750. If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
+These settings are for the TH-D75. Open Settings (Command-comma) and choose the D-STAR tab. This tab is closed for a TH-D74. For the TM-D750, see [TM-D750 Settings](#tm-d750-settings). If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
 
 - **My Station:** The first of the radio's own callsigns (Menu 610), up to 8 characters, and a suffix of up to 4
 - **A Band Repeater and B Band Repeater:** RPT1 and RPT2 of the frequency in use on each band. They can be edited when the band is on DV and not on a memory channel. In DR mode the radio takes them from its chosen repeater or hotspot, and on a memory channel it takes them from that channel, so they are only shown.
@@ -537,6 +537,27 @@ These settings are for the TH-D75. Open Settings (Command-comma) and choose the 
 - **DV Gateway:** Mode, six callsigns and which one is in use, RPT1, RPT2, device name. If you turn on Reflector Terminal Mode here, the radio is in that mode after you upload.
 
 Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
+
+---
+
+## TM-D750 Settings
+
+With a TM-D750 image open, the Radio, APRS and D-STAR tabs of Settings show the TM-D750's own menus. Together they hold nearly all of the radio's settings.
+
+1. Download from the TM-D750. An older file with channels only has no settings to edit.
+2. Open Settings (Command-comma), and choose the Radio, APRS or D-STAR tab.
+3. Find a menu by typing part of its name, or its number on the radio, in Find a Menu. This searches the open tab only.
+4. Change what you like, and press Save. This changes the open image, not the radio.
+5. Press Shift-Command-U to upload. Only the settings you changed are sent.
+
+Good to know:
+
+- **Sets of settings:** The radio keeps six sets: PM Off, and PM 1 to PM 5. The app edits the set the radio was using when you downloaded, and shows its name beside Find a Menu.
+- **Positions:** Type latitude and longitude in degrees, with a comma between them. South and west are negative, such as 40.6892, -74.0445.
+- **Settings you type:** If the radio does not take what you typed, the app says what it needs, and keeps the earlier value.
+- **DV Gateway Mode (650):** In Direct Mode or Terminal Mode the app cannot read or write the radio. Set Menu 650 to Off on the radio first.
+- **Bluetooth (930) and USB Function (980):** Turning off Bluetooth, or choosing Mass Storage, can cut the app off from the radio. Change it back on the radio.
+- **Not in the app:** FM Narrow (102), Offset Frequency (140), the CALL channels (204), the repeater list (210), the callsign list (220), digital squelch (620 and 621), and the memory card slot (850). Change these on the radio.
 
 ---
 
@@ -570,10 +591,10 @@ Both work by USB or Bluetooth. The app first checks which radio is connected, so
 
 If the Bluetooth connection to a TH-D75 or TH-D74 drops during an upload, the app says so, reconnects, and carries on where it stopped. Leave the radio on while it does this.
 
-### TM-D750 Channels and Backups
+### TM-D750 Uploads and Backups
 
-- **Upload:** The app saves a backup, writes the channels you changed, and checks each one. If a channel was changed on the radio since you downloaded, the app tells you and does not overwrite it.
-- **Files:** Uploading a file you opened replaces all the channels on the radio. The app asks you first.
+- **Upload:** The app saves a backup, writes the channels and settings you changed, and checks each one. If one of them was also changed on the radio since you downloaded, the app tells you and writes nothing.
+- **Files:** Uploading a file you opened replaces all the channels on the radio, and its settings if the file has them. The app asks you first, and lets you choose channels only.
 - **Copying from a handheld:** First download from the TM-D750. Then choose Copy Channels from TH-D75 File in the Radio menu, choose a file, and upload. Slots already in use are left alone. LSB, USB, CW and WFM channels are skipped, because the TM-D750 channels do not have those modes.
 - **Backups:** To find them, choose Show TM-D750 Backups in Finder in the Radio menu.
 
