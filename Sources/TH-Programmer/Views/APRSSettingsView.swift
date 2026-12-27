@@ -257,7 +257,10 @@ struct APRSSettingsView: View {
                 SettingPicker("Total Hops", selection: $settings.pathRegionHops,
                               options: APRSSettings.hopOptions, label: "Total hops of the Region path")
             } else {
-                Text("Enter the text of this path on the radio, in Menu 504.")
+                let i = Int(min(max(settings.pathType, 3), 5)) - 3
+                SettingTextField("Path", text: $settings.pathOthers[i], maxLength: APRSSettings.pathOthersLengths[i],
+                                 rule: .code(extra: "-,"),
+                                 label: "Path of Others \(i + 1), digipeater callsigns separated by commas, up to \(APRSSettings.pathOthersLengths[i]) characters")
             }
         }
     }

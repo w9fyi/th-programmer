@@ -69,6 +69,7 @@ struct RadioSettingsForm: View {
             lockSection
             unitsSection
             gpsSection
+            positionSection
             trackLogSection
             groupSection
             interfaceSection
@@ -401,6 +402,27 @@ struct RadioSettingsForm: View {
                 Toggle("PC Output \(name)", isOn: $settings.gpsOutputSentences[bit: bit])
                     .accessibilityLabel("Send \(name) to the computer")
             }
+        }
+    }
+
+    private var positionSection: some View {
+        Section {
+            SettingPicker("Position in Use", selection: $settings.positionSelected,
+                          options: RadioSettings.positionOptions,
+                          label: "Position in use, what the radio sends as your position")
+            ForEach(0..<5) { i in
+                let name = "Position \(i + 1)"
+                SettingTextField("\(name) Name", text: $settings.positions[i].name, maxLength: StoredPosition.nameLength,
+                                 label: "\(name) name, up to \(StoredPosition.nameLength) characters")
+                SettingEntryField(title: name, label: "\(name), latitude and longitude",
+                                  hint: "", entry: .position, bytes: $settings.positions[i].position)
+                SettingEntryField(title: "\(name) Altitude", label: "\(name) altitude in meters",
+                                  hint: "", entry: .altitude, bytes: $settings.positions[i].altitude)
+            }
+        } header: {
+            Text("My Position")
+        } footer: {
+            Text("Latitude and longitude in degrees, such as 40.6892, -74.0445. South and west are negative. Altitude is in meters.")
         }
     }
 

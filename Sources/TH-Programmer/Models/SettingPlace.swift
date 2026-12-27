@@ -19,8 +19,9 @@ enum SettingPlace<Settings> {
     case text(WritableKeyPath<Settings, String>, Int, length: Int)
     /// A callsign field. Spaces after the callsign are not part of it.
     case callsign(WritableKeyPath<Settings, String>, Int, length: Int)
-    /// Bytes kept as they are, for settings the user types as a SettingEntry.
-    case bytes(WritableKeyPath<Settings, [UInt8]>, Int, length: Int)
+    /// Bytes for a setting the user types as a SettingEntry. Bits outside the
+    /// mask read as 0 and are never changed.
+    case bytes(WritableKeyPath<Settings, [UInt8]>, Int, mask: [UInt8])
 
     func read(from image: Data, into settings: inout Settings) {
         switch self {
@@ -39,8 +40,8 @@ enum SettingPlace<Settings> {
         case let .callsign(key, offset, length):
             settings[keyPath: key] = image.settingText(at: offset, length: length)
                 .trimmingCharacters(in: .whitespaces)
-        case let .bytes(key, offset, length):
-            settings[keyPath: key] = (0..<length).map { image.uint8(at: offset + $0) }
+        case let .bytes(key, offset, mask):
+            settings[keyPath: key] = mask.enumerated().map { image.uint8(at: offset + $0) & $1 }
         }
     }
 
@@ -66,10 +67,12 @@ enum SettingPlace<Settings> {
         case let .text(key, offset, length), let .callsign(key, offset, length):
             guard settings[keyPath: key] != current[keyPath: key] else { return }
             image.setSettingText(settings[keyPath: key], at: offset, length: length)
-        case let .bytes(key, offset, length):
+        case let .bytes(key, offset, mask):
             let new = settings[keyPath: key]
-            guard new != current[keyPath: key], new.count == length else { return }
-            for i in 0..<length { image.setUInt8(new[i], at: offset + i) }
+            guard new != current[keyPath: key], new.count == mask.count else { return }
+            for (i, mask) in mask.enumerated() {
+                image.setUInt8(image.uint8(at: offset + i) & ~mask | new[i] & mask, at: offset + i)
+            }
         }
     }
 }

@@ -509,10 +509,10 @@ The full APRS configuration is available when a memory image is loaded (via down
 - **My Station:** Callsign, SSID, position comment, symbol
 - **Beacon:** Mode, interval, decay algorithm, proportional pathing, speed/altitude inclusion
 - **SmartBeaconing:** Low/high speed thresholds, slow/fast rates, turn angle/slope/time
-- **Path:** Digipeater path type, WIDE1-1, RELAY, region, total hops
+- **Path:** Digipeater path type, WIDE1-1, RELAY, region, total hops, and the text of the three Others paths
 - **Status Texts:** Up to 5 status messages of up to 42 characters, with individual TX rates
 - **Data:** Band, speed (1200/9600), TX delay, DCD sense, and the APRS lock for frequency, PTT and APRS key
-- **Objects:** Name, type, method, symbol and comment of the three objects, and which one is in use. Set the position on the radio, in Menu 516.
+- **Objects:** Name, position, type, method, symbol and comment of the three objects, and which one is in use. Type a position as on the Radio tab, under My Position.
 - **QSY Information:** What is added to the status text, and the limit distance
 - **Waypoint:** Format, name length, output
 - **Packet Filter:** Position limit and the types of station
@@ -551,6 +551,7 @@ These settings are for the TH-D75. Open Settings (Command-comma) and choose the 
 - **Lock:** What the key lock locks, DTMF lock, mic lock, volume lock
 - **Units:** Speed, altitude, temperature, lat/long format, grid square
 - **GPS:** Built-in GPS, position ambiguity, operating mode, battery saver, PC output and its sentences
+- **My Position:** The position the radio sends as yours, GPS or one of five stored ones, and the name, latitude, longitude and altitude of each. Type latitude and longitude in degrees with a comma, such as 40.6892, -74.0445. South and west are negative. The altitude is in meters.
 - **Track Log:** On or off, record method, interval, distance
 - **Memory Groups:** The name of each group, and whether it is part of the group link
 - **Interface:** Language, callsign readout, time zone, secret access code, FM radio and its auto mute return time, USB function, and USB or Bluetooth for GPS, APRS, KISS, DV/DR data and DV Gateway

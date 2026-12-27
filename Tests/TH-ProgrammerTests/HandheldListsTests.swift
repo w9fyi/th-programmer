@@ -321,12 +321,13 @@ final class RadioSettingsScreenTests: XCTestCase {
             SettingEntry.megahertz($0.range).bytes(from: "\($0.range.lowerBound)-\($0.range.upperBound)")!
         }
         settings.offsets = Array(repeating: SettingEntry.offset.bytes(from: "7.6")!, count: VFOBand.offsets.count)
+        for i in 0..<5 { settings.positions[i].position = SettingEntry.position.bytes(from: "40.6892, -74.0445")! }
         settings.write(to: &image)
         let host = NSHostingView(rootView: Screen(downloaded: RadioSettings(from: image)))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 7000), styleMask: [], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 8000), styleMask: [], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
-        host.frame = NSRect(x: 0, y: 0, width: 700, height: 7000)
+        host.frame = NSRect(x: 0, y: 0, width: 700, height: 8000)
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(1))
 
@@ -352,9 +353,11 @@ final class RadioSettingsScreenTests: XCTestCase {
         let rows = seen.map(plain)
         let wanted = VFOBand.limits.map { "Tuning Range, \($0.name)" } + VFOBand.offsets.map { "Offset, \($0.name)" }
             + VFOBand.narrow.map { "FM Narrow, \($0.name)" }
+            + (1...5).flatMap { ["Position \($0) Name", "Position \($0)", "Position \($0) Altitude"] }
             + RadioSettings.equalizerBands.map { "RX \($0)" } + RadioSettings.equalizerBands.prefix(4).map { "TX \($0)" }
         for row in wanted { XCTAssertEqual(rows.filter { $0 == plain(row) }.count, 1, "\(row) in \(seen)") }
         XCTAssertEqual(seen.filter { $0 == "7.60" }.count, VFOBand.offsets.count, "the downloaded offsets are shown")
+        XCTAssertEqual(seen.filter { $0.contains("40.689200") }.count, 5, "the downloaded positions are shown")
         for i in 0..<10 { XCTAssertEqual(rows.filter { $0 == "channel\(i)code" }.count, 2, "DTMF and EchoLink channel \(i)") }
     }
 }

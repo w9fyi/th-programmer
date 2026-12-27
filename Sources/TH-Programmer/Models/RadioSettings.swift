@@ -147,6 +147,8 @@ struct RadioSettings: ImageSettings {
     var trackLogMethod: UInt8 = 0        // Menu 412
     var trackLogInterval: UInt16 = 10    // Menu 413: seconds, 2–1800
     var trackLogDistance: UInt16 = 1     // Menu 414: hundredths, 1–999
+    var positionSelected: UInt8 = 5      // Menu 401: 0–4 a stored position, 5 = GPS
+    var positions = [StoredPosition](repeating: StoredPosition(), count: 5)   // Menu 401
 
     // MARK: - Equalizer. Stored so that 9 is 0 dB.
     var rxEqualizer: Bool = false        // Menu 911
@@ -162,6 +164,8 @@ struct RadioSettings: ImageSettings {
     var keyLockKeys: Bool = false        // Menu 960
     var keyLockFrequency: Bool = false   // Menu 960
     var dvGatewayInterface: UInt8 = 0    // Menu 985
+
+    static let positionOptions = (1...5).map { "My Position \($0)" } + ["GPS"]
 
     static var places: [SettingPlace<RadioSettings>] {
         menuPlaces + groupPlaces + gpsPlaces + equalizerPlaces + listPlaces
@@ -197,14 +201,24 @@ struct RadioSettings: ImageSettings {
             .byte(\.trackLogMethod, 0x1108),
             .word(\.trackLogInterval, 0x1110),
             .word(\.trackLogDistance, 0x1112),
-        ]
+            .byte(\.positionSelected, 0x11C0),
+        ] + (0..<5).flatMap { i -> [SettingPlace<RadioSettings>] in
+            let start = 0x1120 + i * 0x20
+            return [
+                .bytes(\.positions[i].altitude, start, mask: SettingEntry.altitude.mask),
+                .bytes(\.positions[i].position, start + 4, mask: SettingEntry.position.mask),
+                .text(\.positions[i].name, start + 14, length: StoredPosition.nameLength),
+            ]
+        }
     }
 
     private static var listPlaces: [SettingPlace<RadioSettings>] {
         (0..<10).flatMap { i -> [SettingPlace<RadioSettings>] in
             [.text(\.dtmfCodes[i], 0x0040 + 16 * i, length: 16), .text(\.dtmfNames[i], 0x0100 + 16 * i, length: 16),
              .text(\.echoLinkCodes[i], 0x0200 + 8 * i, length: 8), .text(\.echoLinkNames[i], 0x0250 + 8 * i, length: 8)]
-        } + VFOBand.limits.indices.map { .bytes(\.vfoLimits[$0], 0x0750 + 8 * $0, length: 8) }
+        } + VFOBand.limits.indices.map {
+            .bytes(\.vfoLimits[$0], 0x0750 + 8 * $0, mask: SettingEntry.megahertz(VFOBand.limits[$0].range).mask)
+        }
     }
 
     private static var equalizerPlaces: [SettingPlace<RadioSettings>] {
@@ -480,12 +494,24 @@ extension MemoryMap {
 
 // MARK: - APRS Settings
 
-/// One of the three objects in Menu 516, without its position.
+/// One of the five positions in Menu 401.
+struct StoredPosition: Equatable {
+    static let nameLength = 8
+
+    var name = ""
+    /// Stored as SettingEntry.position and SettingEntry.altitude.
+    var position = [UInt8](repeating: 0, count: 9)
+    var altitude = [UInt8](repeating: 0, count: 4)
+}
+
+/// One of the three objects in Menu 516.
 struct APRSObject: Equatable {
     static let nameLength = 9
     static let commentLength = 42
 
     var name: String = ""
+    /// Stored as SettingEntry.position.
+    var position = [UInt8](repeating: 0, count: 9)
     var type: UInt8 = 0
     var method: UInt8 = 0
     var symbolTable = UInt8(ascii: "/")
@@ -548,11 +574,14 @@ struct APRSSettings: ImageSettings {
     var smartBeaconingTurnSlope: UInt8 = 26  // Menu 534: 1–255
     var smartBeaconingTurnTime: UInt8 = 60   // Menu 535: 5–180 sec
 
-    // MARK: - Packet path (Menu 504), for Relay and Region
+    // MARK: - Packet path (Menu 504), for Relay, Region and Others
     var pathRelay: Bool = true
     var pathRelayHops: UInt8 = 1         // 0–7
     var pathRegionName: String = ""      // up to 5 characters
     var pathRegionHops: UInt8 = 1        // 0–7
+    /// Others 1 to 3: digipeater callsigns, separated by commas.
+    var pathOthers = [String](repeating: "", count: 3)
+    static let pathOthersLengths = [79, 29, 29]
 
     // MARK: - Objects (Menu 516)
     var objects = [APRSObject](repeating: APRSObject(), count: 3)
@@ -615,9 +644,9 @@ struct APRSSettings: ImageSettings {
 
     private static var objectPlaces: [SettingPlace<APRSSettings>] {
         [.byte(\.objectSelected, 0x19C0)] + (0..<3).flatMap { i -> [SettingPlace<APRSSettings>] in
-            // The position comes first, in bytes 0 to 8. It is left alone.
             let start = 0x1900 + i * 0x40
             return [
+                .bytes(\.objects[i].position, start, mask: SettingEntry.position.mask),
                 .text(\.objects[i].name, start + 9, length: APRSObject.nameLength),
                 .byte(\.objects[i].type, start + 18),
                 .byte(\.objects[i].method, start + 19),
@@ -643,6 +672,9 @@ struct APRSSettings: ImageSettings {
             .byte(\.pathRelayHops, 0x1379),
             .text(\.pathRegionName, 0x137A, length: 5),
             .byte(\.pathRegionHops, 0x137F),
+            .text(\.pathOthers[0], 0x1380, length: pathOthersLengths[0]),
+            .text(\.pathOthers[1], 0x13CF, length: pathOthersLengths[1]),
+            .text(\.pathOthers[2], 0x1400, length: pathOthersLengths[2]),
             .byte(\.pcOutput, 0x1216),
             .byte(\.network, 0x1460),
             .text(\.altnetAddress, 0x1461, length: 6),

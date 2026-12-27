@@ -82,7 +82,9 @@ final class SettingPlaceTests: XCTestCase {
                 case let .byte(_, o), let .flag(_, o): return (0..<8).map { o * 8 + $0 }
                 case let .word(_, o): return (o * 8..<(o + 2) * 8).map { $0 }
                 case let .lowBits(_, o, m), let .bit(_, o, m): return (0..<8).filter { m & (1 << $0) != 0 }.map { o * 8 + $0 }
-                case let .text(_, o, n), let .callsign(_, o, n), let .bytes(_, o, n): return (o * 8..<(o + n) * 8).map { $0 }
+                case let .text(_, o, n), let .callsign(_, o, n): return (o * 8..<(o + n) * 8).map { $0 }
+                case let .bytes(_, o, mask):
+                    return mask.enumerated().flatMap { i, m in (0..<8).filter { m & (1 << $0) != 0 }.map { (o + i) * 8 + $0 } }
                 }
             }
         }

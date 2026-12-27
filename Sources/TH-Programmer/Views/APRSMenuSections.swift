@@ -25,6 +25,8 @@ struct APRSMenuSections: View {
                 let name = "Object \(i + 1)"
                 SettingTextField("\(name) Name", text: $settings.objects[i].name, maxLength: APRSObject.nameLength,
                                  label: "\(name) name, up to \(APRSObject.nameLength) characters")
+                SettingEntryField(title: "\(name) Position", label: "\(name) position, latitude and longitude",
+                                  hint: "", entry: .position, bytes: $settings.objects[i].position)
                 SettingPicker("\(name) Type", selection: $settings.objects[i].type,
                               options: APRSObject.typeOptions, label: "\(name) type")
                 SettingPicker("\(name) Method", selection: $settings.objects[i].method,
@@ -40,7 +42,7 @@ struct APRSMenuSections: View {
         } header: {
             Text("Objects")
         } footer: {
-            Text("Set the position of an object on the radio, in Menu 516.")
+            Text("A position is latitude and longitude in degrees, such as 40.6892, -74.0445. South and west are negative.")
         }
     }
 

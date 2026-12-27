@@ -68,6 +68,11 @@ final class SettingMenuTests: XCTestCase {
         }
         aprs("504", [0x1378: 1, 0x1379: 3]) { $0.pathRelay = true; $0.pathRelayHops = 3 }
         aprs("504", bytes("TX", at: 0x137A).merging([0x137F: 2]) { a, _ in a }) { $0.pathRegionName = "TX"; $0.pathRegionHops = 2 }
+        aprs("504", bytes("W1AW-1,WIDE2-1", at: 0x1380)) { $0.pathOthers[0] = "W1AW-1,WIDE2-1" }
+        aprs("504", bytes("A", at: 0x13CF).merging(bytes("B", at: 0x1400)) { a, _ in a }) { $0.pathOthers[1] = "A"; $0.pathOthers[2] = "B" }
+        aprs("516", [0x1940: 40, 0x1941: 41, 0x1942: 0xC0, 0x1943: 0x0D, 0x1944: 74, 0x1945: 2, 0x1946: 0x2C, 0x1947: 0x1A, 0x1948: 0x08]) {
+            $0.objects[1].position = SettingEntry.position.bytes(from: "40.6892, -74.0445")!
+        }
         aprs("516", [0x19C0: 2]) { $0.objectSelected = 2 }
         aprs("516", bytes("NET", at: 0x1909)) { $0.objects[0].name = "NET" }
         aprs("516", [0x1952: 3, 0x1953: 4, 0x1954: 0x5C, 0x1955: 0x59]) {
@@ -139,6 +144,23 @@ final class SettingMenuTests: XCTestCase {
         s.write(to: &image)
         XCTAssertEqual(Array(image[0x1940..<0x1949]), [UInt8](repeating: 0xA5, count: 9))
         XCTAssertEqual(image[0x1980], 0xA5)
+    }
+
+    /// The bits that share a byte with the directions are kept.
+    func testAStoredPosition() {
+        var image = Data(repeating: 0xA7, count: MEMORY_SIZE)
+        let before = image
+        var s = RadioSettings(from: image)
+        s.positionSelected = 1
+        s.positions[1].name = "HOME"
+        s.positions[1].position = SettingEntry.position.bytes(from: "40.6892, -74.0445")!
+        s.positions[1].altitude = SettingEntry.altitude.bytes(from: "-1")!
+        s.write(to: &image)
+        XCTAssertEqual(Array(image[0x1140..<0x1156]), [255, 255, 255, 255, 40, 41, 0xC0, 0x0D, 74, 2, 0x2C, 0x1A, 0xAB, 0xA7]
+                       + Array("HOME".utf8) + [0, 0, 0, 0])
+        XCTAssertEqual(image[0x11C0], 1)
+        XCTAssertEqual((0..<MEMORY_SIZE).filter { image[$0] != before[$0] && !(0x1140..<0x1156).contains($0) }, [0x11C0])
+        XCTAssertEqual(SettingEntry.position.show(RadioSettings(from: image).positions[1].position), "40.689200, -74.044500")
     }
 
     func testChoices() {

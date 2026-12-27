@@ -147,7 +147,7 @@ extension TMD750Settings {
     private static let gps = TMD750MenuSection(title: "GPS", menus: [
         toggle("400", "Built-in GPS", 0x50600),
         TMD750Menu(number: "401", title: "My Position", fields: [
-            choice("Position in Use", 0x506B0, (1...5).map { "My Position \($0)" } + ["GPS"]),
+            choice("Position in Use", 0x506B0, RadioSettings.positionOptions),
         ] + (0..<5).flatMap { i -> [TMD750Field] in
             let start = 0x50610 + 32 * i
             return [text("Position \(i + 1) Name", start + 14, 8),

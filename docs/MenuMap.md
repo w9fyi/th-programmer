@@ -4,7 +4,7 @@ Which radio menus TH-Programmer can edit, checked on 26 December 2026 and update
 
 ## Summary
 
-- **TH-D75:** 217 menus, of which 193 hold a setting. 190 have a control, and 3 work in part. None are missing. The notes further down say what was tried on a radio.
+- **TH-D75:** 217 menus, of which 193 hold a setting. All 193 have a control. The notes further down say what was tried on a radio.
 - **TM-D750:** 249 menus, of which 217 hold a setting. 204 have a control, 5 work in part, and 8 are missing. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
@@ -83,6 +83,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 311 TX Monitor
 - 312 Digital Auto Reply
 - 400 Built-in GPS
+- 401 My Position: the position in use, and the name, position and altitude of all five
 - 402 Position Ambiguity
 - 403 Operating Mode
 - 404 Battery Saver
@@ -96,6 +97,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 501 Icon
 - 502 Position Comment
 - 503 Status Text
+- 504 Packet Path
 - 505 Data Speed
 - 506 Data Band
 - 507 DCD Sense
@@ -107,6 +109,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 513 Prop. Pathing
 - 514 Speed
 - 515 Altitude
+- 516 Object
 - 520 QSY Info. in Status
 - 521 Tone/Narrow
 - 522 Shift/Offset
@@ -226,12 +229,6 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 985 DV Gateway
 - 990 Language
 
-### Work in Part
-
-- 401 My Position: the source can be chosen in the live controls only, and the stored positions cannot be edited
-- 504 Packet Path: everything but the text of the Others paths
-- 516 Object: everything but the position, which has to be set on the radio
-
 ### RPT1 and RPT2 on the D-STAR Tab
 
 These fields are not menus. They change the frequency in use on each band.
@@ -250,6 +247,16 @@ The other cases were tested the same way:
 - **RPT1 stored in a memory channel:** kept in the channel.
 
 So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
+
+### 401, 504 and 516
+
+These are stored in the same form as on the TM-D750. The places come from the public map. On 27 December 2026 two positions, the text of Others 1 and an object's position were changed on a TH-D75 with Kenwood's firmware 1.03. The radio kept and showed them, and nothing else in the downloaded memory changed except one byte of the VFO state.
+
+- **401 My Position:** five records of 32 bytes at 0x1120. Each has the altitude in meters, the position, and a name of up to 8 characters. The position in use is at 0x11C0, 0 to 4 for a stored position or 5 for GPS.
+- **504 Packet Path:** the text of Others 1 is at 0x1380, up to 79 characters. Others 2 is at 0x13CF and Others 3 at 0x1400, up to 29 characters each.
+- **516 Object:** the position is the first 9 bytes of each object's record, at 0x1900, 0x1940 and 0x1980.
+
+A position is 9 bytes: degrees, minutes and ten-thousandths of a minute for the latitude and then the longitude, and a byte with bit 0x04 for south and bit 0x08 for west. The app leaves the other bits of that byte alone.
 
 ### 230 Hotspot List
 
