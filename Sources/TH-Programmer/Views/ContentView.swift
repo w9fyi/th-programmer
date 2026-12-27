@@ -63,7 +63,7 @@ struct ContentView: View {
                         .tabItem { Label("Reflector", systemImage: Tab.reflector.icon) }
                         .tag(Tab.reflector)
                 }
-                .navigationTitle("\(store.memoryMap?.radioName ?? "TH-D75") — \(selectedTab.title)")
+                .navigationTitle("\(RadioStore.titleName(memory: store.memoryMap?.radioName, radio: store.selectedRadio?.name)) — \(selectedTab.title)")
                 .toolbar { globalToolbar }
             }
 

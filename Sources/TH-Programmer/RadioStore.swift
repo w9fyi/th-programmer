@@ -256,6 +256,15 @@ final class RadioStore: ObservableObject {
     /// For "Download from …".
     var radioName: String { selectedRadio?.name ?? "Radio" }
 
+    /// What the window title names: the radio the open memory belongs to, else
+    /// the chosen radio, else the app. A radio that hasn't named itself yet is
+    /// called "the radio on …", which doesn't work as a title.
+    nonisolated static func titleName(memory: String?, radio: String?) -> String {
+        if let memory { return memory }
+        guard let radio, !radio.hasPrefix("the ") else { return "TH-Programmer" }
+        return radio
+    }
+
     /// Ask which radio to use.
     func chooseRadio() {
         guard !isBusy, !liveConnected else { return }

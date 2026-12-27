@@ -148,3 +148,13 @@ final class HandheldFileTests: XCTestCase {
         XCTAssertEqual(blank.aBandCallSource, .band)
     }
 }
+
+final class WindowTitleTests: XCTestCase {
+    func testTitleNamesTheOpenMemoryThenTheChosenRadio() {
+        XCTAssertEqual(RadioStore.titleName(memory: "TH-D75", radio: "TM-D750"), "TH-D75")
+        XCTAssertEqual(RadioStore.titleName(memory: nil, radio: "TM-D750"), "TM-D750")
+        XCTAssertEqual(RadioStore.titleName(memory: nil, radio: "TH-D74"), "TH-D74")
+        XCTAssertEqual(RadioStore.titleName(memory: nil, radio: "the radio on USB"), "TH-Programmer")
+        XCTAssertEqual(RadioStore.titleName(memory: nil, radio: nil), "TH-Programmer")
+    }
+}
