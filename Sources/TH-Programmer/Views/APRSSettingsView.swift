@@ -49,8 +49,8 @@ struct APRSSettingsView: View {
             }
             .padding(12)
         }
-        .onAppear { loadSettings() }
-        .onReceive(store.$memoryMap) { _ in loadSettings() }
+        .onAppear { loadSettings(from: store.memoryMap) }
+        .onReceive(store.$memoryMap) { loadSettings(from: $0) }
     }
 
     // MARK: - Live CAT APRS Controls
@@ -142,26 +142,18 @@ struct APRSSettingsView: View {
                 TextField("e.g. AI5OS", text: $settings.myCallsign)
                     .frame(width: 120)
                     .onChange(of: settings.myCallsign) { _, v in
-                        if v.count > 9 { settings.myCallsign = String(v.prefix(9)) }
+                        if v.count > 6 { settings.myCallsign = String(v.prefix(6)) }
                     }
             }
-            .accessibilityLabel("My APRS callsign, up to 9 characters")
+            .accessibilityLabel("My APRS callsign, up to 6 characters, without the SSID")
 
-            Picker("SSID", selection: $settings.mySSID) {
-                ForEach(Array(APRSSettings.ssidOptions.enumerated()), id: \.offset) { i, label in
-                    Text(label).tag(UInt8(i))
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityLabel("APRS SSID, identifies this station among your callsign group")
+            SettingPicker("SSID", selection: $settings.mySSID,
+                          options: APRSSettings.ssidOptions,
+                          label: "APRS SSID, identifies this station among your callsign group")
 
-            Picker("Position Comment", selection: $settings.positionComment) {
-                ForEach(Array(APRSSettings.positionCommentOptions.enumerated()), id: \.offset) { i, name in
-                    Text(name).tag(UInt8(i))
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityLabel("Position comment, describes your current status in APRS beacons")
+            SettingPicker("Position Comment", selection: $settings.positionComment,
+                          options: APRSSettings.positionCommentOptions,
+                          label: "Position comment, describes your current status in APRS beacons")
 
             symbolPicker
         }
@@ -178,13 +170,9 @@ struct APRSSettingsView: View {
             .accessibilityLabel("Beacon transmission mode")
 
             if settings.beaconMode == 1 || settings.beaconMode == 2 {
-                Picker("Interval", selection: $settings.beaconInterval) {
-                    ForEach(Array(APRSSettings.beaconIntervalOptions.enumerated()), id: \.offset) { i, label in
-                        Text(label).tag(UInt8(i))
-                    }
-                }
-                .pickerStyle(.menu)
-                .accessibilityLabel("Beacon transmission interval")
+                SettingPicker("Interval", selection: $settings.beaconInterval,
+                              options: APRSSettings.beaconIntervalOptions,
+                              label: "Beacon transmission interval")
             }
 
             Toggle("Decay Algorithm", isOn: $settings.decayAlgorithm)
@@ -204,11 +192,11 @@ struct APRSSettingsView: View {
     private var smartBeaconingSection: some View {
         Section("SmartBeaconing") {
             Stepper("Low Speed: \(settings.smartBeaconingLow) mph",
-                    value: $settings.smartBeaconingLow, in: 1...30)
+                    value: $settings.smartBeaconingLow, in: 2...30)
                 .accessibilityLabel("SmartBeaconing low speed threshold, \(settings.smartBeaconingLow) mph. Below this speed, slow rate is used.")
 
             Stepper("High Speed: \(settings.smartBeaconingHigh) mph",
-                    value: $settings.smartBeaconingHigh, in: 10...100)
+                    value: $settings.smartBeaconingHigh, in: 2...90)
                 .accessibilityLabel("SmartBeaconing high speed threshold, \(settings.smartBeaconingHigh) mph. Above this speed, fast rate is used.")
 
             Stepper("Slow Rate: \(settings.smartBeaconingSlowRate) min",
@@ -235,13 +223,9 @@ struct APRSSettingsView: View {
 
     private var pathSection: some View {
         Section("Path") {
-            Picker("Digipeater Path", selection: $settings.pathType) {
-                ForEach(Array(APRSSettings.pathTypeOptions.enumerated()), id: \.offset) { i, name in
-                    Text(name).tag(UInt8(i))
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityLabel("APRS digipeater path for beacon forwarding")
+            SettingPicker("Digipeater Path", selection: $settings.pathType,
+                          options: APRSSettings.pathTypeOptions,
+                          label: "APRS digipeater path for beacon forwarding")
 
             if settings.pathType == 0 {
                 Toggle("WIDE1-1", isOn: $settings.pathWide1_1)
@@ -290,21 +274,13 @@ struct APRSSettingsView: View {
             .pickerStyle(.segmented)
             .accessibilityLabel("Data speed for APRS packets, 1200 or 9600 baud")
 
-            Picker("TX Delay", selection: $settings.txDelay) {
-                ForEach(Array(APRSSettings.txDelayOptions.enumerated()), id: \.offset) { i, name in
-                    Text(name).tag(UInt8(i))
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityLabel("Transmit delay before packet data, allows repeater to key up")
+            SettingPicker("TX Delay", selection: $settings.txDelay,
+                          options: APRSSettings.txDelayOptions,
+                          label: "Transmit delay before packet data, allows repeater to key up")
 
-            Picker("DCD Sense", selection: $settings.dcdSense) {
-                ForEach(Array(APRSSettings.dcdSenseOptions.enumerated()), id: \.offset) { i, name in
-                    Text(name).tag(UInt8(i))
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityLabel("Data carrier detect sense mode, controls when the radio transmits")
+            SettingPicker("DCD Sense", selection: $settings.dcdSense,
+                          options: APRSSettings.dcdSenseOptions,
+                          label: "Data carrier detect sense mode, controls when the radio transmits")
         }
     }
 
@@ -313,11 +289,11 @@ struct APRSSettingsView: View {
     @ViewBuilder
     private func statusTextField(_ n: Int, text: Binding<String>, rate: Binding<UInt8>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField("Status \(n) (up to 45 chars)", text: text)
+            TextField("Status \(n) (up to \(APRSSettings.statusTextLength) characters)", text: text)
                 .onChange(of: text.wrappedValue) { _, v in
-                    if v.count > 45 { text.wrappedValue = String(v.prefix(45)) }
+                    if v.count > APRSSettings.statusTextLength { text.wrappedValue = String(v.prefix(APRSSettings.statusTextLength)) }
                 }
-                .accessibilityLabel("APRS status message \(n), up to 45 characters")
+                .accessibilityLabel("APRS status message \(n), up to \(APRSSettings.statusTextLength) characters")
             Picker("TX Rate \(n)", selection: rate) {
                 ForEach(Array(APRSSettings.statusTxRateOptions.enumerated()), id: \.offset) { i, label in
                     Text(label).tag(UInt8(i))
@@ -364,8 +340,10 @@ struct APRSSettingsView: View {
 
     // MARK: - Helpers
 
-    private func loadSettings() {
-        guard let map = store.memoryMap else { return }
+    /// Takes the image as an argument: the store publishes a new image just
+    /// before it replaces the old one, so reading the store would show the old.
+    private func loadSettings(from map: MemoryMap?) {
+        guard let map else { return }
         let s = map.aprsSettings()
         settings = s
         original = s

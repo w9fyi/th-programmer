@@ -43,6 +43,8 @@ Reflectors and QuadNet groups work with a TH-D75 or TM-D750 in Terminal Mode, or
 2. Pair the radio with your Mac in System Settings, Bluetooth.
 3. In TH-Programmer's Settings (Command-comma), open the Communication tab, find the radio under Bluetooth, and press Select. If it is not connected yet, press Connect.
 
+**If you have more than one radio:** Press Shift-Command-K, or choose Choose Radio in the Radio menu. Press the number of the radio you want. The app uses that radio for everything: memories, live control, hotspots and Terminal Mode. It remembers your choice, and the Radio menu shows which radio is selected.
+
 You can also choose a USB port or a Bluetooth radio from the Port menu in the Communication tab. USB is faster for downloading and uploading.
 
 The radio must not be in Terminal Mode for anything except reflectors and QuadNet groups.
@@ -179,9 +181,9 @@ The radio stays in Terminal Mode until you change Menu 650 back.
 
 ### Connecting the Radio
 
-Connecting to a reflector or group also connects the radio, so you can usually skip this step. To connect only the radio, press Shift-Command-K, or choose Connect Radio on the Reflector tab.
+Connecting to a reflector or group also connects the radio, so you can usually skip this step. To connect only the radio, press Option-Command-K, or choose Connect Radio on the Reflector tab.
 
-The app looks for a radio by itself and tells you when it is ready. If it finds more than one, it asks "Which Radio?" Press a number to choose one, or press Return for the one named in the message, normally the one you used last.
+The app uses the radio you chose in the Radio menu and tells you when it is ready. To use another one, press Shift-Command-K. If you have never chosen a radio and the app finds more than one, it asks "Which Radio?" and remembers your answer.
 
 ### Connecting to a Reflector
 
@@ -279,13 +281,14 @@ To see who has joined and which reflectors the groups are linked to, open [QuadN
 ### Disconnecting
 
 - **Reflector or group:** Press Command-D. The radio stays connected to the app.
-- **Radio:** Press Shift-Command-K. This also disconnects the reflector or group. To use the radio normally again, change Menu 650 on the radio.
+- **Radio:** Press Option-Command-K. This also disconnects the reflector or group. To use the radio normally again, change Menu 650 on the radio.
 
 ### Reflector Keyboard Shortcuts
 
 - **Command-K:** Connect to a reflector or group
 - **Command-D:** Disconnect from the reflector, or leave the group
-- **Shift-Command-K:** Connect or disconnect the radio
+- **Shift-Command-K:** Choose the radio
+- **Option-Command-K:** Connect or disconnect the radio
 - **Command-B:** Browse reflectors
 - **Command-F:** Add a favorite
 - **Command-1 to Command-9:** Connect to a favorite
@@ -474,46 +477,47 @@ The full APRS configuration is available when a memory image is loaded (via down
 - **Beacon:** Mode, interval, decay algorithm, proportional pathing, speed/altitude inclusion
 - **SmartBeaconing:** Low/high speed thresholds, slow/fast rates, turn angle/slope/time
 - **Path:** Digipeater path type, WIDE1-1, total hops
-- **Status Texts:** Up to 5 status messages with individual TX rates
+- **Status Texts:** Up to 5 status messages of up to 42 characters, with individual TX rates
 - **Data:** Band, speed (1200/9600), TX delay, DCD sense
 
-Click **Save** to write changes to the memory image. Upload to the radio to apply.
+Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
 
 ---
 
 ## Radio Settings
 
-These settings are for the TH-D75 and TH-D74. Access from the window menu. Edit radio-wide settings stored in the clone blob:
+These settings are for the TH-D75. Open Settings (Command-comma) and choose the Radio tab. The TH-D74 keeps many of these settings elsewhere, so this tab is closed for a TH-D74 or TM-D750. If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
 
-- **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift
+- **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift, 1750 Hz TX hold, QSO log
 - **Filters:** SSB high cut, CW width, AM high cut
-- **Scan:** Resume mode, time/carrier restart, priority scan
-- **VOX:** Enable, gain, delay
-- **DTMF:** Encode speed, hold, pause
+- **Scan:** Resume method, priority scan, backlight during scan, auto weather scan
+- **VOX:** Enable, gain, delay, TX on busy
+- **DTMF:** Encode speed, pause time, TX hold
 - **CW:** Pitch, reverse
-- **Display:** Backlight, brightness, meter type, background color, single band display
-- **Audio:** Balance, beep, beep volume, voice guidance, USB audio
-- **Power:** Battery saver, auto power off
+- **Display:** Backlight, brightness, meter type, background color, single band display, info backlight, power-on message, LEDs
+- **Audio:** Balance, beep, beep volume, voice guidance, USB audio output level, TX monitor, recording band, memory recall method
+- **Power:** Battery saver, auto power off, battery charging
 - **Bluetooth:** Enable, auto connect
-- **PF Keys:** PF1, PF2, mic PF1/PF2/PF3 assignments
+- **PF Keys:** PF1, PF2, mic PF1/PF2/PF3 assignments, cursor shift
 - **Lock:** DTMF lock, mic lock, volume lock
 - **Units:** Speed, altitude, temperature, lat/long format, grid square
+- **Interface:** Language, callsign readout, FM radio, USB function, and USB or Bluetooth for GPS, APRS, KISS and DV/DR data
+- **TX Power:** A band and B band
 
-Click **Save** to write changes to the memory image. Upload to the radio to apply.
+Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
 
 ---
 
 ## D-STAR Settings
 
-These settings are for the TH-D75 and TH-D74. Edit D-STAR configuration stored in the clone blob:
+These settings are for the TH-D75. Open Settings (Command-comma) and choose the D-STAR tab. This tab is closed for a TH-D74 or TM-D750. If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
 
-- **My Station:** Callsign (8 chars) + suffix (4 chars)
-- **TX Messages:** Up to 5 messages (20 chars each)
-- **Repeater Routing:** A-band and B-band UR/RPT1/RPT2 calls
-- **DV Options:** Direct reply, auto reply timing, data TX end timing, EMR volume, RX AFC, FM auto detect
-- **Digital Squelch:** Off, code squelch, or callsign squelch
-- **GPS Data TX:** GPS info in frame, NMEA sentence, auto TX interval
-- **RX Notification:** Break-in display, size, hold time, callsign announce, standby beep
+- **My Station:** The first of the radio's own callsigns (Menu 610), up to 8 characters, and a suffix of up to 4
+- **A Band Repeater and B Band Repeater:** RPT1 and RPT2 of the frequency in use on each band. They can be edited when the band is on DV and not on a memory channel. In DR mode the radio takes them from its chosen repeater or hotspot, and on a memory channel it takes them from that channel, so they are only shown.
+- **DV Options:** Auto reply, direct reply, auto reply timing, data TX end timing, RX AFC, FM auto detect
+- **Digital Squelch and Data:** EMR volume, data frame output, digital squelch (off, code or callsign), digital code (00 to 99)
+
+Click **Save** to write changes to the memory image. Upload to the radio to apply. Saving changes only the settings you edited.
 
 ---
 
@@ -534,9 +538,9 @@ Click **Find Repeaters** in the toolbar to search the RepeaterBook database.
 ### Opening and Saving Files
 
 - **Open:** Press Command-O, and choose a TH-D74, TH-D75 or TM-D750 file.
-- **Save As:** Press Shift-Command-S. TH-D75 files end in .d75 and TM-D750 files end in .d750ch.
+- **Save As:** Press Shift-Command-S. TH-D75 files end in .d75, TH-D74 files in .d74, and TM-D750 files in .d750ch. If you leave the ending out, the app adds it.
 
-A .d75 file uses the standard Kenwood format and also works with Kenwood's MCP-D75 software. A .d750ch file works only in TH-Programmer.
+The app opens .d74 and .d75 files from Kenwood's software, and keeps the parts it does not use when you save. A file downloaded with this app is shorter than Kenwood's, and has not been tried in Kenwood's software. A .d750ch file works only in TH-Programmer.
 
 ### Downloading and Uploading
 
@@ -596,6 +600,8 @@ For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 ### Download or upload fails
 
+- Check that the Radio menu names the right radio. If not, press Shift-Command-K to choose another.
+- Make sure that the radio is not in Terminal Mode or Direct Mode.
 - Use a USB cable if a download over Bluetooth fails.
 - Make sure no other app (CHIRP, MCP-D75, etc.) has the serial port open.
 - If the radio beeps and the download stalls, power-cycle the radio and try again.
@@ -625,7 +631,8 @@ For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 ### Settings don't match after upload
 
-- Some settings use inverted encoding: Mic Sensitivity (0=High, 2=Low), Brightness (0=Low, 2=High), Voice Guidance (Auto1 and Auto2 are swapped in the blob).
+- In DR mode, RPT1 and RPT2 come from the chosen repeater or hotspot. To change a hotspot, use Menu 230 on the radio. On a memory channel they come from that channel, so edit it on the Memories tab.
+- Versions of the app from before the fix of 26 December 2026 showed some choices in the wrong order and stored some settings in the wrong place. Set those again in the current version.
 - AF Gain and D-Star active slot are volatile — they are not stored in the clone blob and reset on power cycle.
 
 ---

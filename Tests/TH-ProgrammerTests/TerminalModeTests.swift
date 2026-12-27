@@ -78,6 +78,48 @@ final class TerminalModeTests: XCTestCase {
         let other = BluetoothRadio(name: "TH-D75", addressString: "00-00-00-00-00-02", isConnected: false)
         let choices = try XCTUnwrap(TerminalRadioFinder.choices(plan([("/dev/a", .silent)], [d75, other]).candidates, lastUsed: nil))
         XCTAssertEqual(choices.radios.map(choices.title), ["TH-D75 (00-01), Bluetooth", "TH-D75 (00-02), Bluetooth", "Radio on USB"])
+        XCTAssertEqual(choices.radios.map(choices.name), ["TH-D75 (00-01)", "TH-D75 (00-02)", "Radio on USB"])
+    }
+
+    // MARK: - One choice for the whole app
+
+    func testOnlyTheChosenRadioIsUsedForTerminalMode() {
+        let chosen = TerminalRadioCandidate(name: "TH-D75", path: d75Path)
+        let both = plan([], [d750, d75], last: d750Path).candidates
+        XCTAssertEqual(TerminalRadioFinder.matching(chosen, in: both).map(\.path), [d75Path])
+        XCTAssertEqual(TerminalRadioFinder.matching(chosen, in: plan([], [d750]).candidates), [], "never another radio")
+        XCTAssertTrue(TerminalRadioFinder.chosenNotFound(chosen, problems: ["About the TM-D750."]).hasPrefix("TH-D75 was not found"))
+    }
+
+    func testARadioChosenByItsUSBPortMayCarryVoiceOverBluetooth() {
+        let d750USB = TerminalRadioCandidate(name: "TM-D750", path: "/dev/a")
+        let found = plan([("/dev/a", .commands(.tmd750, gateway: 2))], [d75, d750])
+        XCTAssertEqual(TerminalRadioFinder.matching(d750USB, in: found.candidates).map(\.path), [d750Path])
+        let d75USB = TerminalRadioCandidate(name: "TH-D75", path: "/dev/b")
+        XCTAssertEqual(TerminalRadioFinder.matching(d75USB, in: plan([("/dev/b", .silent)], [d75, d750]).candidates).map(\.path), ["/dev/b"])
+        let direct = plan([("/dev/a", .commands(.tmd750, gateway: 1))], [d75, d750])
+        XCTAssertEqual(TerminalRadioFinder.matching(d750USB, in: direct.candidates), [])
+        XCTAssertTrue(TerminalRadioFinder.chosenNotFound(d750USB, problems: direct.problems).contains("Set Menu 650"))
+    }
+
+    func testTheRadioMenuListsOneRadioToo() throws {
+        XCTAssertNil(RadioChoices([], selected: nil))
+        let cable = TerminalRadioCandidate(name: "TH-D75", path: "/dev/cu.usbmodem1")
+        let air = TerminalRadioCandidate(name: "TH-D75", path: d75Path)
+        XCTAssertEqual(RadioChoices([air], selected: nil)?.usual, air)
+        let choices = try XCTUnwrap(RadioChoices([cable, air], selected: d75Path))
+        XCTAssertEqual(choices.usual, air)
+        XCTAssertEqual(choices.radios.map(choices.title), ["TH-D75, USB cable", "TH-D75, Bluetooth"])
+    }
+
+    /// The TM-D750 is listed first when it is connected, and used to be taken instead.
+    @MainActor
+    func testABluetoothSerialPortIsNeverSwappedForAnotherRadio() {
+        let d75 = TerminalRadioCandidate(name: "TH-D75", path: d75Path), d750 = TerminalRadioCandidate(name: "TM-D750", path: d750Path)
+        XCTAssertEqual(RadioStore.directPort(for: "/dev/cu.TH-D75", among: [d750, d75]), d75Path)
+        XCTAssertNil(RadioStore.directPort(for: "/dev/cu.TH-D75", among: [d750]))
+        XCTAssertNil(RadioStore.directPort(for: d75Path, among: [d750, d75]))
+        XCTAssertNil(RadioStore.directPort(for: "/dev/cu.usbmodem1", among: [d750, d75]))
     }
 
     // MARK: - Asking over USB

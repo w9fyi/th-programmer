@@ -69,7 +69,7 @@ struct ContentView: View {
                         .tabItem { Label("Reflector", systemImage: Tab.reflector.icon) }
                         .tag(Tab.reflector)
                 }
-                .navigationTitle("\(store.model == .tmd750 ? "TM-D750" : "TH-D75") — \(selectedTab.title)")
+                .navigationTitle("\(store.memoryMap?.radioName ?? "TH-D75") — \(selectedTab.title)")
                 .toolbar { globalToolbar }
             }
 
@@ -115,7 +115,16 @@ struct ContentView: View {
         }
         .sheet(isPresented: Binding(get: { reflectorStore.radioChoices != nil },
                                     set: { if !$0 { reflectorStore.chooseRadio(nil) } })) {
-            ChooseRadioSheet().environmentObject(reflectorStore)
+            ChooseRadioSheet(choices: reflectorStore.radioChoices, note: "The radio must be in Terminal Mode.",
+                             announce: reflectorStore.announceAccessibility, choose: reflectorStore.chooseRadio)
+        }
+        .sheet(isPresented: Binding(get: { store.radioChoices != nil },
+                                    set: { if !$0, store.radioChoices != nil { store.choose(nil) } })) {
+            ChooseRadioSheet(choices: store.radioChoices, note: "Used for memories, live control and Terminal Mode.",
+                             announce: store.announceAccessibility) { radio in
+                if let radio { reflectorStore.radioChosen(radio) }
+                store.choose(radio)
+            }
         }
         .sheet(isPresented: $reflectorStore.showAddFavorite) {
             AddFavoriteSheet().environmentObject(reflectorStore)
@@ -149,8 +158,8 @@ struct ContentView: View {
                 Label("Download", systemImage: "arrow.down.circle")
             }
             .disabled(store.portPath.isEmpty || store.isBusy)
-            .accessibilityLabel("Download memory from radio")
-            .accessibilityHint("Reads all channels from the connected radio")
+            .accessibilityLabel("Download memory from \(store.radioName)")
+            .accessibilityHint("Reads all channels from the radio chosen in the Radio menu")
             .help("Download from radio")
 
             Button {
@@ -159,7 +168,7 @@ struct ContentView: View {
                 Label("Upload", systemImage: "arrow.up.circle")
             }
             .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
-            .accessibilityLabel("Upload memory to radio")
+            .accessibilityLabel("Upload memory to \(store.radioName)")
             .accessibilityHint(store.model == .tmd750
                 ? "Backs up the TM-D750, then writes the channels you changed"
                 : "Writes all channels to the TH-D75 via USB or Bluetooth")

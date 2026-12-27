@@ -45,6 +45,15 @@ final class MemoryMap: @unchecked Sendable {
     /// same addresses as the handhelds but encodes several fields differently.
     let model: RadioModel
 
+    /// Which handheld a TH-D74/D75 image came from, if that is known.
+    var handheld: HandheldModel?
+
+    /// The label at the start of the opened file, and everything after the part
+    /// of the memory this app reads. Kenwood's own files are longer than that
+    /// part, so both are kept and written back.
+    private var fileHeader: Data?
+    private var fileTail = Data()
+
     init(data: Data, model: RadioModel = .handheld) {
         precondition(data.count == model.imageSize, "Expected \(model.imageSize) bytes, got \(data.count)")
         self.raw = data
@@ -69,15 +78,35 @@ final class MemoryMap: @unchecked Sendable {
         guard fileData.count >= 256 + MEMORY_SIZE else {
             throw MemoryMapError.fileTooSmall(fileData.count)
         }
-        let blob = fileData.subdata(in: 256..<(256 + MEMORY_SIZE))
-        return MemoryMap(data: blob)
+        let map = MemoryMap(data: fileData.subdata(in: 256..<(256 + MEMORY_SIZE)))
+        let header = fileData.subdata(in: 0..<256)
+        map.fileHeader = header
+        map.fileTail = fileData.subdata(in: (256 + MEMORY_SIZE)..<fileData.count)
+        map.handheld = HandheldModel(header: header, fileExtension: url.pathExtension)
+        return map
     }
 
     /// Save to a .d74 or .d75 file
     func save(to url: URL) throws {
-        var out = model == .tmd750 ? TMD750File.header : D74_FILE_HEADER
+        var out = model == .tmd750 ? TMD750File.header : handheldHeader
         out.append(raw)
+        out.append(fileTail)
         try out.write(to: url)
+    }
+
+    private var handheldHeader: Data {
+        if let fileHeader, handheld?.matches(header: fileHeader) ?? true { return fileHeader }
+        return (handheld ?? .d75).header
+    }
+
+    /// The ending of this image's files.
+    var fileExtension: String {
+        model == .tmd750 ? "d750ch" : (handheld ?? .d75).fileExtension
+    }
+
+    /// The radio this image is for.
+    var radioName: String {
+        model == .tmd750 ? model.displayName : (handheld ?? .d75).rawValue
     }
 
     // MARK: - Flag accessors (offset 0x2000, 4 bytes each)

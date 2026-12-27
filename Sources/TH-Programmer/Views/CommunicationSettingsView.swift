@@ -325,11 +325,7 @@ struct CommunicationSettingsView: View {
     }
 
     private func saveFilePanel() {
-        let panel = NSSavePanel()
-        panel.allowsOtherFileTypes = true
-        panel.nameFieldStringValue = store.model == .tmd750 ? "memory.d750ch" : "memory.d75"
-        panel.message = "Save memory image"
-        panel.prompt = "Save"
+        let panel = MemorySavePanel.make(for: store.memoryMap)
         if panel.runModal() == .OK, let url = panel.url {
             store.saveFile(url: url)
         }

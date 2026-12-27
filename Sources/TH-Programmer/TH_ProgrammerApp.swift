@@ -16,7 +16,9 @@ struct TH_ProgrammerApp: App {
     init() {
         let radioStore = RadioStore()
         _store = StateObject(wrappedValue: radioStore)
-        _reflectorStore = StateObject(wrappedValue: ReflectorStore(bluetooth: radioStore.bluetooth))
+        let reflectorStore = ReflectorStore(bluetooth: radioStore.bluetooth)
+        reflectorStore.radioStore = radioStore
+        _reflectorStore = StateObject(wrappedValue: reflectorStore)
     }
 
     var body: some Scene {
@@ -64,7 +66,7 @@ struct TH_ProgrammerApp: App {
                         reflectorStore.connectRadio()
                     }
                 }
-                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .keyboardShortcut("k", modifiers: [.command, .option])
                 .disabled(reflectorStore.gatewayMode != .terminalMode)
 
                 Divider()
@@ -79,18 +81,26 @@ struct TH_ProgrammerApp: App {
             }
 
             CommandMenu("Radio") {
+                Button(store.selectedRadio.map { "Choose Radio (Now \($0.name), \($0.connection))…" } ?? "Choose Radio…") {
+                    store.chooseRadio()
+                }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(store.isBusy || store.liveConnected)
+
+                Divider()
+
                 APRSMessagesCommand()
                 TMD750WiFiCommand()
 
                 Divider()
 
-                Button("Download from Radio") {
+                Button("Download from \(store.radioName)") {
                     Task { await store.downloadFromRadio() }
                 }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(store.portPath.isEmpty || store.isBusy)
 
-                Button("Upload to Radio") {
+                Button("Upload to \(store.radioName)") {
                     Task { await store.uploadToRadio() }
                 }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
@@ -174,12 +184,7 @@ struct TH_ProgrammerApp: App {
     }
 
     private func savePanel() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = []
-        panel.allowsOtherFileTypes = true
-        panel.nameFieldStringValue = store.model == .tmd750 ? "memory.d750ch" : "memory.d75"
-        panel.message = "Save memory image"
-        panel.prompt = "Save"
+        let panel = MemorySavePanel.make(for: store.memoryMap)
         if panel.runModal() == .OK, let url = panel.url {
             store.saveFile(url: url)
         }

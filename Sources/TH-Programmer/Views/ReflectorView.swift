@@ -86,7 +86,7 @@ struct ReflectorView: View {
                         .buttonStyle(.borderedProminent)
                 }
 
-                Text("Put the radio in Terminal Mode first, in Menu 650. A radio that is paired or connected by USB is found by itself. If there are several, you choose which one to use.")
+                Text("Put the radio in Terminal Mode first, in Menu 650. The app uses the radio you chose in the Radio menu. Press Shift-Command-K to choose another.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

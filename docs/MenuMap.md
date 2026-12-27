@@ -1,0 +1,589 @@
+# Menu Map
+
+Which radio menus TH-Programmer can edit, checked on 26 December 2026. Menu numbers and names come from Kenwood's manuals.
+
+## Summary
+
+- **TH-D75:** 217 menus, of which 193 hold a setting. 103 have a working control, 4 work in part, 16 are stored correctly but have no control, and 70 are missing.
+- **TM-D750:** 249 menus, of which 217 hold a setting. 3 can be edited, at least in part.
+- **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places.
+
+## Settings Bugs Fixed on 26 December 2026
+
+Versions of the app from before this fix should not be used to save on the Radio, APRS or D-STAR tab of Settings. Saving any change there also changed other settings in the open file:
+
+- **Radio tab:** overwrote 16 of the 30 entries in 203 Group Link, and could change 91A USB Audio Output Level and 907 Info. Backlight. 27 menus changed the wrong setting, and 25 showed wrong choices.
+- **APRS tab:** set the TX Rate of all five status texts in 503 to Off.
+- **D-STAR tab:** wrote spaces into the B band's settings, and filled empty TX messages in 611 with spaces. The callsign and the A band's RPT1 and RPT2 were written to an entry in 600 View History, so those edits did nothing.
+
+Saving now changes only the settings that were edited. On a copy of a real TH-D75 file, saving with no edits changes nothing on any of the three tabs.
+
+## How This Was Checked
+
+- The app's code was compared with Kenwood's menu lists.
+- Its storage locations were compared with a public map of the TH-D75's settings, in the swiftraccoon/kenwood project on GitHub, and with one real TH-D75 file.
+- On 27 December 2026, 916 Voice Guidance was checked on a TH-D75: the radio showed Auto1, as the app did. 136 Auto Weather Scan offered the same choices as the app, but the app stored 60 minutes as 4, which the radio showed as Off. Set on the radio, it is 3, and the app now uses that. A whole upload over Bluetooth also worked. Nothing else was tried on a radio. "Working" means the location and the choices match, not that each one was tried.
+
+The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. None of its code was copied. It was used to check where the settings are stored, and which number stands for each choice. Ask before using more of it.
+
+## TH-D75
+
+### Working Controls
+
+- 101 Beat Shift
+- 102 USB Out Select
+- 104 MW/ SW Antenna
+- 105 WX Alert
+- 110 TX Inhibit
+- 111 Time-out Timer
+- 112 Mic. Sensitivity
+- 120 SSB High Cut
+- 121 CW Width
+- 122 AM High Cut
+- 130 Resume
+- 131 Resume (Digital)
+- 134 Priority Scan
+- 135 Scan Auto Backlight
+- 136 Auto Weather Scan
+- 141 Auto Offset
+- 143 1750Hz TX Hold
+- 150 VOX
+- 151 Gain
+- 152 Delay
+- 153 TX on Busy
+- 160 Encode Speed
+- 161 Pause Time
+- 162 TX Hold
+- 170 Pitch Frequency
+- 171 Reverse
+- 180 QSO Log
+- 181 LED Control
+- 200 Memory Channel List
+- 202 Recall Method
+- 204 CALL Ch List
+- 302 Recording Band
+- 311 TX Monitor
+- 500 My Callsign (APRS)
+- 501 Icon
+- 502 Position Comment
+- 503 Status Text
+- 505 Data Speed
+- 506 Data Band
+- 507 DCD Sense
+- 508 TX Delay
+- 510 Method
+- 511 Initial Interval
+- 512 Decay Algorithm
+- 513 Prop. Pathing
+- 514 Speed
+- 515 Altitude
+- 530 Low/High Speed
+- 531 Slow Rate
+- 532 Fast Rate
+- 533 Turn Angle
+- 534 Turn Slope
+- 535 Turn Time
+- 612 Direct Reply
+- 613 Auto Reply Timing
+- 614 Data TX End Timing
+- 615 EMR Volume Level
+- 616 RX AFC
+- 617 FM Auto Det. on DV
+- 618 Data Frame Output
+- 620 Select Type
+- 621 Digital Code
+- 700 FM Radio Mode
+- 900 Backlight Control
+- 902 LCD Brightness
+- 903 Power-on Message
+- 904 Single Band Display
+- 905 Meter Type
+- 906 Background Color
+- 907 Info. Backlight
+- 910 Balance
+- 914 Beep
+- 915 Beep Volume
+- 916 Voice Guidance
+- 917 Voice Guidance Vol.
+- 918 VoiceGuidanceSpeed
+- 919 Callsign Readout
+- 91A USB Audio Out. Lvl.
+- 920 Battery Saver
+- 921 APO: Auto Power Off
+- 923 Charging
+- 930 Bluetooth
+- 936 Auto Connect
+- 940 PF1 Key
+- 941 PF2 Key
+- 942 PF1 (Mic)
+- 943 PF2 (Mic)
+- 944 PF3 (Mic)
+- 945 Cursor Shift
+- 961 DTMF Keys Lock
+- 962 Mic Keys Lock
+- 963 Volume Lock
+- 970 Speed, Distance
+- 971 Altitude, Rain
+- 972 Temperature
+- 973 Latitude, Longitude
+- 974 Grid Square Format
+- 980 USB Function
+- 981 PC Output (GPS)
+- 982 PC Output (APRS)
+- 983 KISS
+- 984 DV/DR
+- 990 Language
+
+### Work in Part
+
+- 230 Hotspot List: the app reads the hotspot list, but cannot change it
+- 401 My Position: the source can be chosen in the live controls only, and the stored positions cannot be edited
+- 504 Packet Path: type, WIDE1-1 and hops only; not RELAY, ABBR or the custom path
+- 610 My Callsign (D-STAR): the first of the radio's own callsigns only
+
+### RPT1 and RPT2 on the D-STAR Tab
+
+These fields are not menus. They change the frequency in use on each band.
+
+On 27 December 2026 they were tested on a TH-D75 whose A band was in DR mode, using its hotspot. RPT1 was changed in both places where the image holds it, at 0x0317 and 0x06A7, and uploaded. Both had the hotspot's own RPT1 back in the next download. So in DR mode RPT1 follows the chosen repeater or hotspot, and cannot be set here.
+
+The same test was then run with the A band in VFO mode on DV, at 446.1 MHz. RPT1 was set to TESTA at 0x0317, the working copy the app writes, and to TESTB at 0x0477, the copy saved for that frequency range. The next download had TESTA in both. So on DV the change is kept, and the app writes the right place.
+
+The app now reads the mode from each band's record, and locks the two fields when that band is in DR mode.
+
+The other cases were tested the same way:
+
+- **A band on DV, RPT2:** kept.
+- **B band on DV, RPT1 and RPT2:** both kept.
+- **B band on a memory channel, RPT1:** not kept. The channel's own callsigns came back.
+- **RPT1 stored in a memory channel:** kept in the channel.
+
+So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
+
+### Stored Correctly, but No Control
+
+- 132 Time Restart
+- 133 Carrier Restart
+- 142 CALL Key
+- 509 APRS Lock
+- 611 TX Message
+- 630 GPS Info. in Frame
+- 631 GPS Sentence
+- 632 Auto TX
+- 640 Display Method
+- 641 Single Display Size
+- 642 Dual Display Size
+- 643 Display Hold Time
+- 644 Callsign Announce
+- 645 Standby Beep
+- 701 Auto Mute RET. Time
+- 901 Backlight Timer
+
+### Missing
+
+#### 100s: transmit and receive
+
+- 100 Programmable VFO
+- 103 FM Narrow
+- 140 Offset Frequency
+- 163 DTMF Memory
+- 164 EchoLink Memory
+
+#### 200s: memory
+
+- 201 Group Name
+- 203 Group Link
+- 210 Repeater List
+- 220 Callsign List
+
+#### 300s: audio files
+
+- 312 Digital Auto Reply
+
+#### 400s: GPS
+
+- 400 Built-in GPS
+- 402 Position Ambiguity
+- 403 Operating Mode
+- 404 Battery Saver
+- 405 PC Output
+- 406 NMEA Sentence
+- 410 Track Log
+- 412 Record Method
+- 413 Interval
+- 414 Distance
+
+#### 500s: APRS
+
+- 516 Object
+- 520 QSY Info. in Status
+- 521 Tone/Narrow
+- 522 Shift/Offset
+- 523 QSY Limit Distance
+- 540 Waypoint Format
+- 541 Waypoint Name Length
+- 542 Waypoint Output
+- 550 Position Limit
+- 551 Filter Type
+- 560 User Phrases
+- 561 Auto Reply
+- 562 Reply To
+- 563 Reply Delay Time
+- 564 Reply Message Text
+- 570 RX Beep
+- 571 TX Beep
+- 572 Special Call
+- 573 Display Area
+- 574 Interrupt Time
+- 575 APRS Voice
+- 580 Digipeat(MyCall)
+- 581 Uicheck
+- 582 Uidigipeat
+- 583 UIdigi Aliases
+- 584 UIflood
+- 585 UIflood Alias
+- 586 UIfloodSubstitution
+- 587 UItrace
+- 588 UItrace Alias
+- 590 PC Output
+- 591 Network
+- 592 Voice Alert
+- 593 VA Frequency
+- 594 Message Group Code
+- 595 Bulletin Group Code
+
+#### 600s: D-STAR
+
+- 650 DV Gateway Mode
+- 651 My Callsign (DV Gateway)
+- 652 RPT1
+- 653 RPT2
+- 654 Device Information
+
+#### 700s: FM radio
+
+- 710 FM Radio List
+
+#### 900s: configuration
+
+- 911 TX/RX EQ
+- 912 TX EQ Level
+- 913 RX EQ Level
+- 935 Device Information
+- 946 Secret Access Code
+- 950 Date and Time
+- 960 Keys Lock Type
+- 985 DV Gateway
+
+### Not Settings
+
+These are lists, actions or information, or are not kept when the radio is off.
+
+- 300 Recording File List
+- 301 Recording
+- 310 Voice Message List
+- 411 Clear Track Log
+- 600 View History
+- 619 Break Call
+- 800 Config Data
+- 801 Config Data + V.Msg
+- 802 Repeater List Only
+- 803 Callsign List Only
+- 810 Config Data
+- 811 Config Data + V.Msg
+- 812 Repeater List Only
+- 813 Callsign List Only
+- 820 Execute
+- 830 Execute
+- 840 View
+- 922 Battery Level
+- 931 Connect
+- 932 Device Search
+- 933 Disconnect
+- 934 Pairing Mode
+- 991 Version
+- 999 Reset
+
+## TM-D750
+
+### Can Be Edited
+
+- 200 Memory Channel List: memory channels
+- 230 Hotspot List: hotspots can be added
+- 711 Access Point List: the saved Wi-Fi network can be replaced
+
+The public project also has a map for the TM-D750, with about 290 settings.
+
+### Missing
+
+#### 100s: transmit and receive
+
+- 100 Programmable VFO
+- 101 Beat Shift
+- 102 FM Narrow
+- 103 S-Meter Squelch
+- 104 SM SQL Hangup Time
+- 105 Mute Hangup Time
+- 106 MONITOR Type
+- 107 WX Alert
+- 110 TX Inhibit
+- 111 Time-out Timer
+- 112 Mic. Sensitivity
+- 113 TX Notification
+- 120 AM High Cut
+- 130 Resume
+- 131 Resume (Digital)
+- 132 Time Restart
+- 133 Carrier Restart
+- 134 Priority Scan
+- 135 Scan Auto Backlight
+- 136 Visual Scan
+- 137 Auto Weather Scan
+- 140 Offset Frequency
+- 141 Auto Offset
+- 142 1750Hz TX Hold
+- 150 VOX
+- 151 Gain
+- 152 Delay
+- 153 TX on Busy
+- 160 Encode Speed
+- 161 Pause Time
+- 162 TX Hold
+- 163 DTMF Memory
+- 164 EchoLink Memory
+- 170 QSO Log
+
+#### 200s: memory
+
+- 201 Group Name
+- 202 Recall Method
+- 203 Group Link
+- 204 CALL Ch List
+- 210 Repeater List
+- 220 Callsign List
+- 240 Auto PM Store
+
+#### 300s: audio files
+
+- 302 Recording Band
+- 303 Recording File Storage
+- 311 TX Monitor
+- 312 Digital Auto Reply
+
+#### 400s: GPS
+
+- 400 Built-in GPS
+- 401 My Position
+- 402 Position Ambiguity
+- 403 PC Output
+- 404 SAT Info. Output
+- 405 Sentence
+- 406 SBAS
+- 410 Track Log
+- 412 Record Method
+- 413 Interval
+- 414 Distance
+- 420 Baud Rate
+- 421 Input
+- 422 Output
+
+#### 500s: APRS
+
+- 500 My Callsign (APRS)
+- 501 Icon
+- 502 Position Comment
+- 503 Status Text
+- 504 Packet Path
+- 505 Data Speed
+- 506 Data Band
+- 507 Auto Ch Setting
+- 508 DCD Sense
+- 509 TX Delay
+- 50A APRS Lock
+- 510 Method
+- 511 Initial Interval
+- 512 Decay Algorithm
+- 513 Prop. Pathing
+- 514 Speed
+- 515 Altitude
+- 516 Object
+- 517 WX TX
+- 518 WX TX Interval
+- 520 QSY Info. in Status
+- 521 Tone/Narrow
+- 522 Shift/Offset
+- 523 QSY Limit Distance
+- 530 Low/High Speed
+- 531 Slow Rate
+- 532 Fast Rate
+- 533 Turn Angle
+- 534 Turn Slope
+- 535 Turn Time
+- 540 Waypoint Format
+- 541 Waypoint Name Length
+- 542 Waypoint Output
+- 550 Position Limit
+- 551 Filter Type
+- 560 User Phrases
+- 561 Auto Reply
+- 562 Reply To
+- 563 Reply Delay Time
+- 564 Reply Message Text
+- 570 RX Beep
+- 571 TX Beep
+- 572 Special Call
+- 573 Display Area
+- 574 Interrupt Time
+- 575 APRS Voice
+- 580 Digipeat (My Call)
+- 581 UIcheck
+- 582 UIdigipeat
+- 583 UIdigi Aliases
+- 584 UIflood
+- 585 UIflood Alias
+- 586 UIfloodSubstitution
+- 587 UItrace
+- 588 UItrace Alias
+- 590 PC Output
+- 591 Network
+- 592 Voice Alert
+- 593 VA Frequency
+- 594 Message Group Code
+- 595 Bulletin Group Code
+
+#### 600s: D-STAR
+
+- 610 My Callsign (D-STAR)
+- 611 TX Message
+- 612 Direct Reply
+- 613 Auto Reply Timing
+- 614 Data TX End Timing
+- 615 EMR Volume Level
+- 616 RX AFC
+- 617 FM Auto Det. on DV
+- 618 Data Frame Output
+- 61A Auto Reply
+- 620 Select Type
+- 621 Digital Code
+- 630 GPS Info. in Frame
+- 631 GPS Sentence
+- 632 Auto TX
+- 640 Display Method
+- 641 Single Display Size
+- 642 Dual Display Size
+- 643 Display Hold Time
+- 644 Callsign Announce
+- 645 Standby Beep
+- 650 DV Gateway Mode
+- 651 My Callsign (DV Gateway)
+- 660 Gateway Callsign
+- 661 Gateway RPT Server
+- 662 Gateway Type
+- 663 UDP Hole Punch
+- 664 Reflector Hosts
+- 670 TERM Mode Select
+- 671 RPT1
+- 672 RPT2
+- 673 Device Information
+- 680 Repeater Moni Timer
+- 681 Repeater Hosts
+
+#### 700s: IP network
+
+- 700 DHCP
+- 701 IP Address
+- 702 Subnet Mask
+- 703 Default Gateway
+- 704 Primary DNS Server
+- 705 Secondary DNS SVR
+- 710 WLAN
+
+#### 900s: configuration
+
+- 900 LCD Brightness
+- 901 Auto Brightness
+- 902 Power-on Message
+- 903 Single Band Display
+- 904 Meter Type
+- 905 Background Color
+- 906 Info. Backlight
+- 910 TX/RX EQ
+- 911 TX EQ Level
+- 912 RX EQ Level
+- 913 USB Audio Out. Lvl.
+- 914 External Speaker
+- 920 Beep
+- 921 Beep Volume
+- 922 Voice Guidance
+- 923 Voice Guidance Vol.
+- 924 VoiceGuidanceSpeed
+- 925 Callsign Readout
+- 930 Bluetooth
+- 935 Device Information
+- 936 Auto Connect
+- 940 PF 1 Key
+- 941 PF 2 Key
+- 942 Power Key
+- 943 PF1 (Mic)
+- 944 PF2 (Mic)
+- 945 PF3 (Mic)
+- 946 PF4 (Mic)
+- 947 Cursor Shift
+- 950 Date and Time
+- 951 NTP Auto Correction
+- 952 NTP Server Address
+- 960 Keys Lock Type
+- 961 DTMF Keys Lock
+- 962 Mic Keys Lock
+- 970 Speed, Distance
+- 971 Altitude, Rain
+- 972 Temperature
+- 973 Latitude, Longitude
+- 974 Grid Square Format
+- 980 USB Function
+- 981 USB Audio In/Out
+- 982 PC Output: GPS
+- 983 PC Output: APRS
+- 984 KISS
+- 985 DV/DR
+- 986 DV Gateway
+- 987 Ext. Data Band
+- 988 Ext. Data Speed
+- 989 SQLC Output Source
+- 990 Language
+- 991 APO: Auto Power Off
+
+### Not Settings
+
+- 300 Recording File List
+- 301 Recording
+- 310 Voice Message List
+- 411 Clear Track Log
+- 600 View History
+- 619 Break Call
+- 706 MAC Address
+- 800 Config Data
+- 801 Config Data + V.Msg
+- 802 Repeater List Only
+- 803 Callsign List Only
+- 804 Hotspot List Only
+- 810 Config Data
+- 811 Config Data + V.Msg
+- 812 Repeater List Only
+- 813 Callsign List Only
+- 814 Hotspot List Only
+- 820 Main Unit
+- 821 Operation Panel
+- 830 Main Unit
+- 831 Operation Panel
+- 840 Main Unit
+- 841 Operation Panel
+- 931 Connect
+- 932 Device Search
+- 933 Disconnect
+- 934 Pairing Mode
+- 953 NTP Time Correction
+- 992 Version
+- 993 EULA
+- 994 Important Notice
+- 999 Reset

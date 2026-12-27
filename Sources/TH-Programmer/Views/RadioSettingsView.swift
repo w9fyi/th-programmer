@@ -75,21 +75,22 @@ struct RadioSettingsForm: View {
 
     private var radioSection: some View {
         Section("Radio") {
-            Toggle("Beat Shift", isOn: $settings.beatShift)
-                .accessibilityLabel("Beat shift, reduces interference from display")
+            SettingPicker("Beat Shift", selection: $settings.beatShift,
+                          options: RadioSettings.beatShiftOptions,
+                          label: "Beat shift, moves an internal signal that interferes with reception")
 
             Toggle("TX Inhibit", isOn: $settings.txInhibit)
                 .accessibilityLabel("TX inhibit, disables transmit")
 
-            pickerRow("Time Out Timer", selection: $settings.timeOutTimer,
-                      options: RadioSettings.timeOutTimerOptions,
-                      label: "Time out timer, auto-disables TX after selected time")
+            SettingPicker("Time Out Timer", selection: $settings.timeOutTimer,
+                          options: RadioSettings.timeOutTimerOptions,
+                          label: "Time out timer, auto-disables TX after selected time")
 
             Toggle("Auto Repeater Shift", isOn: $settings.autoRepeaterShift)
 
-            pickerRow("Mic Sensitivity", selection: $settings.micSensitivity,
-                      options: RadioSettings.micSensOptions,
-                      label: "Microphone sensitivity level")
+            SettingPicker("Mic Sensitivity", selection: $settings.micSensitivity,
+                          options: RadioSettings.micSensOptions,
+                          label: "Microphone sensitivity level")
 
             Toggle("WX Alert", isOn: $settings.wxAlert)
                 .accessibilityLabel("Weather alert, sounds alarm on WX channels")
@@ -114,12 +115,12 @@ struct RadioSettingsForm: View {
                 Text("Internal").tag(UInt8(1))
             }
             .accessibilityLabel("Bar antenna selection")
-            Toggle("Tone Burst Hold", isOn: $settings.toneBurstHold)
+            Toggle("1750 Hz TX Hold", isOn: $settings.toneBurstHold)
             Toggle("QSO Log", isOn: $settings.qsoLog)
 
-            pickerRow("Detect Output", selection: $settings.detectOutSelect,
-                      options: RadioSettings.detectOutOptions,
-                      label: "Detect output select, AF output, IF output, or demodulator detect output")
+            SettingPicker("Detect Output", selection: $settings.detectOutSelect,
+                          options: RadioSettings.detectOutOptions,
+                          label: "Detect output select, AF output, IF output, or demodulator detect output")
         }
     }
 
@@ -127,20 +128,20 @@ struct RadioSettingsForm: View {
 
     private var scanSection: some View {
         Section("Scan") {
-            pickerRow("Resume (Analog)", selection: $settings.scanResumeAnalog,
-                      options: RadioSettings.scanResumeOptions,
-                      label: "Analog scan resume timer")
+            SettingPicker("Resume (Analog)", selection: $settings.scanResumeAnalog,
+                          options: RadioSettings.scanResumeOptions,
+                          label: "Analog scan resume method")
 
-            pickerRow("Resume (Digital)", selection: $settings.scanResumeDigital,
-                      options: RadioSettings.scanResumeOptions,
-                      label: "Digital scan resume timer")
+            SettingPicker("Resume (Digital)", selection: $settings.scanResumeDigital,
+                          options: RadioSettings.scanResumeOptions,
+                          label: "Digital scan resume method")
 
-            pickerRow("Priority Scan", selection: $settings.priorityScan,
-                      options: RadioSettings.priorityScanOptions,
-                      label: "Priority scan mode")
+            Toggle("Priority Scan", isOn: $settings.priorityScan)
 
             Toggle("Auto Backlight on Scan", isOn: $settings.scanAutoBacklight)
-            Toggle("Weather Auto Scan", isOn: $settings.scanWeatherAuto)
+            SettingPicker("Auto Weather Scan", selection: $settings.scanWeatherAuto,
+                          options: RadioSettings.weatherScanOptions,
+                          label: "Auto weather scan")
         }
     }
 
@@ -150,18 +151,17 @@ struct RadioSettingsForm: View {
         Section("VOX") {
             Toggle("VOX Enabled", isOn: $settings.voxEnabled)
 
-            Stepper("VOX Gain: \(Int(settings.voxGain) + 1)",
+            Stepper("VOX Gain: \(settings.voxGain)",
                     value: $settings.voxGain, in: 0...9)
-                .accessibilityLabel("VOX gain, level \(Int(settings.voxGain) + 1) of 10")
-                .accessibilityValue("\(Int(settings.voxGain) + 1)")
+                .accessibilityLabel("VOX gain, 0 to 9")
+                .accessibilityValue("\(settings.voxGain)")
 
-            pickerRow("VOX Delay", selection: $settings.voxDelay,
-                      options: RadioSettings.voxDelayOptions,
-                      label: "VOX delay before TX drops")
+            SettingPicker("VOX Delay", selection: $settings.voxDelay,
+                          options: RadioSettings.voxDelayOptions,
+                          label: "VOX delay before TX drops")
 
-            Stepper("VOX Hysteresis: \(settings.voxHysteresis)",
-                    value: $settings.voxHysteresis, in: 0...9)
-                .accessibilityLabel("VOX hysteresis level \(settings.voxHysteresis)")
+            Toggle("TX on Busy", isOn: $settings.voxTxOnBusy)
+                .accessibilityLabel("VOX TX on busy, lets VOX transmit while a signal is received")
         }
     }
 
@@ -169,17 +169,16 @@ struct RadioSettingsForm: View {
 
     private var dtmfSection: some View {
         Section("DTMF") {
-            pickerRow("Speed", selection: $settings.dtmfSpeed,
-                      options: RadioSettings.dtmfSpeedOptions,
-                      label: "DTMF tone speed")
+            SettingPicker("Speed", selection: $settings.dtmfSpeed,
+                          options: RadioSettings.dtmfSpeedOptions,
+                          label: "DTMF tone speed")
 
-            pickerRow("Hold Time", selection: $settings.dtmfHold,
-                      options: RadioSettings.dtmfHoldOptions,
-                      label: "DTMF tone hold time")
+            SettingPicker("Pause Time", selection: $settings.dtmfPause,
+                          options: RadioSettings.dtmfPauseOptions,
+                          label: "DTMF pause time")
 
-            pickerRow("Pause Time", selection: $settings.dtmfPause,
-                      options: RadioSettings.dtmfPauseOptions,
-                      label: "DTMF pause between tones")
+            Toggle("TX Hold", isOn: $settings.dtmfTxHold)
+                .accessibilityLabel("DTMF TX hold, keeps transmitting between tones")
         }
     }
 
@@ -187,9 +186,9 @@ struct RadioSettingsForm: View {
 
     private var cwSection: some View {
         Section("CW") {
-            pickerRow("CW Pitch", selection: $settings.cwPitch,
-                      options: RadioSettings.cwPitchOptions,
-                      label: "CW sidetone pitch frequency")
+            SettingPicker("CW Pitch", selection: $settings.cwPitch,
+                          options: RadioSettings.cwPitchOptions,
+                          label: "CW sidetone pitch frequency")
 
             Toggle("CW Reverse", isOn: $settings.cwReverse)
                 .accessibilityLabel("CW reverse, swaps CW sidebands")
@@ -200,29 +199,29 @@ struct RadioSettingsForm: View {
 
     private var displaySection: some View {
         Section("Display") {
-            pickerRow("Backlight", selection: $settings.displayBacklight,
-                      options: RadioSettings.backlightOptions,
-                      label: "Display backlight mode")
+            SettingPicker("Backlight", selection: $settings.displayBacklight,
+                          options: RadioSettings.backlightOptions,
+                          label: "Display backlight mode")
 
-            pickerRow("Brightness", selection: $settings.displayBrightness,
-                      options: RadioSettings.brightnessOptions,
-                      label: "Display brightness level")
+            SettingPicker("Brightness", selection: $settings.displayBrightness,
+                          options: RadioSettings.brightnessOptions,
+                          label: "Display brightness level")
 
-            pickerRow("Single Band Info", selection: $settings.displaySingleBand,
-                      options: RadioSettings.singleBandDisplayOptions,
-                      label: "Information shown in single band display area")
+            SettingPicker("Single Band Info", selection: $settings.displaySingleBand,
+                          options: RadioSettings.singleBandDisplayOptions,
+                          label: "Information shown in single band display area")
 
-            pickerRow("Meter Type", selection: $settings.displayMeterType,
-                      options: RadioSettings.meterTypeOptions,
-                      label: "S-meter display type")
+            SettingPicker("Meter Type", selection: $settings.displayMeterType,
+                          options: RadioSettings.meterTypeOptions,
+                          label: "S-meter display type")
 
-            pickerRow("Background Color", selection: $settings.displayBgColor,
-                      options: RadioSettings.bgColorOptions,
-                      label: "Display background color")
+            SettingPicker("Background Color", selection: $settings.displayBgColor,
+                          options: RadioSettings.bgColorOptions,
+                          label: "Display background color")
 
-            pickerRow("Info Backlight", selection: $settings.infoBacklight,
-                      options: RadioSettings.infoBacklightOptions,
-                      label: "Backlight mode for APRS/D-STAR interrupt and scan stop notifications")
+            SettingPicker("Info Backlight", selection: $settings.infoBacklight,
+                          options: RadioSettings.infoBacklightOptions,
+                          label: "Backlight mode for APRS/D-STAR interrupt and scan stop notifications")
 
             LabeledContent("Power-On Message") {
                 TextField("Up to 16 characters", text: $settings.powerOnMessage)
@@ -245,45 +244,42 @@ struct RadioSettingsForm: View {
 
     private var audioSection: some View {
         Section("Audio") {
-            Stepper("Audio Balance: \(balanceLabel)",
-                    value: $settings.audioBalance, in: 0...10)
-                .accessibilityLabel("Audio balance, \(balanceLabel)")
+            SettingPicker("Audio Balance", selection: $settings.audioBalance,
+                          options: RadioSettings.balanceOptions,
+                          label: "Audio balance between A band and B band, in percent")
 
             Toggle("Beep", isOn: $settings.beep)
 
-            pickerRow("Beep Volume", selection: $settings.beepVolume,
-                      options: RadioSettings.beepVolumeOptions,
-                      label: "Beep volume level")
+            SettingPicker("Beep Volume", selection: $settings.beepVolume,
+                          options: RadioSettings.beepVolumeOptions,
+                          label: "Beep volume level")
             .disabled(!settings.beep)
 
-            pickerRow("Voice Guidance", selection: $settings.voiceGuidance,
-                      options: RadioSettings.voiceGuidanceOptions,
-                      label: "Voice guidance mode")
+            SettingPicker("Voice Guidance", selection: $settings.voiceGuidance,
+                          options: RadioSettings.voiceGuidanceOptions,
+                          label: "Voice guidance mode")
 
-            pickerRow("Voice Guidance Speed", selection: $settings.voiceGuidanceSpeed,
-                      options: RadioSettings.vgSpeedOptions,
-                      label: "Voice guidance speed")
+            SettingPicker("Voice Guidance Speed", selection: $settings.voiceGuidanceSpeed,
+                          options: RadioSettings.vgSpeedOptions,
+                          label: "Voice guidance speed")
 
-            pickerRow("Voice Guidance Volume", selection: $settings.voiceGuidanceVolume,
-                      options: RadioSettings.voiceGuidanceVolumeOptions,
-                      label: "Voice guidance volume level, VOL Link tracks main volume, or fixed Level 1 through 7")
-
-            Toggle("USB Audio", isOn: $settings.usbAudio)
-                .accessibilityLabel("USB audio output enable")
+            SettingPicker("Voice Guidance Volume", selection: $settings.voiceGuidanceVolume,
+                          options: RadioSettings.voiceGuidanceVolumeOptions,
+                          label: "Voice guidance volume level, VOL Link tracks main volume, or fixed Level 1 through 7")
 
             Toggle("TX Audio Monitor", isOn: $settings.audioTxMonitor)
 
-            pickerRow("USB Audio Output Level", selection: $settings.usbAudioOutputLevel,
-                      options: RadioSettings.usbAudioOutputLevelOptions,
-                      label: "USB audio output level, fixed Level 1 through 7")
+            SettingPicker("USB Audio Output Level", selection: $settings.usbAudioOutputLevel,
+                          options: RadioSettings.usbAudioOutputLevelOptions,
+                          label: "USB audio output level, fixed Level 1 through 7")
 
-            pickerRow("Recording Band", selection: $settings.audioRecordingBand,
-                      options: RadioSettings.recordingBandOptions,
-                      label: "Audio recording source band")
+            SettingPicker("Recording Band", selection: $settings.audioRecordingBand,
+                          options: RadioSettings.recordingBandOptions,
+                          label: "Audio recording source band")
 
-            pickerRow("Recall Method", selection: $settings.recallMethod,
-                      options: RadioSettings.recallOptions,
-                      label: "Memory recall method after recording")
+            SettingPicker("Recall Method", selection: $settings.recallMethod,
+                          options: RadioSettings.recallOptions,
+                          label: "Memory channel recall method")
         }
     }
 
@@ -291,13 +287,13 @@ struct RadioSettingsForm: View {
 
     private var powerBluetoothSection: some View {
         Section("Power & Bluetooth") {
-            pickerRow("Battery Saver", selection: $settings.batterySaver,
-                      options: RadioSettings.batterySaverOptions,
-                      label: "Battery saver receiver shut-off interval")
+            SettingPicker("Battery Saver", selection: $settings.batterySaver,
+                          options: RadioSettings.batterySaverOptions,
+                          label: "Battery saver receiver shut-off interval")
 
-            pickerRow("Auto Power Off", selection: $settings.autoPowerOff,
-                      options: RadioSettings.autoPowerOffOptions,
-                      label: "Automatic power off timer")
+            SettingPicker("Auto Power Off", selection: $settings.autoPowerOff,
+                          options: RadioSettings.autoPowerOffOptions,
+                          label: "Automatic power off timer")
 
             Toggle("Bluetooth Enable", isOn: $settings.btEnabled)
                 .accessibilityLabel("Bluetooth radio enable")
@@ -305,9 +301,9 @@ struct RadioSettingsForm: View {
             Toggle("Bluetooth Auto-Connect", isOn: $settings.btAutoConnect)
                 .disabled(!settings.btEnabled)
 
-            pickerRow("Battery Charging", selection: $settings.batteryCharging,
-                      options: RadioSettings.battChargingOptions,
-                      label: "Battery charging mode")
+            SettingPicker("Battery Charging", selection: $settings.batteryCharging,
+                          options: RadioSettings.battChargingOptions,
+                          label: "Battery charging mode")
         }
     }
 
@@ -315,17 +311,24 @@ struct RadioSettingsForm: View {
 
     private var pfKeysSection: some View {
         Section("Programmable Keys") {
-            pfPicker("PF1 Key", selection: $settings.pf1Key,
-                     label: "PF1 programmable function key assignment")
-            pfPicker("PF2 Key", selection: $settings.pf2Key,
-                     label: "PF2 programmable function key assignment")
-            pfPicker("MIC PF1", selection: $settings.pf1MicKey,
-                     label: "Microphone PF1 key assignment")
-            pfPicker("MIC PF2", selection: $settings.pf2MicKey,
-                     label: "Microphone PF2 key assignment")
-            pfPicker("MIC PF3", selection: $settings.pf3MicKey,
-                     label: "Microphone PF3 key assignment")
-            Toggle("Cursor Shift", isOn: $settings.cursorShift)
+            SettingPicker("PF1 Key", selection: $settings.pf1Key,
+                          options: RadioSettings.pfKeyOptions,
+                          label: "PF1 programmable function key assignment")
+            SettingPicker("PF2 Key", selection: $settings.pf2Key,
+                          options: RadioSettings.pfKeyOptions,
+                          label: "PF2 programmable function key assignment")
+            SettingPicker("MIC PF1", selection: $settings.pf1MicKey,
+                          options: RadioSettings.micKeyOptions,
+                          label: "Microphone PF1 key assignment")
+            SettingPicker("MIC PF2", selection: $settings.pf2MicKey,
+                          options: RadioSettings.micKeyOptions,
+                          label: "Microphone PF2 key assignment")
+            SettingPicker("MIC PF3", selection: $settings.pf3MicKey,
+                          options: RadioSettings.micKeyOptions,
+                          label: "Microphone PF3 key assignment")
+            SettingPicker("Cursor Shift", selection: $settings.cursorShift,
+                          options: RadioSettings.cursorShiftOptions,
+                          label: "Cursor shift, time before the cursor moves on when entering text")
         }
     }
 
@@ -343,25 +346,25 @@ struct RadioSettingsForm: View {
 
     private var unitsSection: some View {
         Section("Units & GPS") {
-            pickerRow("Speed", selection: $settings.speedUnit,
-                      options: RadioSettings.speedUnitOptions,
-                      label: "Speed unit for GPS display")
+            SettingPicker("Speed", selection: $settings.speedUnit,
+                          options: RadioSettings.speedUnitOptions,
+                          label: "Speed and distance units")
 
-            pickerRow("Altitude", selection: $settings.altitudeUnit,
-                      options: RadioSettings.altUnitOptions,
-                      label: "Altitude unit for GPS display")
+            SettingPicker("Altitude", selection: $settings.altitudeUnit,
+                          options: RadioSettings.altUnitOptions,
+                          label: "Altitude and rain units")
 
-            pickerRow("Temperature", selection: $settings.tempUnit,
-                      options: RadioSettings.tempUnitOptions,
-                      label: "Temperature unit")
+            SettingPicker("Temperature", selection: $settings.tempUnit,
+                          options: RadioSettings.tempUnitOptions,
+                          label: "Temperature unit")
 
-            pickerRow("Lat/Long Format", selection: $settings.latLongUnit,
-                      options: RadioSettings.latLonOptions,
-                      label: "Latitude/longitude display format")
+            SettingPicker("Lat/Long Format", selection: $settings.latLongUnit,
+                          options: RadioSettings.latLonOptions,
+                          label: "Latitude/longitude display format")
 
-            pickerRow("Grid Square Format", selection: $settings.gridSquare,
-                      options: RadioSettings.gridSquareOptions,
-                      label: "Grid square display format for GPS position")
+            SettingPicker("Grid Square Format", selection: $settings.gridSquare,
+                          options: RadioSettings.gridSquareOptions,
+                          label: "Grid square display format for GPS position")
         }
     }
 
@@ -369,17 +372,15 @@ struct RadioSettingsForm: View {
 
     private var interfaceSection: some View {
         Section("Interface") {
-            pickerRow("Language", selection: $settings.language,
-                      options: RadioSettings.languageOptions,
-                      label: "Display language")
+            SettingPicker("Language", selection: $settings.language,
+                          options: RadioSettings.languageOptions,
+                          label: "Display language")
 
-            pickerRow("Callsign Readout", selection: $settings.callsignReadout,
-                      options: RadioSettings.callsignReadoutOptions,
-                      label: "How alphabetic characters in callsigns are spoken by voice guidance")
+            SettingPicker("Callsign Readout", selection: $settings.callsignReadout,
+                          options: RadioSettings.callsignReadoutOptions,
+                          label: "How alphabetic characters in callsigns are spoken by voice guidance")
 
             Toggle("FM Radio", isOn: $settings.fmRadioEnabled)
-
-            Toggle("WX Alert on FM", isOn: $settings.wxAlert)
         }
     }
 
@@ -387,25 +388,25 @@ struct RadioSettingsForm: View {
 
     private var pcInterfaceSection: some View {
         Section("PC Interface") {
-            pickerRow("USB Function", selection: $settings.usbFunction,
-                      options: RadioSettings.usbFunctionOptions,
-                      label: "USB port function, COM port with AF/IF output, or mass storage for microSD")
+            SettingPicker("USB Function", selection: $settings.usbFunction,
+                          options: RadioSettings.usbFunctionOptions,
+                          label: "USB port function, COM port with AF/IF output, or mass storage for microSD")
 
-            pickerRow("GPS Output Interface", selection: $settings.pcOutputGpsInterface,
-                      options: RadioSettings.usbBtInterfaceOptions,
-                      label: "GPS NMEA sentence output interface, USB or Bluetooth")
+            SettingPicker("GPS Output Interface", selection: $settings.pcOutputGpsInterface,
+                          options: RadioSettings.usbBtInterfaceOptions,
+                          label: "GPS NMEA sentence output interface, USB or Bluetooth")
 
-            pickerRow("APRS Output Interface", selection: $settings.pcOutputAprsInterface,
-                      options: RadioSettings.usbBtInterfaceOptions,
-                      label: "APRS packet output interface, USB or Bluetooth")
+            SettingPicker("APRS Output Interface", selection: $settings.pcOutputAprsInterface,
+                          options: RadioSettings.usbBtInterfaceOptions,
+                          label: "APRS packet output interface, USB or Bluetooth")
 
-            pickerRow("KISS Interface", selection: $settings.kissInterface,
-                      options: RadioSettings.usbBtInterfaceOptions,
-                      label: "KISS TNC interface, USB or Bluetooth")
+            SettingPicker("KISS Interface", selection: $settings.kissInterface,
+                          options: RadioSettings.usbBtInterfaceOptions,
+                          label: "KISS TNC interface, USB or Bluetooth")
 
-            pickerRow("DV/DR Interface", selection: $settings.dvDrInterface,
-                      options: RadioSettings.usbBtInterfaceOptions,
-                      label: "D-STAR DV and DR data interface, USB or Bluetooth")
+            SettingPicker("DV/DR Interface", selection: $settings.dvDrInterface,
+                          options: RadioSettings.usbBtInterfaceOptions,
+                          label: "D-STAR DV and DR data interface, USB or Bluetooth")
         }
     }
 
@@ -413,45 +414,13 @@ struct RadioSettingsForm: View {
 
     private var txPowerSection: some View {
         Section("TX Power") {
-            pickerRow("A Band TX Power", selection: $settings.aBandTxPower,
-                      options: RadioSettings.txPowerOptions,
-                      label: "A band transmit power level")
+            SettingPicker("A Band TX Power", selection: $settings.aBandTxPower,
+                          options: RadioSettings.txPowerOptions,
+                          label: "A band transmit power level")
 
-            pickerRow("B Band TX Power", selection: $settings.bBandTxPower,
-                      options: RadioSettings.txPowerOptions,
-                      label: "B band transmit power level")
+            SettingPicker("B Band TX Power", selection: $settings.bBandTxPower,
+                          options: RadioSettings.txPowerOptions,
+                          label: "B band transmit power level")
         }
-    }
-
-    // MARK: - Helpers
-
-    private var balanceLabel: String {
-        let v = Int(settings.audioBalance)
-        if v < 5 { return "A +\(5 - v)" }
-        if v > 5 { return "B +\(v - 5)" }
-        return "Center"
-    }
-
-    @ViewBuilder
-    private func pickerRow(_ title: String, selection: Binding<UInt8>,
-                           options: [String], label: String) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(Array(options.enumerated()), id: \.offset) { index, name in
-                Text(name).tag(UInt8(index))
-            }
-        }
-        .pickerStyle(.menu)
-        .accessibilityLabel(label)
-    }
-
-    @ViewBuilder
-    private func pfPicker(_ title: String, selection: Binding<UInt8>, label: String) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(Array(RadioSettings.pfKeyOptions.enumerated()), id: \.offset) { index, name in
-                Text(name).tag(UInt8(index))
-            }
-        }
-        .pickerStyle(.menu)
-        .accessibilityLabel(label)
     }
 }

@@ -152,33 +152,6 @@ let CALL_CHAN_NAMES = [
     "UHF Call (D)"
 ]
 
-// .d75 / .d74 file header (256 bytes)
-// Matches D74_FILE_HEADER in thd74.py
-let D74_FILE_HEADER: Data = {
-    var d = Data()
-    // "MCP-D74\xFF V1.03\xFF\xFF\xFF"
-    d += Data("MCP-D74".utf8)
-    d.append(0xFF)
-    d += Data("V1.03".utf8)
-    d.append(contentsOf: [0xFF, 0xFF, 0xFF])
-    // "TH-D74" + 10×0xFF
-    d += Data("TH-D74".utf8)
-    d.append(contentsOf: Array(repeating: UInt8(0xFF), count: 10))
-    // 0x00 + 15×0xFF
-    d.append(0x00)
-    d.append(contentsOf: Array(repeating: UInt8(0xFF), count: 15))
-    // 5×16 bytes of 0xFF
-    d.append(contentsOf: Array(repeating: UInt8(0xFF), count: 5 * 16))
-    // "K2" + 14×0xFF
-    d += Data("K2".utf8)
-    d.append(contentsOf: Array(repeating: UInt8(0xFF), count: 14))
-    // 7×16 bytes of 0xFF
-    d.append(contentsOf: Array(repeating: UInt8(0xFF), count: 7 * 16))
-    // Pad to exactly 256 bytes
-    while d.count < 256 { d.append(0xFF) }
-    return Data(d.prefix(256))
-}()
-
 let MEMORY_SIZE = 0x2A300  // total raw memory blob size (TH-D75: 172,800 bytes)
 let FLAGS_OFFSET = 0x2000
 let MEMORIES_OFFSET = 0x4000

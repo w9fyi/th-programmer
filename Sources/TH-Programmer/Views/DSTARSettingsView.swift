@@ -42,56 +42,48 @@ struct DSTARSettingsView: View {
             }
             .padding(12)
         }
-        .onAppear { loadSettings() }
-        .onReceive(store.$memoryMap) { _ in loadSettings() }
+        .onAppear { loadSettings(from: store.memoryMap) }
+        .onReceive(store.$memoryMap) { loadSettings(from: $0) }
     }
 
     // MARK: - Sections
 
     private var myStationSection: some View {
         Section("My Station") {
-            callField("MY Callsign (8 chars)", text: $settings.myCallsign, maxLen: 8,
-                      label: "My D-STAR callsign, up to 8 characters, space-padded")
+            CallField(title: "MY Callsign (8 chars)", text: $settings.myCallsign, maxLen: 8,
+                      label: "My D-STAR callsign, up to 8 characters")
 
-            callField("Module Suffix (4 chars)", text: $settings.myCallsignSuffix, maxLen: 4,
-                      label: "My callsign module suffix, e.g. space-space-space-A for module A")
+            CallField(title: "Callsign Suffix (4 chars)", text: $settings.myCallsignSuffix, maxLen: 4,
+                      label: "Up to 4 characters sent after my callsign, such as D75")
         }
     }
 
     private var aBandRepeaterSection: some View {
-        Section("A Band Repeater") {
-            callField("RPT1 (8 chars)", text: $settings.aBandRPT1, maxLen: 8,
-                      label: "A band repeater 1 callsign, gateway or local repeater")
-            callField("RPT2 (8 chars)", text: $settings.aBandRPT2, maxLen: 8,
-                      label: "A band repeater 2 callsign, used for linking")
-        }
+        BandRepeaterSection(band: "A", source: settings.aBandCallSource,
+                            rpt1: $settings.aBandRPT1, rpt2: $settings.aBandRPT2)
     }
 
     private var bBandRepeaterSection: some View {
-        Section("B Band Repeater") {
-            callField("RPT1 (8 chars)", text: $settings.bBandRPT1, maxLen: 8,
-                      label: "B band repeater 1 callsign")
-            callField("RPT2 (8 chars)", text: $settings.bBandRPT2, maxLen: 8,
-                      label: "B band repeater 2 callsign")
-        }
+        BandRepeaterSection(band: "B", source: settings.bBandCallSource,
+                            rpt1: $settings.bBandRPT1, rpt2: $settings.bBandRPT2)
     }
 
     private var dvOptionsSection: some View {
         Section("DV Options") {
-            pickerRow("Auto Reply", selection: $settings.autoReply,
-                      options: DSTARSettings.autoReplyOptions,
-                      label: "D-STAR auto reply mode, off, on, or on with voice message")
+            SettingPicker("Auto Reply", selection: $settings.autoReply,
+                          options: DSTARSettings.autoReplyOptions,
+                          label: "D-STAR auto reply mode, off, on, or on with voice message")
 
             Toggle("Direct Reply", isOn: $settings.directReply)
                 .accessibilityLabel("D-STAR direct reply, replies without going through a repeater")
 
-            pickerRow("Auto Reply Timing", selection: $settings.autoReplyTiming,
-                      options: DSTARSettings.autoReplyTimingOptions,
-                      label: "Auto reply timing, delay before sending the automatic reply")
+            SettingPicker("Auto Reply Timing", selection: $settings.autoReplyTiming,
+                          options: DSTARSettings.autoReplyTimingOptions,
+                          label: "Auto reply timing, delay before sending the automatic reply")
 
-            pickerRow("Data TX End Timing", selection: $settings.dataTxEndTiming,
-                      options: DSTARSettings.dataTxEndTimingOptions,
-                      label: "Data transmit end timing, delay after last data packet before TX ends")
+            SettingPicker("Data TX End Timing", selection: $settings.dataTxEndTiming,
+                          options: DSTARSettings.dataTxEndTimingOptions,
+                          label: "Data transmit end timing, delay after last data packet before TX ends")
 
             Toggle("RX AFC", isOn: $settings.rxAFC)
                 .accessibilityLabel("RX automatic frequency control, corrects for slight frequency offset")
@@ -109,47 +101,23 @@ struct DSTARSettingsView: View {
                 .accessibilityLabel("EMR emergency volume level \(settings.emrVolume) of 50")
                 .accessibilityValue("\(settings.emrVolume)")
 
-            pickerRow("Data Frame Output", selection: $settings.dataFrameOutput,
-                      options: DSTARSettings.dataFrameOutputOptions,
-                      label: "Data frame output filter, all frames, related to DSQ, or DATA mode only")
+            SettingPicker("Data Frame Output", selection: $settings.dataFrameOutput,
+                          options: DSTARSettings.dataFrameOutputOptions,
+                          label: "Data frame output filter, all frames, related to DSQ, or DATA mode only")
 
-            pickerRow("Digital Squelch", selection: $settings.digitalSquelchType,
-                      options: DSTARSettings.digitalSquelchOptions,
-                      label: "Digital squelch type, off, callsign squelch, or code squelch")
+            SettingPicker("Digital Squelch", selection: $settings.digitalSquelchType,
+                          options: DSTARSettings.digitalSquelchOptions,
+                          label: "Digital squelch type, off, code squelch, or callsign squelch")
 
-            pickerRow("Digital Code", selection: $settings.digitalCode,
-                      options: DSTARSettings.digitalCodeOptions,
-                      label: "Digital squelch code number, off or codes 1 through 5")
+            SettingPicker("Digital Code", selection: $settings.digitalCode,
+                          options: DSTARSettings.digitalCodeOptions,
+                          label: "Digital squelch code, 00 to 99")
         }
     }
 
     // MARK: - Helpers
 
     @ViewBuilder
-    private func pickerRow(_ title: String, selection: Binding<UInt8>,
-                           options: [String], label: String) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(Array(options.enumerated()), id: \.offset) { index, name in
-                Text(name).tag(UInt8(index))
-            }
-        }
-        .pickerStyle(.menu)
-        .accessibilityLabel(label)
-    }
-
-    @ViewBuilder
-    private func callField(_ title: String, text: Binding<String>,
-                           maxLen: Int, label: String) -> some View {
-        LabeledContent(title) {
-            TextField(String(repeating: " ", count: maxLen), text: text)
-                .font(.system(.body, design: .monospaced))
-                .frame(width: CGFloat(maxLen) * 12 + 16)
-                .onChange(of: text.wrappedValue) { _, v in
-                    if v.count > maxLen { text.wrappedValue = String(v.prefix(maxLen)) }
-                }
-        }
-        .accessibilityLabel(label)
-    }
 
     private var noImagePlaceholder: some View {
         VStack(spacing: 10) {
@@ -168,10 +136,65 @@ struct DSTARSettingsView: View {
         .padding()
     }
 
-    private func loadSettings() {
-        guard let map = store.memoryMap else { return }
+    /// Takes the image as an argument: the store publishes a new image just
+    /// before it replaces the old one, so reading the store would show the old.
+    private func loadSettings(from map: MemoryMap?) {
+        guard let map else { return }
         let s = map.dstarSettings()
         settings = s
         original = s
+    }
+}
+
+/// RPT1 and RPT2 of one band. When the radio takes them from elsewhere, they
+/// are shown but can't be edited.
+struct BandRepeaterSection: View {
+    let band: String
+    let source: RepeaterCallSource
+    @Binding var rpt1: String
+    @Binding var rpt2: String
+
+    var body: some View {
+        Section("\(band) Band Repeater") {
+            if let note = source.note(band: band) {
+                fixedCall("RPT1", rpt1)
+                fixedCall("RPT2", rpt2)
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                CallField(title: "RPT1 (8 chars)", text: $rpt1, maxLen: 8,
+                          label: "\(band) band repeater 1 callsign, the access repeater")
+                CallField(title: "RPT2 (8 chars)", text: $rpt2, maxLen: 8,
+                          label: "\(band) band repeater 2 callsign, the gateway or linked repeater")
+            }
+        }
+    }
+
+    private func fixedCall(_ title: String, _ callsign: String) -> some View {
+        let value = callsign.isEmpty ? "Not set" : callsign
+        return LabeledContent(title, value: value)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(band) band \(title)")
+            .accessibilityValue(value)
+    }
+}
+
+private struct CallField: View {
+    let title: String
+    @Binding var text: String
+    let maxLen: Int
+    let label: String
+
+    var body: some View {
+        LabeledContent(title) {
+            TextField(String(repeating: " ", count: maxLen), text: $text)
+                .font(.system(.body, design: .monospaced))
+                .frame(width: CGFloat(maxLen) * 12 + 16)
+                .onChange(of: text) { _, v in
+                    if v.count > maxLen { text = String(v.prefix(maxLen)) }
+                }
+        }
+        .accessibilityLabel(label)
     }
 }

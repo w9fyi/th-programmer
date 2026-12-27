@@ -59,48 +59,102 @@ struct ConnectReflectorSheet: View {
     }
 }
 
-/// Shown when more than one radio could be used. Return takes the last one
-/// used, and the number keys pick any of them.
+/// Asks which radio to use. Return takes the highlighted one, and the number
+/// keys pick any of them.
 struct ChooseRadioSheet: View {
-    @EnvironmentObject var reflectorStore: ReflectorStore
     /// Kept, so that the list does not empty while the sheet closes.
     @State private var choices: RadioChoices?
+    let note: String
+    let choose: (TerminalRadioCandidate?) -> Void
+    let announce: (String) -> Void
+
+    init(choices: RadioChoices?, note: String, announce: @escaping (String) -> Void,
+         choose: @escaping (TerminalRadioCandidate?) -> Void) {
+        _choices = State(initialValue: choices)
+        self.note = note
+        self.announce = announce
+        self.choose = choose
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Which Radio?")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            if let choices = choices ?? reflectorStore.radioChoices {
-                ForEach(Array(choices.radios.enumerated()), id: \.element.path) { index, radio in
-                    Button { reflectorStore.chooseRadio(radio) } label: {
-                        Text("\(index + 1). \(choices.title(of: radio))")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .controlSize(.large)
-                    .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: []) : nil)
-                }
-                Text("Press a number, or Return for \(choices.title(of: choices.usual)). The radio must be in Terminal Mode.")
-                    .font(.caption)
+        Group {
+            if let choices { RadioChoiceList(choices: choices, note: note, choose: choose) }
+        }
+        .frame(width: 340)
+        .onAppear {
+            guard let choices else { return }
+            let list = choices.radios.enumerated().map { "\($0.offset + 1), \(choices.title(of: $0.element))" }.joined(separator: ". ")
+            announce("Which radio? \(list). Return for \(choices.title(of: choices.usual)).")
+        }
+    }
+}
+
+/// The radios as rows, with the one that Return picks highlighted.
+struct RadioChoiceList: View {
+    let choices: RadioChoices
+    let note: String
+    let choose: (TerminalRadioCandidate?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Which Radio?")
+                    .font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(note)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Spacer()
-                    Button("Cancel", role: .cancel) { reflectorStore.chooseRadio(nil) }
-                        .keyboardShortcut(.cancelAction)
-                    Button("Use \(choices.title(of: choices.usual))") { reflectorStore.chooseRadio(choices.usual) }
-                        .keyboardShortcut(.defaultAction)
+            }
+            VStack(spacing: 6) {
+                ForEach(Array(choices.radios.enumerated()), id: \.element.path) { index, radio in
+                    row(radio, number: index + 1)
                 }
             }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { choose(nil) }
+                    .keyboardShortcut(.cancelAction)
+                Button("Use \(choices.name(of: choices.usual))") { choose(choices.usual) }
+                    .keyboardShortcut(.defaultAction)
+            }
         }
-        .padding()
-        .frame(width: 380)
-        .onAppear {
-            choices = reflectorStore.radioChoices
-            guard let choices else { return }
-            let list = choices.radios.enumerated().map { "\($0.offset + 1), \($0.element.name)" }.joined(separator: ". ")
-            reflectorStore.announceAccessibility("Which radio? \(list). Return for \(choices.usual.name).")
+        .padding(20)
+    }
+
+    private func row(_ radio: TerminalRadioCandidate, number: Int) -> some View {
+        let isUsual = radio == choices.usual
+        let shape = RoundedRectangle(cornerRadius: 8)
+        return Button { choose(radio) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: radio.connection == "Bluetooth" ? "antenna.radiowaves.left.and.right" : "cable.connector")
+                    .foregroundStyle(isUsual ? Color.accentColor : .secondary)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(choices.name(of: radio)).fontWeight(.medium)
+                    Text(radio.connection)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if number < 10 {
+                    Text("\(number)")
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(isUsual ? AnyShapeStyle(Color.accentColor.opacity(0.15)) : AnyShapeStyle(.quinary), in: shape)
+            .overlay(shape.strokeBorder(isUsual ? Color.accentColor : .clear))
+            .contentShape(shape)
         }
+        .buttonStyle(.plain)
+        .keyboardShortcut(number < 10 ? KeyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: []) : nil)
+        .accessibilityLabel("\(number). \(choices.title(of: radio))")
+        .accessibilityHint(isUsual ? "Return also chooses this radio." : "")
     }
 }
 

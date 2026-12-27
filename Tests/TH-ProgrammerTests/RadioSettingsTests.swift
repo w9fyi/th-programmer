@@ -14,7 +14,7 @@ final class RadioSettingsTests: XCTestCase {
         // This must complete without EXC_BREAKPOINT.
         // All reads from empty Data return 0 (guard idx < endIndex → return 0).
         let settings = RadioSettings(from: Data())
-        XCTAssertFalse(settings.beatShift)
+        XCTAssertEqual(settings.beatShift, 0)
         XCTAssertEqual(settings.audioBalance, 0)   // 0 from empty blob
         XCTAssertEqual(settings.cwPitch, 0)         // 0 from empty blob
     }
@@ -244,13 +244,12 @@ final class RadioSettingsTests: XCTestCase {
     }
 
     func testDSTARBBandRPTRoundTrip() {
-        // bBandRPT1 and bBandRPT2 share address 0x0337 (confirmed via wizard).
-        // setDSTARSettings writes bBandRPT2 last, so it always wins. bBandRPT1 set alone
-        // is overwritten by the subsequent bBandRPT2="" write; only test bBandRPT2.
         let map = MemoryMap()
         var s = map.dstarSettings()
+        s.bBandRPT1 = "W5KA   C"
         s.bBandRPT2 = "W5KA   G"
         map.setDSTARSettings(s)
+        XCTAssertEqual(map.dstarSettings().bBandRPT1, "W5KA   C")
         XCTAssertEqual(map.dstarSettings().bBandRPT2, "W5KA   G")
     }
 
@@ -305,8 +304,6 @@ final class RadioSettingsTests: XCTestCase {
     }
 
     func testDSTARCallsignAnnounceRoundTrip() {
-        // Tentative: struct-derived offsets 0x1A0E/0x1A0F were wrong (taken by rxBreakInSizeSingle/Dual).
-        // callsignAnnounce tentatively @ 0x1A11, standbyBeep @ 0x1A12 — TODO: verify via wizard.
         let map = MemoryMap()
         var s = map.dstarSettings()
         s.callsignAnnounce = 4   // All
@@ -320,7 +317,6 @@ final class RadioSettingsTests: XCTestCase {
 
     func testDSTARBBandDoesNotOverlapABand() {
         // Ensure bBand writes don't corrupt the A-band block.
-        // Note: bBandRPT1 and bBandRPT2 share address 0x0337 — bBandRPT2 (written last) wins.
         let map = MemoryMap()
         var s = map.dstarSettings()
         s.aBandRPT1 = "W5KA   C"
@@ -332,8 +328,7 @@ final class RadioSettingsTests: XCTestCase {
         let s2 = map.dstarSettings()
         XCTAssertEqual(s2.aBandRPT1, "W5KA   C")
         XCTAssertEqual(s2.aBandRPT2, "W5KA   G")
-        // Shared field — bBandRPT2 written last, so both read back as "N5XYZ  G"
-        XCTAssertEqual(s2.bBandRPT1, "N5XYZ  G")
+        XCTAssertEqual(s2.bBandRPT1, "N5XYZ  C")
         XCTAssertEqual(s2.bBandRPT2, "N5XYZ  G")
     }
 
@@ -345,7 +340,7 @@ final class RadioSettingsTests: XCTestCase {
         var s = map.radioSettings()     // read from 0xFF blob — must not crash
 
         // Change several fields and write back
-        s.beatShift      = true
+        s.beatShift      = 7
         s.beep           = false
         s.beepVolume     = 7
         s.displayBrightness = 5
@@ -354,7 +349,7 @@ final class RadioSettingsTests: XCTestCase {
 
         // Re-read and verify round-trip fidelity
         let s2 = map.radioSettings()
-        XCTAssertTrue(s2.beatShift)
+        XCTAssertEqual(s2.beatShift, 7)
         XCTAssertFalse(s2.beep)
         XCTAssertEqual(s2.beepVolume, 7)
         XCTAssertEqual(s2.displayBrightness, 5)
@@ -372,16 +367,13 @@ final class RadioSettingsTests: XCTestCase {
         s.cwReverse        = true
         s.qsoLog           = true
         s.fmRadioEnabled   = true
-        s.usbAudio         = true
         s.btEnabled        = true
         s.btAutoConnect    = true
-        s.cursorShift      = true
         s.dtmfLock         = true
         s.micLock          = true
         s.volumeLock       = true
         s.audioTxMonitor   = true
         s.scanAutoBacklight = true
-        s.scanWeatherAuto  = true
         map.setRadioSettings(s)
 
         let s2 = map.radioSettings()
@@ -405,12 +397,11 @@ final class RadioSettingsTests: XCTestCase {
         s.scanResumeDigital   = 3
         s.scanTimeRestart     = 2
         s.scanCarrierRestart  = 1
-        s.priorityScan        = 2
+        s.scanWeatherAuto     = 4
         s.voxGain             = 8
         s.voxDelay            = 5
-        s.voxHysteresis       = 3
+        s.cursorShift         = 3
         s.dtmfSpeed           = 1
-        s.dtmfHold            = 3
         s.dtmfPause           = 6
         s.cwPitch             = 6
         s.recallMethod        = 1
@@ -438,7 +429,6 @@ final class RadioSettingsTests: XCTestCase {
         s.tempUnit            = 1
         s.latLongUnit         = 2
         s.gridSquare          = 2
-        s.interfaceType       = 1
         s.language            = 1
         s.batteryCharging     = 1
         s.callsignReadout     = 1

@@ -86,18 +86,23 @@ final class USBRadioDetector: @unchecked Sendable {
 
     /// Ports of supported Kenwood radios plugged in by USB right now, found by
     /// USB product name without opening anything.
-    static func connectedRadioPorts() -> [String] {
+    static func connectedRadioPorts() -> [String] { connectedRadios().map(\.port) }
+
+    /// The same, with the model each one names itself as.
+    static func connectedRadios() -> [DetectedRadio] {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(
             kIOMainPortDefault, IOServiceMatching(kIOSerialBSDServiceValue), &iterator
         ) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(iterator) }
-        var ports: [String] = []
+        var radios: [DetectedRadio] = []
         while case let service = IOIteratorNext(iterator), service != 0 {
-            if let path = calloutPath(from: service), isKenwoodRadio(service) { ports.append(path) }
+            if let path = calloutPath(from: service), let model = kenwoodModel(service) {
+                radios.append(DetectedRadio(port: path, model: model))
+            }
             IOObjectRelease(service)
         }
-        return ports
+        return radios
     }
 
     // MARK: - IOKit callbacks
@@ -125,7 +130,7 @@ final class USBRadioDetector: @unchecked Sendable {
             if probe,
                let path = Self.calloutPath(from: service),
                path.contains("usbmodem"),
-               Self.isKenwoodRadio(service) {
+               Self.kenwoodModel(service) != nil {
                 DispatchQueue.main.async { self.onAdded?() }
                 probePort(path)
             }
@@ -143,20 +148,21 @@ final class USBRadioDetector: @unchecked Sendable {
         return val.takeRetainedValue() as? String
     }
 
-    /// Returns true only if the IOKit service's USB product name contains
-    /// a Kenwood TH-D74, TH-D75 or TM-D750 identifier. Searches up the parent chain
+    /// The model in the IOKit service's USB product name, or nil if it is not
+    /// a Kenwood TH-D74, TH-D75 or TM-D750. Searches up the parent chain
     /// so we never open a port that belongs to a different USB device.
-    private static func isKenwoodRadio(_ service: io_object_t) -> Bool {
+    private static func kenwoodModel(_ service: io_object_t) -> String? {
         guard let val = IORegistryEntrySearchCFProperty(
             service, kIOServicePlane,
             "USB Product Name" as CFString,
             kCFAllocatorDefault,
             IOOptionBits(kIORegistryIterateParents | kIORegistryIterateRecursively)
-        ) else { return false }
+        ) else { return nil }
         let name = (val as? String)?.lowercased() ?? ""
-        return name.contains("th-d74") || name.contains("th-d75")
-            || name.contains("thd74") || name.contains("thd75")
-            || name.contains("tm-d750") || name.contains("tm_d750")
+        if name.contains("tm-d750") || name.contains("tm_d750") { return "TM-D750" }
+        if name.contains("th-d75") || name.contains("thd75") { return "TH-D75" }
+        if name.contains("th-d74") || name.contains("thd74") { return "TH-D74" }
+        return nil
     }
 
     // MARK: - ID probe

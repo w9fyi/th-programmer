@@ -15,6 +15,12 @@ struct TerminalRadioCandidate: Equatable, Sendable {
 
     var isBluetooth: Bool { THD75BluetoothLink.isPseudoPath(path) }
 
+    /// Which kind of radio it is, if its name says so.
+    var model: RadioModel? { RadioModel(bluetoothName: name) }
+
+    /// How it is reached, for the user.
+    var connection: String { isBluetooth || SerialPort.isBluetoothPort(path) ? "Bluetooth" : "USB cable" }
+
     /// How long to wait for the modem to answer. Over Bluetooth a TM-D750 can
     /// hold its first answer for 20 seconds or more after a restart.
     var patience: TimeInterval {
@@ -23,15 +29,29 @@ struct TerminalRadioCandidate: Equatable, Sendable {
     }
 }
 
-/// More than one radio could be used: the user decides.
+/// The radios to choose from, and the one that Return picks.
 struct RadioChoices: Equatable, Sendable {
     let radios: [TerminalRadioCandidate]
     let usual: TerminalRadioCandidate
 
-    func title(of radio: TerminalRadioCandidate) -> String {
+    /// Every radio in a fixed order, so that each keeps its number from one
+    /// time to the next. Nil if there is none.
+    init?(_ radios: [TerminalRadioCandidate], selected: String?) {
+        guard let first = radios.first else { return nil }
+        self.radios = radios.sorted { ($0.name.lowercased(), $0.path) < ($1.name.lowercased(), $1.path) }
+        usual = radios.first { $0.path == selected } ?? first
+    }
+
+    /// The name alone, with the end of the address if two radios share it.
+    func name(of radio: TerminalRadioCandidate) -> String {
         guard radio.isBluetooth else { return radio.name.hasPrefix("the ") ? "Radio on USB" : radio.name }
-        let twins = radios.filter { $0.name == radio.name }.count > 1
-        return radio.name + (twins ? " (\(radio.path.suffix(5)))" : "") + ", Bluetooth"
+        let twins = radios.filter { $0.name == radio.name && $0.isBluetooth }.count > 1
+        return radio.name + (twins ? " (\(radio.path.suffix(5)))" : "")
+    }
+
+    func title(of radio: TerminalRadioCandidate) -> String {
+        let name = name(of: radio)
+        return name.hasSuffix("USB") ? name : "\(name), \(radio.connection)"
     }
 }
 
@@ -104,13 +124,24 @@ enum TerminalRadioFinder {
 
     // MARK: - Choosing between radios
 
-    /// The radios in a fixed order, so that each keeps its number from one time
-    /// to the next, and the one that Return picks: the last used, if it is there.
+    /// What to ask when several could be used. Return picks the last used, if it is there.
     static func choices(_ candidates: [TerminalRadioCandidate], lastUsed: String?) -> RadioChoices? {
-        guard candidates.count > 1, let first = candidates.first else { return nil }
-        let sorted = candidates.sorted { ($0.name.lowercased(), $0.path) < ($1.name.lowercased(), $1.path) }
-        let usual = candidates.first { $0.path == lastUsed } ?? first
-        return RadioChoices(radios: sorted, usual: usual)
+        candidates.count > 1 ? RadioChoices(candidates, selected: lastUsed) : nil
+    }
+
+    /// The candidates that are the radio chosen in the Radio menu, and no
+    /// other. One chosen by its USB port may carry its voice over Bluetooth, as
+    /// a TM-D750 always does, so there the model decides.
+    static func matching(_ chosen: TerminalRadioCandidate, in candidates: [TerminalRadioCandidate]) -> [TerminalRadioCandidate] {
+        if let exact = candidates.first(where: { $0.path == chosen.path }) { return [exact] }
+        guard !chosen.isBluetooth, let model = chosen.model else { return [] }
+        return candidates.filter { $0.isBluetooth && $0.model == model }
+    }
+
+    /// What to tell the user when the chosen radio is not among the candidates.
+    static func chosenNotFound(_ chosen: TerminalRadioCandidate, problems: [String]) -> String {
+        if chosen.model == .tmd750, !problems.isEmpty { return problems.joined(separator: " ") }
+        return "\(chosen.name) was not found in Terminal Mode. Check Menu 650 on the radio, or choose another radio with Shift-Command-K."
     }
 
     /// What to tell the user when a radio could be reached but its modem said nothing.

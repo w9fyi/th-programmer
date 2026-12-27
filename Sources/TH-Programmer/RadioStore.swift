@@ -11,8 +11,19 @@ final class RadioStore: ObservableObject {
 
     @Published var memoryMap: MemoryMap?
     @Published var selectedNumber: Int?
-    @Published var portPath: String = ""
+    /// The radio everything uses: memories, live control, hotspots and Terminal Mode.
+    @Published var portPath: String = "" {
+        didSet {
+            guard portPath != oldValue, portPath != automaticPort else { return }
+            automaticPort = nil
+            rememberChoice()
+        }
+    }
     @Published var availablePorts: [String] = []
+    /// The Kenwood radios plugged in or paired.
+    @Published private(set) var radios: [TerminalRadioCandidate] = []
+    /// Set while the user is being asked which radio to use.
+    @Published private(set) var radioChoices: RadioChoices?
 
     @Published private(set) var isBusy = false
     @Published private(set) var progress: CloneProgress?
@@ -99,6 +110,13 @@ final class RadioStore: ObservableObject {
     /// left alone.
     private var automaticPort: String?
 
+    /// The user's last choice, kept between launches. The model is kept too,
+    /// since a radio can come back on another port.
+    private static let chosenPortKey = "ChosenRadioPort", chosenModelKey = "ChosenRadioIsTMD750"
+    private var chosenModel: RadioModel? {
+        (UserDefaults.standard.object(forKey: Self.chosenModelKey) as? Bool).map { $0 ? .tmd750 : .handheld }
+    }
+
     /// A TM-D750 leaves USB for a few seconds after every download or upload.
     /// Its port is kept in the list meanwhile, so the selection doesn't jump
     /// to another radio.
@@ -117,6 +135,10 @@ final class RadioStore: ObservableObject {
         // refreshPorts() (not a bare availablePorts scan) so paired Bluetooth
         // radios contribute their rfcomm:// pseudo-ports to the initial pick.
         refreshPorts()
+        if let saved = UserDefaults.standard.string(forKey: Self.chosenPortKey), availablePorts.contains(saved) {
+            automaticPort = nil
+            portPath = saved
+        }
         startDetection()
     }
 
@@ -201,6 +223,57 @@ final class RadioStore: ObservableObject {
         bluetooth.startMonitoringConnections()
     }
 
+    // MARK: - Choosing the radio
+
+    /// The radio in use, or nil if the port is not a known radio's.
+    var selectedRadio: TerminalRadioCandidate? { radios.first { $0.path == portPath } }
+
+    /// The radio the user chose, or nil if the app picked one by itself.
+    var chosenRadio: TerminalRadioCandidate? { portPath == automaticPort ? nil : selectedRadio }
+
+    /// For "Download from …".
+    var radioName: String { selectedRadio?.name ?? "Radio" }
+
+    /// Ask which radio to use.
+    func chooseRadio() {
+        guard !isBusy, !liveConnected else { return }
+        refreshPorts()
+        radioChoices = RadioChoices(radios, selected: portPath)
+        if radioChoices == nil {
+            statusMessage = "No radio found. Pair one with this Mac by Bluetooth, or connect it by USB."
+            announceAccessibility(statusMessage)
+        }
+    }
+
+    /// The answer to `radioChoices`; nil if the user cancels.
+    func choose(_ radio: TerminalRadioCandidate?) {
+        radioChoices = nil
+        guard let radio else { return }
+        use(radio)
+        statusMessage = "\(radio.name) selected, \(radio.connection)."
+        announceAccessibility(statusMessage)
+    }
+
+    /// Make this the user's choice, even if the app had already picked it.
+    func use(_ radio: TerminalRadioCandidate) {
+        automaticPort = nil
+        portPath = radio.path
+        rememberChoice()
+        if detectedRadio?.port == radio.path { detectedRadio = nil }
+    }
+
+    private func rememberChoice() {
+        guard let radio = selectedRadio, let model = radio.model else { return }
+        UserDefaults.standard.set(radio.path, forKey: Self.chosenPortKey)
+        UserDefaults.standard.set(model == .tmd750, forKey: Self.chosenModelKey)
+    }
+
+    /// Which kind of radio is on a port, if known.
+    private func model(on port: String) -> RadioModel? {
+        if port == restartingPort { return .tmd750 }
+        return radios.first { $0.path == port }?.model ?? RadioModel(bluetoothName: port)
+    }
+
     /// Select the detected port and dismiss the banner.
     func selectDetectedRadio() {
         guard let detected = detectedRadio else { return }
@@ -236,24 +309,40 @@ final class RadioStore: ObservableObject {
         }
         if let restartingPort, !ports.contains(restartingPort) { ports.append(restartingPort) }
         availablePorts = ports
+        radios = USBRadioDetector.connectedRadios().map { TerminalRadioCandidate(name: $0.model, path: $0.port) }
+            + bluetooth.radios.compactMap { radio in
+                let known = !radio.addressString.isEmpty && radio.addressString != "detected-from-dev"
+                return (known ? THD75BluetoothLink.pseudoPath(for: radio.addressString) : radio.portPath)
+                    .map { TerminalRadioCandidate(name: radio.name, path: $0) }
+            }
         if !availablePorts.contains(portPath) || portPath == automaticPort {
             let onUSB = USBRadioDetector.connectedRadioPorts() + [restartingPort].compactMap { $0 }
             // A Bluetooth choice stays put until a radio is plugged in: radios
             // drop the link when idle, and the choice must not follow that.
             if !availablePorts.contains(portPath) || !onUSB.isEmpty {
-                portPath = Self.preferredPort(from: availablePorts, usbRadios: onUSB)
-                automaticPort = portPath
+                // The kind of radio the user chose last comes first.
+                let same = availablePorts.filter { chosenModel != nil && model(on: $0) == chosenModel }
+                let port = Self.preferredPort(from: same.isEmpty ? availablePorts : same, usbRadios: onUSB)
+                automaticPort = port
+                portPath = port
             }
         }
         // The Bluetooth virtual serial port (/dev/cu.TH-D75) conflicts with
         // the shared RFCOMM link — both want the radio's only RFCOMM channel.
         // When the direct link is available, upgrade the selection to it.
-        if SerialPort.isBluetoothPort(portPath),
-           !THD75BluetoothLink.isPseudoPath(portPath),
-           let direct = availablePorts.first(where: { THD75BluetoothLink.isPseudoPath($0) }) {
+        if let direct = Self.directPort(for: portPath, among: radios) {
+            if portPath == automaticPort { automaticPort = direct }
             portPath = direct
-            automaticPort = direct
         }
+    }
+
+    /// The direct link to the same radio as a Bluetooth serial port. Never
+    /// another radio's: with two paired, that would swap one for the other.
+    static func directPort(for port: String, among radios: [TerminalRadioCandidate]) -> String? {
+        guard SerialPort.isBluetoothPort(port), !THD75BluetoothLink.isPseudoPath(port) else { return nil }
+        let name = port.lowercased()
+        return (radios.first { $0.isBluetooth && name.contains($0.name.lowercased()) }
+            ?? radios.first { $0.isBluetooth && $0.model == RadioModel(bluetoothName: port) })?.path
     }
 
     /// Pick the best default port. Prefer a radio plugged in by USB: a paired
@@ -325,6 +414,13 @@ final class RadioStore: ObservableObject {
 
     // MARK: - Download from radio
 
+    /// Names the radio that did not answer, so a wrong choice is easy to notice.
+    private func explain(_ error: Error) -> String {
+        guard case RadioIdentityError.noIdentity("") = error, let radio = selectedRadio else { return error.localizedDescription }
+        return "\(radio.name) did not answer, so nothing was read or written. Check that it is on and not in Terminal Mode "
+            + "or Direct Mode, or choose another radio with Shift-Command-K."
+    }
+
     func downloadFromRadio() async {
         guard !portPath.isEmpty else {
             errorMessage = "No serial port selected."
@@ -332,10 +428,12 @@ final class RadioStore: ObservableObject {
         }
         isBusy = true
         progressMilestone = -1
-        progress = CloneProgress(message: "Connecting…", current: 0, total: 1)
+        progress = CloneProgress(message: "Connecting to \(radioName)…", current: 0, total: 1)
+        announceAccessibility("Downloading from \(radioName).")
         errorMessage = nil
         do {
             let port = portPath   // the selection may change while this runs
+            let handheld = HandheldModel(radioName: radioName)
             let model = try await identifyRadio(on: port)
             let onProgress: @Sendable (CloneProgress) -> Void = { [weak self] p in
                 Task { @MainActor [weak self] in
@@ -350,7 +448,9 @@ final class RadioStore: ObservableObject {
             }
             let map: MemoryMap
             switch model {
-            case .handheld: map = try await THD75Connection.asyncDownload(portPath: port, onProgress: onProgress)
+            case .handheld:
+                map = try await THD75Connection.asyncDownload(portPath: port, onProgress: onProgress)
+                map.handheld = handheld
             case .tmd750:
                 map = try await withRestart(of: port) {
                     try await TMD750Connection.asyncDownload(portPath: port, onProgress: onProgress)
@@ -365,7 +465,7 @@ final class RadioStore: ObservableObject {
                 ? "Download complete. The TM-D750 is restarting."
                 : "Download complete.")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = explain(error)
             statusMessage = "Download failed."
             progress = nil
         }
@@ -520,7 +620,7 @@ final class RadioStore: ObservableObject {
         }
         isBusy = true
         progressMilestone = -1
-        progress = CloneProgress(message: "Connecting…", current: 0, total: 1)
+        progress = CloneProgress(message: "Connecting to \(radioName)…", current: 0, total: 1)
         errorMessage = nil
         do {
             let port = portPath   // the selection may change while this runs
@@ -571,7 +671,7 @@ final class RadioStore: ObservableObject {
             progress = nil
             announceAccessibility(summary)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = explain(error)
             statusMessage = "Upload failed."
             progress = nil
         }

@@ -86,6 +86,11 @@ final class ReflectorStore: ObservableObject {
     /// What is connected or being connected, such as "REF030 C" or "DSTAR1".
     var linkName: String? { connectedGroup?.name ?? connectedReflector?.name }
 
+    /// The app's one choice of radio lives here.
+    weak var radioStore: RadioStore?
+    /// The radio in use for Terminal Mode, once it has answered.
+    private var radioInUse: TerminalRadioCandidate?
+
     var radioReady: Bool { mmdvmState == .ready || mmdvmState == .bridging }
 
     // MARK: - Internal Components
@@ -285,11 +290,25 @@ final class ReflectorStore: ObservableObject {
         Task { await findRadio() }
     }
 
-    /// Connect to the radio in Terminal Mode, asking which one if there are
-    /// several. Returns true once it has answered. The radio's own settings are never changed.
+    /// The user chose another radio: let go of the one in use, so that the two
+    /// never differ. The next reflector or Connect Radio uses the new one.
+    func radioChosen(_ radio: TerminalRadioCandidate) {
+        guard isFindingRadio || (radioReady && !isInUse(radio)) else { return }
+        let old = radioInUse?.name
+        releaseRadio()
+        radioStatus = old.map { "\($0) disconnected. " } ?? ""
+        radioStatus += "\(radio.name) is selected."
+    }
+
+    private func isInUse(_ chosen: TerminalRadioCandidate) -> Bool {
+        radioInUse.map { !TerminalRadioFinder.matching(chosen, in: [$0]).isEmpty } ?? false
+    }
+
+    /// Connect to the radio in Terminal Mode: the one chosen in the Radio menu,
+    /// or if none was, whichever is there, asking if there are several. Returns true once it has answered. The radio's own settings are never changed.
     @discardableResult
     private func findRadio() async -> Bool {
-        if radioReady { return true }
+        if radioReady, radioStore?.chosenRadio.map(isInUse) ?? true { return true }
         if let findTask { return await findTask.value }
         let task = Task { await searchForRadio() }
         findTask = task
@@ -316,16 +335,21 @@ final class ReflectorStore: ObservableObject {
 
         var problems = plan.problems
         var candidates = plan.candidates
-        if let choices = TerminalRadioFinder.choices(candidates, lastUsed: lastUsed) {
+        if let chosen = radioStore?.chosenRadio {
+            // Only the chosen one: never fall back to a radio the user did not pick.
+            candidates = TerminalRadioFinder.matching(chosen, in: candidates)
+            problems = candidates.isEmpty ? [TerminalRadioFinder.chosenNotFound(chosen, problems: problems)] : []
+        } else if let choices = TerminalRadioFinder.choices(candidates, lastUsed: lastUsed) {
             let chosen = await ask(choices)
             guard !Task.isCancelled else { return false }
             guard let chosen else {
                 radioSay("No radio chosen.")
                 return false
             }
-            // Only the chosen one: never fall back to a radio the user did not pick.
             candidates = [chosen]
             problems = []
+            // The answer counts for the whole app, as if picked in the Radio menu.
+            radioStore?.use(chosen)
         }
         for radio in candidates {
             radioStatus = "Trying \(radio.name)…"
@@ -335,6 +359,7 @@ final class ReflectorStore: ObservableObject {
             switch outcome {
             case .ready:
                 radioName = radio.name.hasPrefix("the ") ? "Radio on USB" : radio.name
+                radioInUse = radio
                 UserDefaults.standard.set(radio.path, forKey: Self.lastRadioKey)
                 radioSay("\(radioName!) connected.")
                 return true
@@ -490,13 +515,17 @@ final class ReflectorStore: ObservableObject {
     /// Unlink if needed and let go of the radio. Its settings stay as they are.
     func disconnectRadio() {
         let wasReady = radioReady
+        releaseRadio()
+        radioSay(wasReady ? "Radio disconnected. It stays in Terminal Mode until you change that on the radio." : "Stopped looking for a radio.")
+    }
+
+    private func releaseRadio() {
         findTask?.cancel()
         linkTask?.cancel()
         disconnect()
         dropBridge()
         attempt?.finish(.stopped)
         chooseRadio(nil)
-        radioSay(wasReady ? "Radio disconnected. It stays in Terminal Mode until you change that on the radio." : "Stopped looking for a radio.")
     }
 
     private func radioLost(_ message: String) {
@@ -514,6 +543,7 @@ final class ReflectorStore: ObservableObject {
         old?.stop()
         mmdvmState = .idle
         radioName = nil
+        radioInUse = nil
     }
 
     private func radioSay(_ message: String) {
