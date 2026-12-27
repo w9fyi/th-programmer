@@ -2,30 +2,50 @@
 
 ## Overview
 
-TH-Programmer is a macOS application for programming and controlling the Kenwood TH-D75A/E (and TH-D74A/E) handheld transceivers. It provides full memory channel management, live real-time radio control, D-STAR reflector connectivity, and APRS configuration — all designed with VoiceOver accessibility as a first-class priority.
+TH-Programmer is a macOS app for programming and controlling three Kenwood radios: the TH-D75 and TH-D74 handhelds, and the TM-D750 mobile. It edits memory channels, connects to D-STAR reflectors and QuadNet groups, sends and receives APRS messages, and controls the handhelds live. It is designed for VoiceOver first.
 
 ### System Requirements
 
 - macOS 14 (Sonoma) or later
-- Kenwood TH-D75A/E or TH-D74A/E
-- USB-C cable (for clone mode and live control) or Bluetooth pairing
-- Unsigned app — right-click and choose Open on first launch to bypass Gatekeeper
+- A Kenwood TH-D75A/E, TH-D74A/E or TM-D750A/E. A TM-D750 needs firmware 1.03 for reading or writing channels, hotspots or Wi-Fi.
+- A USB data cable, or Bluetooth
+- The app is not signed by an Apple-registered developer, so macOS may block it the first time. If so, Control-click it and choose Open.
+
+macOS asks whether TH-Programmer may use Bluetooth. Choose Allow if you want to connect a radio that way. The app's window may not appear until you answer, and macOS may ask again after an update.
+
+### What Works With Each Radio
+
+**All three radios:**
+- Editing memory channels, and downloading and uploading them
+- Reading the list of hotspots
+
+**TH-D75 and TH-D74 only:**
+- Live Control
+- Call channels, scan edges and weather channels
+- Radio, APRS and D-STAR settings
+
+**TM-D750 only:**
+- APRS Messages
+- TM-D750 Wi-Fi
+- Copying channels from a TH-D75 or TH-D74 file, and adding hotspots from another radio
+
+Reflectors and QuadNet groups work with a TH-D75 or TM-D750 in Terminal Mode, or with no radio at all.
 
 ### Connecting Your Radio
 
-TH-Programmer supports two connection methods:
+**By USB:**
+1. Connect the radio to your Mac with a USB data cable.
+2. The app shows a banner naming the radio it found, such as "TM-D750 detected."
+3. Press Select Port in the banner.
 
-**USB (recommended):**
-1. Connect the TH-D75 to your Mac via USB-C cable.
-2. The app will auto-detect the radio and show a banner: "TH-D75 detected."
-3. Click "Select Port" in the banner, or choose the port manually from the port picker.
-4. The port appears as `/dev/cu.usbmodemXXXXXXX`.
+**By Bluetooth:**
+1. On the radio, turn on Bluetooth in Menu 930. To pair it, use Pairing Mode in Menu 934.
+2. Pair the radio with your Mac in System Settings, Bluetooth.
+3. In TH-Programmer's Settings (Command-comma), open the Communication tab, find the radio under Bluetooth, and press Select. If it is not connected yet, press Connect.
 
-**Bluetooth:**
-1. On the radio, go to Menu 930 and turn Bluetooth ON.
-2. Pair the radio with your Mac via System Settings, Bluetooth.
-3. In TH-Programmer, the Bluetooth port appears as `/dev/cu.TH-D75`.
-4. Note: Bluetooth is currently supported for live CAT control. Clone mode (download/upload) requires USB.
+You can also choose a USB port or a Bluetooth radio from the Port menu in the Communication tab. USB is faster for downloading and uploading.
+
+The radio must not be in Terminal Mode for anything except reflectors and QuadNet groups.
 
 ---
 
@@ -35,10 +55,10 @@ The main window has seven tabs across the top, a toolbar, and a status bar at th
 
 ### Toolbar Buttons
 
-- **Find Repeaters** — Search RepeaterBook for local repeaters and import them into empty channels.
-- **Download** — Download all memory channels and settings from the radio (clone mode). Takes about 40 seconds.
-- **Upload** — Upload modified channels and settings back to the radio. Takes about 40 seconds.
-- **Live** — Connect live CAT control for real-time tuning, PTT, and settings changes without entering clone mode.
+- **Find Repeaters:** Search RepeaterBook for local repeaters and import them into empty channels.
+- **Download:** Reads the memory channels from the radio, and the settings too on a TH-D75 or TH-D74.
+- **Upload:** Writes to the radio. A TH-D75 or TH-D74 gets everything back. A TM-D750 gets only the channels you changed.
+- **Live:** Controls a TH-D75 or TH-D74 in real time, without downloading first.
 
 ### Status Bar
 
@@ -46,7 +66,7 @@ The bottom of the window shows current status: connection state, progress during
 
 ### Radio Detection Banner
 
-When you plug in a TH-D75 via USB, a banner appears automatically. Click "Select Port" to use that radio, or dismiss the banner with the X button.
+When the app finds a radio, a banner names it. Press Select Port to use that radio, or dismiss the banner.
 
 ---
 
@@ -119,7 +139,12 @@ Displays D-STAR DR (Digital Repeater) mode repeater entries for use with MMDVM h
 
 ## Tab 6: Hotspots
 
-Hotspot discovery and management for MMDVM-compatible hotspots. Shows detected hotspots and allows connection.
+This tab reads the D-STAR hotspot list stored in a radio (Menu 230), and can copy it to a TM-D750.
+
+1. Choose the radio, and press Read Hotspots.
+2. To copy the list to a TM-D750, choose the TM-D750, and press Add to TM-D750.
+
+The app saves a backup first. Hotspots already on the TM-D750 are kept, and duplicates are skipped. The TM-D750 restarts after each read or write. To edit a hotspot, use Menu 230 on the radio.
 
 ---
 
@@ -294,9 +319,67 @@ The Connection Log on the Reflector tab shows each step of the current connectio
 
 ---
 
+## APRS Messages
+
+The APRS Messages window sends and receives APRS text messages through a TM-D750. Open it from the Radio menu, or press Shift-Command-M.
+
+### Before You Start
+
+1. Connect the TM-D750 by USB cable. APRS messages do not work over Bluetooth yet.
+2. Enter your APRS callsign in Menu 500 on the radio.
+3. Choose the band to use for APRS in Menu 506.
+4. Set Menu 984 to the USB connector you are using: USB (Main Unit) or USB (Panel).
+5. Turn off Terminal Mode, Direct Mode and any scan on the radio.
+6. In TH-Programmer, select the radio's USB port.
+
+### Receiving Messages
+
+Press Start Receiving. The app puts the APRS band on 144.390 MHz, the North American APRS frequency, and leaves the other band alone. Receiving does not transmit.
+
+New messages are spoken as they arrive, even when the window is closed. The window has two lists:
+
+- **Messages:** Everything received and sent, newest first. To answer, use the Reply action. The list is kept until you quit the app.
+- **Stations Heard:** Each station, what it sent, and when. To write to one, use the Write Message action.
+
+With VoiceOver, move to a message or station and press VO-Command-Space to open the Actions menu. Without VoiceOver, Control-click it.
+
+### Sending Messages
+
+1. Press Start Receiving, if you have not already.
+2. Turn on Allow transmitting. It is off each time you open the app.
+3. Type the callsign, with its number if it has one, such as W5KA-7.
+4. Type a message of up to 67 characters.
+5. Press Send, or Command-Return.
+
+The app tells you when the other station confirms your message. Until then, it sends the message again, up to five times in all over several minutes. To give up sooner, use the Stop Trying action on that message.
+
+While Allow transmitting is on, the radio also transmits by itself to confirm messages sent to you. Turn it off to stop all transmitting from this window.
+
+### Stopping
+
+Press Stop Receiving. The app puts the APRS band back where it was. It also does this when you quit.
+
+---
+
+## TM-D750 Wi-Fi
+
+This window changes the Wi-Fi network saved in a TM-D750, so you do not have to spell out the name and password on the radio. Open it by choosing TM-D750 Wi-Fi in the Radio menu.
+
+1. Connect the TM-D750 by USB cable, and choose it under Radio.
+2. Stop Live Control and APRS receiving.
+3. Type the network name exactly as it is, including capital letters.
+4. Type the password. It must be 8 to 63 characters, so networks without a password do not work here.
+5. Press Write to Radio.
+
+This replaces the network saved on the radio. The app checks that the radio stored it. The radio then restarts, and joins in about 30 seconds if the name and password are right. If it does not join, check that WLAN is on in Menu 710, then check the name and type both again.
+
+To find out which network the radio has now, press Read from Radio. The radio restarts after that too. The app shows only the network's name, and does not keep the password on your Mac.
+
+---
+
 ## Live Control
 
-Live Control provides real-time radio control via CAT commands over USB. No clone mode download is needed — changes take effect instantly on the radio.
+Live Control works with the TH-D75 and TH-D74. It provides real-time radio control via CAT commands over USB. No clone mode download is needed — changes take effect instantly on the radio.
 
 ### Connecting
 
@@ -370,6 +453,8 @@ Click **Disconnect** to end the live session, or **Done** to close the panel and
 
 ## APRS Settings
 
+These settings are for the TH-D75 and TH-D74. To send and receive messages with a TM-D750, see APRS Messages.
+
 Access APRS settings from the window menu or the APRS tab. This view has two modes:
 
 ### Live Radio Control (when connected)
@@ -398,7 +483,7 @@ Click **Save** to write changes to the memory image. Upload to the radio to appl
 
 ## Radio Settings
 
-Access from the window menu. Edit radio-wide settings stored in the clone blob:
+These settings are for the TH-D75 and TH-D74. Access from the window menu. Edit radio-wide settings stored in the clone blob:
 
 - **Radio:** Beat shift, TX inhibit, time-out timer, mic sensitivity, WX alert, auto repeater shift
 - **Filters:** SSB high cut, CW width, AM high cut
@@ -420,7 +505,7 @@ Click **Save** to write changes to the memory image. Upload to the radio to appl
 
 ## D-STAR Settings
 
-Edit D-STAR configuration stored in the clone blob:
+These settings are for the TH-D75 and TH-D74. Edit D-STAR configuration stored in the clone blob:
 
 - **My Station:** Callsign (8 chars) + suffix (4 chars)
 - **TX Messages:** Up to 5 messages (20 chars each)
@@ -446,17 +531,26 @@ Click **Find Repeaters** in the toolbar to search the RepeaterBook database.
 
 ## File Operations
 
-### Save/Open Files
+### Opening and Saving Files
 
-- **File, Save** — Save the current memory image to a .d75 file.
-- **File, Open** — Load a .d75 or .d74 file from disk.
-- Files use the standard Kenwood format (256-byte header + raw blob) and are compatible with the official Kenwood MCP-D75 software.
+- **Open:** Press Command-O, and choose a TH-D74, TH-D75 or TM-D750 file.
+- **Save As:** Press Shift-Command-S. TH-D75 files end in .d75 and TM-D750 files end in .d750ch.
 
-### Download/Upload
+A .d75 file uses the standard Kenwood format and also works with Kenwood's MCP-D75 software. A .d750ch file works only in TH-Programmer.
 
-- **Download** reads the entire memory from the radio via clone mode (USB only, ~40 seconds).
-- **Upload** writes the entire memory back to the radio. The radio reboots after upload.
-- Progress is shown in the status bar with percentage updates.
+### Downloading and Uploading
+
+- **Download:** Press Shift-Command-D to read the radio.
+- **Upload:** Press Shift-Command-U to write to the radio.
+
+Both work by USB or Bluetooth. The app first checks which radio is connected, so it cannot write one model's memory to another. Progress is spoken and shown in the status bar. A TM-D750 restarts after every download or upload, and a TH-D75 or TH-D74 restarts after an upload.
+
+### TM-D750 Channels and Backups
+
+- **Upload:** The app saves a backup, writes the channels you changed, and checks each one. If a channel was changed on the radio since you downloaded, the app tells you and does not overwrite it.
+- **Files:** Uploading a file you opened replaces all the channels on the radio. The app asks you first.
+- **Copying from a handheld:** First download from the TM-D750. Then choose Copy Channels from TH-D75 File in the Radio menu, choose a file, and upload. Slots already in use are left alone. LSB, USB, CW and WFM channels are skipped, because the TM-D750 channels do not have those modes.
+- **Backups:** To find them, choose Show TM-D750 Backups in Finder in the Radio menu.
 
 ---
 
@@ -470,7 +564,8 @@ TH-Programmer is designed VoiceOver-first. Every control has a descriptive acces
 - **Status announcements:** Download/upload progress, connection state, and errors are announced as live region updates.
 - **Channel editing:** All form fields have labels describing the setting and its current value.
 - **S-meter:** Signal strength readings update frequently and are marked as live content.
-- **Reflector status:** Link/unlink confirmations are announced.
+- **Reflector status:** Connecting and disconnecting are announced.
+- **APRS messages:** New messages and confirmations are announced.
 - **Detection banner:** Radio connection via USB or Bluetooth is announced when detected.
 
 ### Keyboard Navigation
@@ -478,7 +573,15 @@ TH-Programmer is designed VoiceOver-first. Every control has a descriptive acces
 - Tab through all controls in the live panel.
 - Return submits frequency entry and callsign changes.
 - Escape closes sheet panels.
-- Standard macOS keyboard shortcuts work throughout (Command-S to save, etc.).
+- **Command-O:** Open a file
+- **Shift-Command-S:** Save as a file
+- **Shift-Command-D:** Download from the radio
+- **Shift-Command-U:** Upload to the radio
+- **Shift-Command-R:** Find repeaters
+- **Shift-Command-M:** Open APRS Messages
+- **Command-Down Arrow and Command-Up Arrow:** Next and previous channel
+
+For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 ---
 
@@ -489,11 +592,11 @@ TH-Programmer is designed VoiceOver-first. Every control has a descriptive acces
 - Ensure the USB-C cable is a data cable (not charge-only).
 - Try a different USB port on your Mac.
 - On the radio: Menu 980 (USB Function) must be set to "COM+AF/IF Output" (not Mass Storage).
-- After clone mode, the USB port may drop temporarily. Unplug and replug the cable if needed.
+- After a download or upload, the USB port may drop temporarily. Unplug and replug the cable if needed.
 
-### Clone mode download/upload fails
+### Download or upload fails
 
-- Clone mode requires USB — Bluetooth is not supported for clone operations.
+- Use a USB cable if a download over Bluetooth fails.
 - Make sure no other app (CHIRP, MCP-D75, etc.) has the serial port open.
 - If the radio beeps and the download stalls, power-cycle the radio and try again.
 
@@ -511,9 +614,14 @@ TH-Programmer is designed VoiceOver-first. Every control has a descriptive acces
 
 ### Bluetooth: port opens but no response
 
-- The `/dev/cu.TH-D75` Bluetooth port opens but does not respond to CAT commands on firmware 1.03.
-- This is a known limitation. Use USB for all operations until Bluetooth CAT is resolved.
-- Bluetooth TNC/KISS mode may work separately from CAT.
+- Choose the radio itself in the Communication tab of Settings, such as "TH-D75 Bluetooth (direct)" or "TM-D750 Bluetooth". The plain Bluetooth port, such as `cu.TH-D75`, may not answer.
+- If the radio still does not answer, use a USB cable.
+
+### APRS messages do not start
+
+- "The radio has no APRS callsign": Enter it in Menu 500 on the radio.
+- "The radio sends packets to a different port": Set Menu 984 to the USB connector you are using.
+- "The radio did not switch to packet mode": Turn off Direct Mode and any scan, leave the menu, and try again.
 
 ### Settings don't match after upload
 
@@ -535,7 +643,7 @@ For developers and advanced users, detailed technical documentation is available
 
 TH-Programmer is an open-source project for the amateur radio community.
 
-- Radio: Kenwood TH-D75A/E and TH-D74A/E
+- Radios: Kenwood TH-D75A/E, TH-D74A/E and TM-D750A/E
 - Platform: macOS 14+
 - Accessibility: VoiceOver-first design
 - Protocol: Reverse-engineered from CHIRP, Hamlib, and the LA3QMA TH-D74 command reference, then hardware-verified against the TH-D75 (firmware 1.03)
