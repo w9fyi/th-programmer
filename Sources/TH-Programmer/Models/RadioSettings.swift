@@ -849,8 +849,9 @@ enum RepeaterCallSource {
 struct DSTARSettings: ImageSettings {
 
     // MARK: - My Station (Menu 610, the first callsign)
-    var myCallsign: String = ""          // up to 8 characters
-    var myCallsignSuffix: String = ""    // up to 4 characters, sent after the callsign
+    var myCallsignInUse: UInt8 = 0       // Menu 610: 0–5
+    var myCallsigns = [String](repeating: "", count: 6)       // up to 8 characters
+    var myCallsignMemos = [String](repeating: "", count: 6)   // up to 4 characters, sent after the callsign
 
     // MARK: - TX Messages (Menu 611): up to 20 characters each
     var txMessageSelected: UInt8 = 0     // 0 = off, 1–5 = the message in use
@@ -926,13 +927,17 @@ struct DSTARSettings: ImageSettings {
     private static let aBand = 0x0300
     private static let bBand = 0x0328
 
-    static var places: [SettingPlace<DSTARSettings>] { menuPlaces + gatewayPlaces }
+    static var places: [SettingPlace<DSTARSettings>] { callsignPlaces + menuPlaces + gatewayPlaces }
+
+    private static var callsignPlaces: [SettingPlace<DSTARSettings>] {
+        [.byte(\.myCallsignInUse, 0x02B0)] + (0..<6).flatMap { i -> [SettingPlace<DSTARSettings>] in
+            [.callsign(\.myCallsigns[i], 0x02B1 + i * 12, length: 8),
+             .callsign(\.myCallsignMemos[i], 0x02B9 + i * 12, length: 4)]
+        }
+    }
 
     private static var menuPlaces: [SettingPlace<DSTARSettings>] {
         [
-            .callsign(\.myCallsign, 0x02B1, length: 8),
-            .callsign(\.myCallsignSuffix, 0x02B9, length: 4),
-
             .lowBits(\.digitalSquelchType, aBand + 14, mask: 0x03),
             .callsign(\.aBandUrCall, aBand + 15, length: 8),
             .callsign(\.aBandRPT1, aBand + 23, length: 8),

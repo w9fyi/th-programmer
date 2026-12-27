@@ -200,8 +200,8 @@ final class SettingPlaceTests: XCTestCase {
             edit(DSTARSettings.self, change).keys.sorted()
         }
         let call = "ABCDEFGH"
-        XCTAssertEqual(places { $0.myCallsign = call }, Array(0x02B1..<0x02B9))
-        XCTAssertEqual(places { $0.myCallsignSuffix = "ID75" }, Array(0x02B9..<0x02BD))
+        XCTAssertEqual(places { $0.myCallsigns[0] = call }, Array(0x02B1..<0x02B9))
+        XCTAssertEqual(places { $0.myCallsignMemos[0] = "ID75" }, Array(0x02B9..<0x02BD))
         XCTAssertEqual(places { $0.aBandRPT1 = call }, Array(0x0317..<0x031F))
         XCTAssertEqual(places { $0.aBandRPT2 = call }, Array(0x031F..<0x0327))
         XCTAssertEqual(places { $0.bBandRPT1 = call }, Array(0x033F..<0x0347))

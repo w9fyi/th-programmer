@@ -553,7 +553,7 @@ Click **Save** to write changes to the memory image. Upload to the radio to appl
 
 These settings are for the TH-D75. Open Settings (Command-comma) and choose the D-STAR tab. This tab is closed for a TH-D74. For the TM-D750, see [TM-D750 Settings](#tm-d750-settings). If a TH-D74 file has no .d74 ending, the app cannot tell, so do not save changes here for it.
 
-- **My Station:** The first of the radio's own callsigns (Menu 610), up to 8 characters, and a suffix of up to 4
+- **My Callsigns:** The radio's six own callsigns (Menu 610) and which one is in use. Each has up to 8 characters, and a memo of up to 4 that is sent after it.
 - **A Band Repeater and B Band Repeater:** RPT1 and RPT2 of the frequency in use on each band. They can be edited when the band is on DV and not on a memory channel. In DR mode the radio takes them from its chosen repeater or hotspot, and on a memory channel it takes them from that channel, so they are only shown.
 - **TX Message:** Five messages of up to 20 characters, and which one is sent
 - **DV Options:** Auto reply, the voice message it sends (Menu 312), direct reply, auto reply timing, data TX end timing, RX AFC, FM auto detect

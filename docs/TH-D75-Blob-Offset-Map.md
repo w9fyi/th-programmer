@@ -127,7 +127,6 @@ Also in this block, and not yet used by the app: key lock type (menu 960) at 0x1
 | 0x1200–0x1208 | myCallsign+SSID | ✓ CAT+Diff | CS command |
 | 0x120C | dataSpeed | ✓ CAT+Diff | AS: 0=1200 1=9600 |
 | 0x136A | beaconMode | ✓ CAT+Diff | PT: 0=manual … 3=smart |
-| 0x02B0 | Unclear | ✓ CAT | Changed with MS, but the D-STAR callsigns of menu 610 start right after it, so it may be the callsign in use. The public map has the position source at 0x11C0. |
 
 Each status text has 42 characters, followed by its TX rate.
 
@@ -135,7 +134,8 @@ Each status text has 42 characters, followed by its TX rate.
 
 | Offset | Setting | Description |
 |--------|---------|-------------|
-| 0x02B1 | First own callsign (menu 610) | 8 characters and a suffix of 4 |
+| 0x02B0 | Own callsign in use (menu 610) | 0 to 5 |
+| 0x02B1 | Six own callsigns (menu 610) | 12 bytes each: 8 characters and a memo of 4 |
 | 0x1A00–0x1A12 | Menus 612 to 645 | See DSTARSettings in RadioSettings.swift |
 | 0x1A61 | TX messages (menu 611) | 5 messages of 20 characters |
 | 0x1FC00 | View History (menu 600) | Records of 64 bytes with frequency, callsigns, date and time. Not a setting. |

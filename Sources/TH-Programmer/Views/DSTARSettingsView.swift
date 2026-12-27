@@ -53,12 +53,15 @@ struct DSTARSettingsView: View {
     // MARK: - Sections
 
     private var myStationSection: some View {
-        Section("My Station") {
-            CallField(title: "MY Callsign (8 chars)", text: $settings.myCallsign, maxLen: 8,
-                      label: "My D-STAR callsign, up to 8 characters")
-
-            CallField(title: "Callsign Suffix (4 chars)", text: $settings.myCallsignSuffix, maxLen: 4,
-                      label: "Up to 4 characters sent after my callsign, such as D75")
+        Section("My Callsigns") {
+            SettingPicker("Callsign in Use", selection: $settings.myCallsignInUse,
+                          options: DSTARSettings.gatewayCallOptions, label: "My callsign in use")
+            ForEach(0..<6) { i in
+                SettingTextField("Callsign \(i + 1)", text: $settings.myCallsigns[i], maxLength: 8,
+                                 rule: .code(extra: " /"), label: "My callsign \(i + 1), up to 8 characters")
+                SettingTextField("Memo \(i + 1)", text: $settings.myCallsignMemos[i], maxLength: 4,
+                                 label: "Memo for my callsign \(i + 1), up to 4 characters sent after it, such as D75")
+            }
         }
     }
 

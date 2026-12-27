@@ -4,7 +4,7 @@ Which radio menus TH-Programmer can edit, checked on 26 December 2026 and update
 
 ## Summary
 
-- **TH-D75:** 217 menus, of which 193 hold a setting. 188 have a control, and 5 work in part. None are missing. The notes further down say what was tried on a radio.
+- **TH-D75:** 217 menus, of which 193 hold a setting. 189 have a control, and 4 work in part. None are missing. The notes further down say what was tried on a radio.
 - **TM-D750:** 249 menus, of which 217 hold a setting. 203 have a control, 6 work in part, and 8 are missing. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
@@ -147,6 +147,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 593 VA Frequency
 - 594 Message Group Code
 - 595 Bulletin Group Code
+- 610 My Callsign (D-STAR)
 - 611 TX Message
 - 612 Direct Reply
 - 613 Auto Reply Timing
@@ -230,7 +231,6 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 401 My Position: the source can be chosen in the live controls only, and the stored positions cannot be edited
 - 504 Packet Path: everything but the text of the Others paths
 - 516 Object: everything but the position, which has to be set on the radio
-- 610 My Callsign (D-STAR): the first of the radio's own callsigns only
 
 ### RPT1 and RPT2 on the D-STAR Tab
 
@@ -250,6 +250,10 @@ The other cases were tested the same way:
 - **RPT1 stored in a memory channel:** kept in the channel.
 
 So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
+
+### 610 My Callsign
+
+A callsign and memo entered as number 2 on a TH-D75 on 27 December 2026 were stored at 0x02BD, 12 bytes after the first. Choosing number 2 set 0x02B0 to 1. So all six are kept from 0x02B1, and 0x02B0 holds the one in use, counted from 0. The app then chose number 1 again and emptied number 2. The radio kept both changes, and nothing else changed.
 
 ### The Last Nine Menus
 

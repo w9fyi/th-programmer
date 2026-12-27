@@ -214,14 +214,14 @@ final class RadioSettingsTests: XCTestCase {
     func testDSTARCallsignsRoundTrip() {
         let map = MemoryMap()
         var s = map.dstarSettings()
-        s.myCallsign  = "AI5OS"
+        s.myCallsigns[0]  = "AI5OS"
         s.aBandUrCall = "CQCQCQ"
         s.aBandRPT1   = "W5KA   C"
         s.aBandRPT2   = "W5KA   G"
         map.setDSTARSettings(s)
 
         let s2 = map.dstarSettings()
-        XCTAssertEqual(s2.myCallsign,  "AI5OS")
+        XCTAssertEqual(s2.myCallsigns[0],  "AI5OS")
         XCTAssertEqual(s2.aBandUrCall, "CQCQCQ")
         XCTAssertEqual(s2.aBandRPT1,   "W5KA   C")
         XCTAssertEqual(s2.aBandRPT2,   "W5KA   G")
@@ -230,17 +230,17 @@ final class RadioSettingsTests: XCTestCase {
     func testDSTARSpacePaddingStrippedOnRead() {
         let map = MemoryMap()
         var s = map.dstarSettings()
-        s.myCallsign = "AI5OS"   // 5 chars — written as "AI5OS   " (space-padded to 8)
+        s.myCallsigns[0] = "AI5OS"   // 5 chars — written as "AI5OS   " (space-padded to 8)
         map.setDSTARSettings(s)
 
         let s2 = map.dstarSettings()
-        XCTAssertEqual(s2.myCallsign, "AI5OS")  // trailing spaces stripped on read
+        XCTAssertEqual(s2.myCallsigns[0], "AI5OS")  // trailing spaces stripped on read
     }
 
     func testDSTARInitFromEmptyDataDoesNotCrash() {
         let settings = DSTARSettings(from: Data())
         XCTAssertEqual(settings.autoReply, 0)
-        XCTAssertEqual(settings.myCallsign, "")
+        XCTAssertEqual(settings.myCallsigns[0], "")
     }
 
     func testDSTARBBandRPTRoundTrip() {

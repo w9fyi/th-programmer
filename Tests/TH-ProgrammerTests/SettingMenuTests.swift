@@ -118,6 +118,10 @@ final class SettingMenuTests: XCTestCase {
             check(menu, expected, line: line, change)
         }
         dstar("312", [0x1A21: 2]) { $0.autoReplyMessage = 2 }
+        dstar("610", [0x02B0: 1]) { $0.myCallsignInUse = 1 }
+        dstar("610", bytes("TEST", at: 0x02BD)) { $0.myCallsigns[1] = "TEST" }
+        dstar("610", bytes("test", at: 0x02C5)) { $0.myCallsignMemos[1] = "test" }
+        dstar("610", bytes("ID75", at: 0x02F5)) { $0.myCallsignMemos[5] = "ID75" }
         dstar("650", [0x1CA0: 1]) { $0.gatewayMode = 1 }
         dstar("651", [0x1CA1: 5]) { $0.gatewayCallSelected = 5 }
         dstar("651", bytes("W1AW", at: 0x1CA8)) { $0.gatewayCallsigns[0] = "W1AW" }
