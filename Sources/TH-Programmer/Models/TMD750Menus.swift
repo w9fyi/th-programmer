@@ -65,6 +65,22 @@ extension TMD750Settings {
         values.map { Double($0) == nil ? $0 : "\($0) \(unit)" }
     }
 
+    /// A host list, and the two internet addresses the radio can update it from.
+    private static func hosts(_ number: String, _ title: String, source: Int, addresses: Int) -> TMD750Menu {
+        menu(number, title, choice("Source", source, updates),
+             choice("Address in Use", addresses + 192, ["Address 1", "Address 2"]),
+             text("Address 1", addresses, 96), text("Address 2", addresses + 96, 96))
+    }
+
+    /// A setting in the record that each side of the radio is working with.
+    private static func bothBands(_ number: String, _ title: String, offset: Int, _ names: [String], mask: UInt8) -> TMD750Menu {
+        menu(number, title,
+             TMD750Field(name: "A Band", address: TMD750VFOBand.copyA + offset, kind: .choice(SettingOption.list(names), mask: mask),
+                         hint: "For what band A is on now"),
+             TMD750Field(name: "B Band", address: TMD750VFOBand.copyB + offset, kind: .choice(SettingOption.list(names), mask: mask),
+                         hint: "For what band B is on now"))
+    }
+
     private static let levels = (1...7).map { "Level \($0)" }
     private static let ports = ["USB (Main Unit)", "USB (Panel)", "Bluetooth"]
     private static let updates = ["Auto Update", "SD Card"]
@@ -85,6 +101,9 @@ extension TMD750Settings {
             TMD750Field(name: band.0, address: 0x50488 + 8 * i, kind: .entry(.megahertz(band.1)))
         }),
         pick("101", "Beat Shift", 0x50500, RadioSettings.beatShiftOptions),
+        TMD750Menu(number: "102", title: "FM Narrow", fields: TMD750VFOBand.transmitting.map {
+            TMD750Field(name: $0.name, address: $0.record + 9, kind: .narrow, hint: "For VFO mode", vfo: $0)
+        }),
         menu("103", "S-Meter Squelch",
              TMD750Field(name: "A Band", address: 0x51403, kind: .toggle()),
              TMD750Field(name: "B Band", address: 0x51404, kind: .toggle())),
@@ -106,6 +125,9 @@ extension TMD750Settings {
         pick("136", "Visual Scan", 0x5141A, ["Mode 1, 23 channels", "Mode 2, 37 channels", "Mode 3, 57 channels",
                                                "Mode 4, 115 channels"]),
         pick("137", "Auto Weather Scan", 0x5050E, RadioSettings.weatherScanOptions),
+        TMD750Menu(number: "140", title: "Offset Frequency", fields: TMD750VFOBand.transmitting.map {
+            TMD750Field(name: $0.name, address: $0.record + 4, kind: .entry(.offset), hint: "For VFO mode", vfo: $0)
+        }),
         toggle("141", "Auto Repeater Offset", 0x50513),
         toggle("142", "1750 Hz TX Hold", 0x50514),
         pick("150", "VOX", 0x50515, ["Off", "On (AF)", "On (Data)"], "VOX transmits when it hears sound"),
@@ -326,6 +348,8 @@ extension TMD750Settings {
         toggle("617", "FM Auto Detect on DV", 0x50F05),
         pick("618", "Data Frame Output", 0x50F06, DSTARSettings.dataFrameOutputOptions),
         pick("61A", "Auto Reply", 0x50F20, DSTARSettings.autoReplyOptions),
+        bothBands("620", "Digital Squelch Type", offset: 14, DSTARSettings.digitalSquelchOptions, mask: 0x03),
+        bothBands("621", "Digital Code", offset: 39, DSTARSettings.digitalCodeOptions, mask: 0x7F),
     ])
 
     private static let dstarGPS = TMD750MenuSection(title: "GPS Data", menus: [
@@ -352,13 +376,13 @@ extension TMD750Settings {
         write("661", "Gateway Repeater Server", 0x51849, 64),
         pick("662", "Gateway Type", 0x51889, ["Japan", "Global"]),
         toggle("663", "UDP Hole Punch", 0x5188A),
-        pick("664", "Reflector Hosts", 0x51900, updates),
+        hosts("664", "Reflector Hosts", source: 0x51900, addresses: 0x51901),
         pick("670", "Terminal Mode Select", 0x51002, ["Reflector Terminal Mode", "Repeater Terminal Mode"]),
         write("671", "Gateway RPT1", 0x51050, 8, callsign),
         write("672", "Gateway RPT2", 0x51058, 8, callsign),
         write("673", "Gateway Device Information", 0x50FD0, 16),
         pick("680", "Repeater Monitor Timer", 0x51D00, units(["10", "20", "30", "60"], "min")),
-        pick("681", "Repeater Hosts", 0x51D01, updates),
+        hosts("681", "Repeater Hosts", source: 0x51D01, addresses: 0x51D02),
     ])
 
     // MARK: 700s
@@ -447,6 +471,7 @@ extension TMD750Settings {
     ])
 
     private static let interfaces = TMD750MenuSection(title: "Interfaces and System", menus: [
+        pick("850", "SD Card Slot", 0x4F007, ["Main Unit", "Operation Panel"]),
         pick("980", "USB Function", 0x50547, ["COM and AF In/Out", "Mass Storage"],
              "With Mass Storage, the app cannot reach the radio by USB"),
         pick("981", "USB Audio In/Out", 0x50502, ["Off", "AF", "External Data"]),

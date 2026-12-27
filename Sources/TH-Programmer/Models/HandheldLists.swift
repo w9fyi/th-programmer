@@ -1,8 +1,10 @@
-// HandheldLists.swift — The TH-D75's repeater, callsign and FM station lists
+// HandheldLists.swift — The repeater, callsign and FM station lists
 //
-// The callsign list is part of the image the app downloads. The other two lie
-// beyond it and are read and written by themselves, as the hotspots are. Forms
-// checked against the lists of a TH-D75 with firmware 1.03, 27 December 2026.
+// On a TH-D75 the callsign list is part of the image the app downloads. The
+// other two lie beyond it and are read and written by themselves, as the
+// hotspots are. A TM-D750 has the first two, at the same addresses and in the
+// same form, and both are read by themselves. Checked against the lists of a
+// TH-D75 and a TM-D750 with firmware 1.03, 27 December 2026.
 
 import Foundation
 
@@ -118,17 +120,32 @@ struct ListedCallsign: Identifiable, Equatable, Sendable {
     }
 }
 
-/// 300 records of 64 bytes, chained like the repeaters. No place that holds
-/// the first and last slot was found: the first entry is the one with none
-/// before it.
+/// 300 records of 64 bytes, chained like the repeaters. The first entry is the
+/// one with none before it. A TM-D750 also has a place for the first and last
+/// slot, on the last page of the repeater list; a TH-D75 leaves that empty.
 struct CallsignList: Equatable, Sendable {
     static let addresses = 0x25000..<0x29B00
+    /// Read and written with the records on a TM-D750.
+    static let tmd750Addresses = [addresses, 0x49300..<0x49400]
+    private static let ends = 0xF4
     private static let capacity = 300
     private static let size = 64
     private static let title = "callsign list"
 
     private(set) var records: Data
     private(set) var callsigns: [ListedCallsign] = []
+    /// The page with the first and last slot, for a TM-D750.
+    private var endsPage: Data?
+    var pages: Data { records + (endsPage ?? Data()) }
+
+    /// - Parameter pages: `tmd750Addresses`, one after the other.
+    init(tmd750Pages pages: Data) throws {
+        let pages = Data(pages)
+        guard pages.count == Self.addresses.count + 256 else { throw HandheldListError.damaged(Self.title) }
+        records = Data(pages.prefix(Self.addresses.count))
+        endsPage = Data(pages.suffix(256))
+        try load()
+    }
 
     init(image: Data) throws {
         guard image.count >= Self.addresses.upperBound else { throw HandheldListError.damaged(Self.title) }
@@ -160,10 +177,19 @@ struct CallsignList: Equatable, Sendable {
         try load()
     }
 
+    /// A list whose entries have no stored ends, as on a TH-D75, stays so.
+    private mutating func storeEnds(wasEmpty: Bool) {
+        guard var page = endsPage, wasEmpty || page.word(Self.ends) != Data.noSlot else { return }
+        page.setWord(Self.ends, callsigns.first.map { UInt16($0.slot) } ?? Data.noSlot)
+        page.setWord(Self.ends + 2, callsigns.last.map { UInt16($0.slot) } ?? Data.noSlot)
+        endsPage = page
+    }
+
     /// Adds an entry to the end of the list.
     @discardableResult
     mutating func add(name: String, callsign: String) throws -> Int {
         try Self.check(callsign)
+        let wasEmpty = callsigns.isEmpty
         guard let slot = (0..<Self.capacity).first(where: { records[$0 * Self.size + 59] != 0 }) else {
             throw HandheldListError.full(Self.title)
         }
@@ -176,6 +202,7 @@ struct CallsignList: Equatable, Sendable {
             records.setWord(start + 60, UInt16(last))
         }
         try load()
+        storeEnds(wasEmpty: wasEmpty)
         return slot
     }
 
@@ -187,6 +214,7 @@ struct CallsignList: Equatable, Sendable {
         if next != Data.noSlot { records.setWord(Int(next) * Self.size + 60, previous) }
         records.replaceSubrange(start..<start + Self.size, with: Data(repeating: 0, count: 56) + Data(repeating: 0xFF, count: 8))
         try load()
+        storeEnds(wasEmpty: false)
     }
 
     func write(to image: inout Data) {

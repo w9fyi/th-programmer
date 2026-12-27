@@ -10,7 +10,10 @@ import Foundation
 enum TMD750Kind {
     /// On or off. With a mask, one bit of a byte that also holds others.
     case toggle(mask: UInt8 = 0xFF)
-    case choice([SettingOption])
+    /// One of a list. With a mask, the low bits of a byte that also holds others.
+    case choice([SettingOption], mask: UInt8 = 0xFF)
+    /// Menu 102: a switch that also turns FM into NFM or back.
+    case narrow
     case text(SettingTextRule, length: Int)
     case entry(SettingEntry)
     /// Menu 203: a list of group numbers.
@@ -22,6 +25,8 @@ struct TMD750Field: Identifiable {
     let address: Int
     let kind: TMD750Kind
     var hint = ""
+    /// The VFO band whose record holds the setting.
+    var vfo: TMD750VFOBand?
 
     var id: String { "\(address) \(name)" }
 
@@ -29,7 +34,8 @@ struct TMD750Field: Identifiable {
     var mask: [UInt8] {
         switch kind {
         case let .toggle(mask): return [mask]
-        case .choice: return [0xFF]
+        case let .choice(_, mask): return [mask]
+        case .narrow: return [TMD750VFOBand.narrowBit]
         case let .text(_, length): return Array(repeating: 0xFF, count: length)
         case let .entry(entry): return entry.mask
         case .groups: return Array(repeating: 0xFF, count: GROUP_COUNT)
@@ -40,7 +46,8 @@ struct TMD750Field: Identifiable {
     func accepts(_ bytes: [UInt8]) -> Bool {
         switch kind {
         case let .toggle(mask): return mask != 0xFF || bytes[0] <= 1
-        case let .choice(options): return options.contains { $0.value == bytes[0] }
+        case let .choice(options, _): return options.contains { $0.value == bytes[0] }
+        case .narrow: return true
         case .text: return bytes.prefix { $0 != 0 && $0 != 0xFF }.allSatisfy { $0 >= 0x20 }
         case let .entry(entry): return entry.bytes(from: entry.show(bytes)) != nil
         case .groups: return bytes.allSatisfy { $0 == 0xFF || $0 < GROUP_COUNT }
@@ -268,9 +275,14 @@ struct TMD750Settings: Equatable {
 
     private static func set(_ field: TMD750Field, _ bytes: [UInt8], in image: inout Data, profile: Int) {
         let start = address(of: field, profile: profile)
-        for (i, mask) in field.mask.enumerated() {
-            let old = image.uint8(at: start + i), new = old & ~mask | bytes[i] & mask
-            if new != old { image.setUInt8(new, at: start + i) }
+        let copy = field.vfo?.copy(in: image, profile: profile).map { $0 + field.address - field.vfo!.record }
+        for start in [start, copy].compactMap({ $0 }) {
+            for (i, mask) in field.mask.enumerated() {
+                let old = image.uint8(at: start + i)
+                var new = old & ~mask | bytes[i] & mask
+                if case .narrow = field.kind { new = TMD750VFOBand.withMatchingMode(new) }
+                if new != old { image.setUInt8(new, at: start + i) }
+            }
         }
     }
 

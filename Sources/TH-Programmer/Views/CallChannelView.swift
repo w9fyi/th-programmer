@@ -6,15 +6,22 @@ struct CallChannelView: View {
     @EnvironmentObject var store: RadioStore
     @State private var editTarget: Int? = nil
 
-    // Channel numbers for each call channel (EXTD_NUMBERS indices 131–136)
-    private let vhfChannels:  [Int] = [1131, 1132]   // VHF  Call A, Call D
-    private let mhzChannels:  [Int] = [1133, 1134]   // 220M Call A, Call D
-    private let uhfChannels:  [Int] = [1135, 1136]   // UHF  Call A, Call D
+    // Channel numbers for each call channel (EXTD_NUMBERS indices 131–136).
+    // A TM-D750 keeps them one number higher.
+    private var first: Int { store.model == .tmd750 ? TMD750.callChannels.lowerBound : 1131 }
+    private var vhfChannels:  [Int] { [first, first + 1] }       // VHF  Call A, Call D
+    private var mhzChannels:  [Int] { [first + 2, first + 3] }   // 220M Call A, Call D
+    private var uhfChannels:  [Int] { [first + 4, first + 5] }   // UHF  Call A, Call D
 
     var body: some View {
         Group {
             if store.memoryMap == nil {
                 noImagePlaceholder
+            } else if let map = store.memoryMap, map.model == .tmd750, !TMD750.hasCallChannels(map.raw) {
+                Text("This image was saved without the CALL channels. Download from the TM-D750 again to edit them.")
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(40)
             } else {
                 List {
                     callSection(title: "VHF",     channelNumbers: vhfChannels)
@@ -64,7 +71,7 @@ struct CallChannelView: View {
             Text("No memory image loaded")
                 .font(.title3)
                 .foregroundStyle(.secondary)
-            Text("Download from your radio or open a .d74/.d75 file.")
+            Text("Download from your radio or open a .d74, .d75 or .d750ch file.")
                 .font(.callout)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)

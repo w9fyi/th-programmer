@@ -1,9 +1,10 @@
 // TMD750Memory.swift — TM-D750 channel layout (firmware 1.03)
 //
 // Flags, records and names sit at the same addresses as on the TH-D75, but
-// steps, modes, band codes and padding differ. Only regular channels 0–999 are
-// handled: the special channels after them are numbered one higher than on the
-// TH-D75, so the app's TH-D75 tables must not be used for them.
+// steps, modes, band codes and padding differ. Regular channels 0–999 and the
+// six CALL channels are handled: the special channels after 1100 are numbered
+// one higher than on the TH-D75, so the app's TH-D75 tables must not be used
+// for them.
 
 import Foundation
 
@@ -25,10 +26,49 @@ enum TMD750 {
     /// Bytes 15–39 of a record that carries no D-STAR callsigns.
     static let defaultCalls = Data("CQCQCQ\0\0DIRECT\0\0DIRECT\0\0\0".utf8)
 
-    /// Page ranges that hold regular channels and group names. Nothing outside
+    // MARK: CALL channels (Menu 204)
+
+    static let callChannels = 1132..<1138
+    /// The names of the CALL channels are four places after their records.
+    private static let callNameShift = 4
+    private static let callBands: [(name: String, range: Range<UInt32>)] = [
+        ("VHF", 136_000_000..<174_000_000), ("220 MHz", 216_000_000..<260_000_000), ("UHF", 410_000_000..<470_000_000),
+    ]
+
+    /// "VHF Call (FM)", or the number of a regular channel.
+    static func channelName(_ number: Int) -> String {
+        guard callChannels.contains(number) else { return "\(number)" }
+        let place = number - callChannels.lowerBound
+        return "\(callBands[place / 2].name) Call (\(place % 2 == 0 ? "FM" : "DV"))"
+    }
+
+    /// Whether the image holds the CALL channels. Files saved by earlier
+    /// versions of the app don't.
+    static func hasCallChannels(_ image: Data) -> Bool {
+        callChannels.allSatisfy {
+            image.uint8(at: FLAGS_OFFSET + $0 * FLAG_STRUCT_SIZE) == UInt8(($0 - callChannels.lowerBound) / 2 + 1)
+        }
+    }
+
+    /// What is wrong with an edited CALL channel, or nil.
+    static func callProblem(_ channel: ChannelMemory) -> String? {
+        guard callChannels.contains(channel.number) else { return nil }
+        let place = channel.number - callChannels.lowerBound, band = callBands[place / 2]
+        guard band.range.contains(channel.freq) else {
+            return "Enter a frequency from \(band.range.lowerBound / 1_000_000) to below \(band.range.upperBound / 1_000_000) megahertz for this CALL channel."
+        }
+        guard !channel.empty, channel.mode == (place % 2 == 0 ? .fm : .dv) else {
+            return "This CALL channel can’t be empty or use another mode."
+        }
+        return nil
+    }
+
+    /// Page ranges that hold these channels and group names. Nothing outside
     /// these is read: the radio refuses some addresses and then stops
     /// answering until it is switched off and on.
-    static let readRanges: [Range<Int>] = [0x2000..<0x3000, 0x4000..<0xE700, 0x10000..<0x14A00]
+    static let readRanges: [Range<Int>] = [
+        0x2000..<0x3000, 0x3100..<0x3200, 0x4000..<0xE700, 0xFC00..<0xFE00, 0x10000..<0x14A00,
+    ]
 
     static func bandCode(forHz hz: UInt32) -> UInt8 {
         switch hz {
@@ -54,7 +94,7 @@ enum TMD750 {
     static func slotRanges(_ number: Int) -> [Range<Int>] {
         let flag = FLAGS_OFFSET + number * FLAG_STRUCT_SIZE
         let record = MEMORIES_OFFSET + number / 6 * MEMORY_GROUP_SIZE + number % 6 * recordSize
-        let name = NAMES_OFFSET + number * NAME_LENGTH
+        let name = NAMES_OFFSET + (number + (callChannels.contains(number) ? callNameShift : 0)) * NAME_LENGTH
         return [flag..<flag + FLAG_STRUCT_SIZE, record..<record + recordSize, name..<name + NAME_LENGTH]
     }
 
@@ -63,7 +103,8 @@ enum TMD750 {
     }
 
     static func changedSlots(from old: Data, to new: Data) -> [Int] {
-        (0..<CHANNEL_COUNT).filter { slot($0, in: old) != slot($0, in: new) }
+        let calls = hasCallChannels(old) && hasCallChannels(new) ? Array(callChannels) : []
+        return (Array(0..<CHANNEL_COUNT) + calls).filter { slot($0, in: old) != slot($0, in: new) }
     }
 }
 
@@ -93,7 +134,13 @@ extension MemoryMap {
 
     func d750Channel(number: Int) -> ChannelMemory {
         var mem = ChannelMemory(number: number)
-        guard (0..<CHANNEL_COUNT).contains(number), !isEmpty(number: number) else { return mem }
+        let isCall = TMD750.callChannels.contains(number)
+        if isCall {
+            mem.extdNumber = TMD750.channelName(number)
+            mem.immutable = ["empty", "mode", "group"]
+            guard TMD750.hasCallChannels(raw) else { return mem }
+        }
+        guard isCall || (0..<CHANNEL_COUNT).contains(number), !isEmpty(number: number) else { return mem }
         let base = memOffset(for: number)
         mem.empty = false
         mem.freq = raw.uint32LE(at: base)
@@ -129,7 +176,8 @@ extension MemoryMap {
             mem.dvCode = Int(raw.uint8(at: base + 39) & 0x7F)
             mem.dvRepeaterMode = mem.mode == .dr
         }
-        mem.name = decodeName(raw, at: NAMES_OFFSET + number * NAME_LENGTH, length: NAME_LENGTH)
+        mem.name = decodeName(raw, at: TMD750.slotRanges(number)[2].lowerBound, length: NAME_LENGTH)
+        if isCall { return mem }   // its flags are not those of a regular channel
         mem.skip = isLockedOut(number: number)
         mem.group = group(for: number)
         return mem
@@ -137,7 +185,9 @@ extension MemoryMap {
 
     func setD750Channel(_ mem: ChannelMemory) {
         let number = mem.number
-        guard (0..<CHANNEL_COUNT).contains(number) else { return }
+        let isCall = TMD750.callChannels.contains(number)
+        if isCall { guard TMD750.hasCallChannels(raw), TMD750.callProblem(mem) == nil else { return } }
+        guard isCall || (0..<CHANNEL_COUNT).contains(number) else { return }
         let old = d750Channel(number: number)
         // Writing back what is already there must not disturb a single byte.
         if old == mem { return }
@@ -193,11 +243,13 @@ extension MemoryMap {
             rec.setUInt8(rec.uint8(at: 39) & 0x80 | UInt8(mem.dvCode & 0x7F), at: 39)
         }
 
-        let sameBand = !old.empty && old.freq == mem.freq
-        let band = sameBand ? usedByte(for: number) : TMD750.bandCode(forHz: mem.freq)
-        let flag1 = old.empty ? 0 : raw.uint8(at: ranges[0].lowerBound + 1) & 0xFE
-        let flag3 = old.empty ? 0 : raw.uint8(at: ranges[0].lowerBound + 3)
-        raw.replaceSubrange(ranges[0], with: [band, flag1 | (mem.skip ? 1 : 0), UInt8(mem.group & 0xFF), flag3])
+        if !isCall {
+            let sameBand = !old.empty && old.freq == mem.freq
+            let band = sameBand ? usedByte(for: number) : TMD750.bandCode(forHz: mem.freq)
+            let flag1 = old.empty ? 0 : raw.uint8(at: ranges[0].lowerBound + 1) & 0xFE
+            let flag3 = old.empty ? 0 : raw.uint8(at: ranges[0].lowerBound + 3)
+            raw.replaceSubrange(ranges[0], with: [band, flag1 | (mem.skip ? 1 : 0), UInt8(mem.group & 0xFF), flag3])
+        }
         raw.replaceSubrange(ranges[1], with: rec)
         if old.empty || old.name != mem.name {
             raw.replaceSubrange(ranges[2], with: Self.nulPadded(mem.name, NAME_LENGTH))

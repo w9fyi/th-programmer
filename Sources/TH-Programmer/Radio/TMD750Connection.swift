@@ -50,7 +50,7 @@ enum TMD750Error: Error, LocalizedError, Equatable {
     }
 
     private static func list(_ channels: [Int]) -> String {
-        let shown = channels.prefix(10).map(String.init).joined(separator: ", ")
+        let shown = channels.prefix(10).map(TMD750.channelName).joined(separator: ", ")
         return channels.count > 10 ? "\(shown), and \(channels.count - 10) more" : shown
     }
 }
@@ -152,13 +152,49 @@ final class TMD750Connection: @unchecked Sendable {
     /// Replace the list. If the radio no longer holds `old`, nothing is written.
     func updateHotspots(from old: HotspotList, to new: HotspotList, backup: (Data) throws -> Void,
                         progress: ((CloneProgress) -> Void)? = nil) throws {
+        try updateList(at: [HotspotList.addresses], from: old.pages, to: new.pages, backup: backup, progress: progress)
+    }
+
+    /// Read whole pages of a list, one range after the other.
+    func readList(at ranges: [Range<Int>], message: String, progress: ((CloneProgress) -> Void)? = nil) throws -> Data {
         try session {
-            let current = try readHotspotPages(progress)
-            guard current == old.pages else { throw HandheldListError.changedOnRadio }
-            try backup(current)
-            try writeHotspotPages(new.pages, over: current)
+            let addresses = Self.pages(of: ranges)
+            var pages = Data()
+            for (done, address) in addresses.enumerated() {
+                pages += try readPage(address)
+                progress?(CloneProgress(message: message, current: done + 1, total: addresses.count))
+            }
+            return pages
         }
     }
+
+    /// Write the pages of a list that were changed. If the radio no longer
+    /// holds those pages as they were read, nothing is written.
+    func updateList(at ranges: [Range<Int>], from old: Data, to new: Data, backup: (Data) throws -> Void,
+                    progress: ((CloneProgress) -> Void)? = nil) throws {
+        let addresses = Self.pages(of: ranges)
+        precondition(old.count == addresses.count * 256 && new.count == old.count)
+        func page(_ index: Int, of list: Data) -> Data { Data(list.dropFirst(index * 256).prefix(256)) }
+        let changed = addresses.indices.filter { page($0, of: old) != page($0, of: new) }
+        guard !changed.isEmpty else { return }
+        try session {
+            for (done, index) in changed.enumerated() {
+                guard try readPage(addresses[index]) == page(index, of: old) else { throw HandheldListError.changedOnRadio }
+                progress?(CloneProgress(message: "Checking the list", current: done + 1, total: changed.count * 2))
+            }
+            try backup(old)
+            for (done, index) in changed.enumerated() {
+                try writePage(addresses[index], page(index, of: new))
+                progress?(CloneProgress(message: "Writing the list", current: changed.count + done + 1, total: changed.count * 2))
+            }
+        }
+    }
+
+    private static func pages(of ranges: [Range<Int>]) -> [Int] {
+        ranges.flatMap { stride(from: $0.lowerBound, to: $0.upperBound, by: 256) }
+    }
+
+    private static let lists = [HotspotList.addresses, RepeaterList.addresses, CallsignList.addresses]
 
     private func writeHotspotPages(_ new: Data, over stored: Data) throws {
         for offset in stride(from: 0, to: new.count, by: 256) {
@@ -278,7 +314,7 @@ final class TMD750Connection: @unchecked Sendable {
 
     private static func header(_ letter: Character, _ address: Int, _ count: Int) -> Data {
         let page = count == 256 && address % 256 == 0
-            && (TMD750.readRanges.contains { $0.contains(address) } || HotspotList.addresses.contains(address))
+            && (TMD750.readRanges + lists).contains { $0.contains(address) }
         let wifi = count == TMD750WiFiRecord.size && address == TMD750WiFiRecord.address
         precondition(page || wifi || TMD750Settings.isPage(address, count), "Address outside the TM-D750 areas this app uses")
         return Data([letter.asciiValue!, UInt8(address >> 16 & 0xFF), UInt8(address >> 8 & 0xFF),
@@ -411,6 +447,21 @@ extension TMD750Connection {
                                     onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws {
         try await Task.detached(priority: .userInitiated) {
             try TMD750Connection(portPath: portPath).updateHotspots(from: old, to: new, backup: backup, progress: onProgress)
+        }.value
+    }
+
+    static func asyncReadList(portPath: String, at ranges: [Range<Int>], message: String,
+                              onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(portPath: portPath).readList(at: ranges, message: message, progress: onProgress)
+        }.value
+    }
+
+    static func asyncUpdateList(portPath: String, at ranges: [Range<Int>], from old: Data, to new: Data,
+                                backup: @escaping @Sendable (Data) throws -> Void,
+                                onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(portPath: portPath).updateList(at: ranges, from: old, to: new, backup: backup, progress: onProgress)
         }.value
     }
 

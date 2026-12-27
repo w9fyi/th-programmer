@@ -89,6 +89,7 @@
 		8C6B1C59B8F5DC1F83BDCC6C /* QuadNetGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DFD5A05BD4101111D98F69E /* QuadNetGroup.swift */; };
 		8D086BE5EB965CD5B876202C /* USBRadioDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6927321EF873A4E46CC8A0A7 /* USBRadioDetector.swift */; };
 		907BB6F148C8605AAB33BCE6 /* ReflectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A666BC4A74047CE7804AFF4 /* ReflectorView.swift */; };
+		90927EF41AF00EE27DB2F012 /* TMD750VFOBand.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF3B5DCDC8CF105889EFE891 /* TMD750VFOBand.swift */; };
 		92C237D560CBF1247877DEDD /* AMBEDeinterleaveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8556614B2B656025DAD5F7DC /* AMBEDeinterleaveTests.swift */; };
 		947E97CD3BFFCE5DE6943963 /* QuadNetClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86025E787237A5C335695F3B /* QuadNetClient.swift */; };
 		955670AD02EC7EFBD29173B9 /* APRSPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AC6CB8043140E118C3673F /* APRSPacket.swift */; };
@@ -309,6 +310,7 @@
 		CE76230E3CCB98F5D825FACB /* RFCOMMTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RFCOMMTransport.swift; sourceTree = "<group>"; };
 		CEAC1592CC6EF270112A1F1C /* RadioSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioSettingsTests.swift; sourceTree = "<group>"; };
 		CEF9F06F0BF665D4C2667EB8 /* UnifiedLinkLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedLinkLiveTests.swift; sourceTree = "<group>"; };
+		CF3B5DCDC8CF105889EFE891 /* TMD750VFOBand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750VFOBand.swift; sourceTree = "<group>"; };
 		CF74353C616F7A519D8D93AE /* DCSProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DCSProtocol.swift; sourceTree = "<group>"; };
 		D08622879627C35DE156292F /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
 		D0D84661A9CD96AD135470CF /* ReflectorTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorTarget.swift; sourceTree = "<group>"; };
@@ -560,6 +562,7 @@
 				704532EA908C92535013A32B /* TMD750Memory.swift */,
 				221DC2312A797005F511A491 /* TMD750Menus.swift */,
 				547494B44448B1088779799D /* TMD750Settings.swift */,
+				CF3B5DCDC8CF105889EFE891 /* TMD750VFOBand.swift */,
 				709E4E2130834F0505E6C211 /* TMD750WiFi.swift */,
 				105B2AB7A30A444DB4787203 /* VFOBand.swift */,
 			);
@@ -815,6 +818,7 @@
 				1C65E9910A14E15846B3AFFC /* TMD750Menus.swift in Sources */,
 				112F7DBC74903CCE381453F1 /* TMD750Settings.swift in Sources */,
 				F943E9FB0B240104D0DCEFBB /* TMD750SettingsView.swift in Sources */,
+				90927EF41AF00EE27DB2F012 /* TMD750VFOBand.swift in Sources */,
 				F8F8E935FF200FD1EE1CBA51 /* TMD750WiFi.swift in Sources */,
 				0ED01D1BD83EA4BC5910AB98 /* TMD750WiFiView.swift in Sources */,
 				68597C880043C2C49BBDACE3 /* TerminalModeClient.swift in Sources */,

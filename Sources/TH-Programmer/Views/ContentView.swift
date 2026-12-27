@@ -43,7 +43,7 @@ struct ContentView: View {
                         .tabItem { Label("Memories", systemImage: Tab.memories.icon) }
                         .tag(Tab.memories)
 
-                    HandheldOnly(feature: "Call channels") { CallChannelView() }
+                    CallChannelView()
                         .tabItem { Label("Call Channels", systemImage: Tab.callChannels.icon) }
                         .tag(Tab.callChannels)
 

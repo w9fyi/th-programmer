@@ -194,6 +194,26 @@ final class HandheldListsTests: XCTestCase {
         RadioSettings(from: same).write(to: &same)
         XCTAssertEqual(same, Data(image.prefix(MEMORY_SIZE)))
     }
+
+    /// The same for a TM-D750, as it was after a reset.
+    func testRealTMD750Lists() throws {
+        let file = URL(filePath: #filePath).appending(
+            path: "../../../../kenwood-tm-d750/backups/2026-12-22-before-voice-guidance.img").standardized
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: file.path), "no copy of a real radio here")
+        let image = try Data(contentsOf: file)
+        XCTAssertEqual(try RepeaterList(pages: image[RepeaterList.addresses]).repeaters.count, 1455)
+        let pages = CallsignList.tmd750Addresses.reduce(into: Data()) { $0 += image[$1] }
+        let callsigns = try CallsignList(tmd750Pages: pages)
+        XCTAssertTrue(callsigns.callsigns.isEmpty)
+        var changed = callsigns
+        try changed.remove(slot: try changed.add(name: "TEST", callsign: "W1AW"))
+        XCTAssertEqual(changed.pages, pages)
+
+        let map = MemoryMap(data: image, model: .tmd750)
+        XCTAssertEqual(TMD750.callChannels.map { map.channel(number: $0).name },
+                       ["Call VHF (FM)", "Call VHF (DV)", "Call 220M (FM)", "Call 220M (DV)", "Call UHF (FM)", "Call UHF (DV)"])
+        XCTAssertTrue(TMD750.callChannels.allSatisfy { TMD750.callProblem(map.channel(number: $0)) == nil })
+    }
 }
 
 // MARK: - Writing pages

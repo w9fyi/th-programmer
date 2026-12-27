@@ -127,11 +127,11 @@ struct TMD750FieldView: View {
 
     var body: some View {
         switch field.kind {
-        case .toggle:
+        case .toggle, .narrow:
             Toggle(title, isOn: Binding(get: { settings[isOn: field] }, set: { settings[isOn: field] = $0 }))
                 .accessibilityLabel(label)
                 .accessibilityHint(field.hint)
-        case let .choice(options):
+        case let .choice(options, _):
             SettingPicker(title, selection: Binding(get: { settings[byte: field] }, set: { settings[byte: field] = $0 }),
                           options: options, label: label)
                 .accessibilityHint(field.hint)

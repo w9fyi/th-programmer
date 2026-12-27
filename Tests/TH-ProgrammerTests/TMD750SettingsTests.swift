@@ -77,8 +77,8 @@ final class TMD750SettingsTests: XCTestCase {
             for field in menu.fields {
                 var after = before
                 switch field.kind {
-                case .toggle: after[isOn: field] = true; XCTAssertTrue(after[isOn: field])
-                case let .choice(options):
+                case .toggle, .narrow: after[isOn: field] = true; XCTAssertTrue(after[isOn: field])
+                case let .choice(options, _):
                     let value = options.last!.value
                     after[byte: field] = value; XCTAssertEqual(after[byte: field], value)
                 case let .text(rule, length):
@@ -102,7 +102,9 @@ final class TMD750SettingsTests: XCTestCase {
                 }
                 XCTAssertTrue(field.accepts(after.bytes(field)), "\(menu.number) \(field.name)")
                 let start = before.address(of: field)
-                for (i, mask) in field.mask.enumerated() {
+                for (i, own) in field.mask.enumerated() {
+                    var mask = own
+                    if case .narrow = field.kind { mask = 0x78 }   // FM and NFM go with it
                     XCTAssertEqual((after.image[start + i] ^ before.image[start + i]) & ~mask, 0, "\(menu.number) \(field.name)")
                 }
                 let range = start..<start + field.mask.count
@@ -192,6 +194,46 @@ final class TMD750SettingsTests: XCTestCase {
         XCTAssertThrowsError(try file.changes(on: image(), baseline: nil)) {
             XCTAssertEqual($0 as? TMD750Error, .settingsNotValid(["921"]))
         }
+    }
+
+    /// The record of a VFO band, and the copy in use when the side is on it.
+    func testVFOSettingsReachTheCopyInUse() {
+        var image = image(profile: 1)
+        let shift = 0x2000
+        for (record, hertz) in [(0x50330, UInt32(144_390_000)), (0x503C0, 440_000_000), (0x50128, 144_390_000)] {
+            image.setUInt32LE(hertz, at: record + shift)
+            image.setUInt32LE(600_000, at: record + shift + 4)
+        }
+        image.setUInt8(5, at: 0x50164 + shift)
+        func edited(_ image: Data, _ menu: String, _ name: String, _ change: (inout TMD750Settings, TMD750Field) -> Void) -> [Int] {
+            var settings = TMD750Settings(image: image)!
+            change(&settings, field(menu, name))
+            return image.indices.filter { image[$0] != settings.image[$0] }.map { $0 - shift }
+        }
+        let narrow: (inout TMD750Settings, TMD750Field) -> Void = { $0[isOn: $1] = true }
+        let offset: (inout TMD750Settings, TMD750Field) -> Void = { $0.set($1, SettingEntry.offset.bytes(from: "5")!) }
+        XCTAssertEqual(edited(image, "102", "B Band, 144 MHz", narrow), [0x50131, 0x50339])
+        XCTAssertEqual(edited(image, "102", "B Band, 430 MHz", narrow), [0x503C9])
+        XCTAssertEqual(edited(image, "140", "B Band, 144 MHz", offset), [0x5012C, 0x5012D, 0x5012E, 0x50334, 0x50335, 0x50336])
+        image.setUInt8(1, at: 0x50163 + shift)   // memory mode
+        XCTAssertEqual(edited(image, "102", "B Band, 144 MHz", narrow), [0x50339])
+        image.setUInt8(0, at: 0x50163 + shift)
+        image.setUInt32LE(146_520_000, at: 0x50128 + shift)   // CALL mode
+        XCTAssertEqual(edited(image, "102", "B Band, 144 MHz", narrow), [0x50339])
+    }
+
+    /// The bytes a TM-D750 stored when its own menus were changed.
+    func testNarrowFMAndDigitalSquelchAreStoredTheWayTheRadioDoes() {
+        XCTAssertEqual([0x08, 0x38, 0x18, 0x28].map(TMD750VFOBand.withMatchingMode), [0x38, 0x38, 0x18, 0x28])
+        XCTAssertEqual([0x00, 0x30, 0x11, 0x33].map(TMD750VFOBand.withMatchingMode), [0x00, 0x00, 0x11, 0x03])
+        var image = image()
+        image.setUInt8(0x88, at: 0x5010E)
+        image.setUInt8(0x80, at: 0x50127)
+        var settings = TMD750Settings(image: image)!
+        settings[byte: field("620", "A Band")] = 2
+        settings[byte: field("621", "A Band")] = 37
+        settings[byte: field("850")] = 1
+        XCTAssertEqual([0x5010E, 0x50127, 0x4F007].map { settings.image[$0] }, [0x8A, 0xA5, 1])
     }
 
     // MARK: A real radio's memory

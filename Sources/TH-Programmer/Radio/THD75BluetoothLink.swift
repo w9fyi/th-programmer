@@ -311,17 +311,69 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
 
         let mtu = Int(ch.getMTU())
         let chunkSize = mtu > 0 ? mtu : 512
-        var bytes = [UInt8](data)
+        let bytes = [UInt8](data)
         var offset = 0
         while offset < bytes.count {
-            let len = min(chunkSize, bytes.count - offset)
-            let result = bytes.withUnsafeMutableBytes { raw -> IOReturn in
-                ch.writeSync(raw.baseAddress!.advanced(by: offset), length: UInt16(len))
+            let chunk = Array(bytes[offset..<min(offset + chunkSize, bytes.count)])
+            let started = Date()
+            nonisolated(unsafe) let channel = ch
+            let result = Self.finish(within: Self.writeLimit) {
+                var chunk = chunk
+                return channel.writeSync(&chunk, length: UInt16(chunk.count))
+            }
+            let seconds = Date().timeIntervalSince(started)
+            if seconds > 2 { log("write took \(Int(seconds)) s") }
+            guard let result else {
+                abandon(ch)
+                throw LinkError.notAccepting
             }
             guard result == kIOReturnSuccess else {
                 throw LinkError.writeFailed(result)
             }
-            offset += len
+            offset += chunk.count
+        }
+    }
+
+    /// How long the radio may hold up one write. A TM-D750 has twice taken no
+    /// data, both times with a menu list open, though it has also worked with
+    /// one open. macOS alone waits about 76 seconds.
+    /// After a restart it can need more than 20 seconds, so don't go far below this.
+    static let writeLimit: TimeInterval = 35
+
+    /// Run a blocking call, but stop waiting for it after `limit` seconds.
+    /// Returns nil then; the call itself ends later, on its own thread.
+    static func finish(within limit: TimeInterval, _ work: @escaping @Sendable () -> IOReturn) -> IOReturn? {
+        // IOBluetooth needs the main run loop, so never hold it up for another thread.
+        if Thread.isMainThread { return work() }
+        final class Outcome: @unchecked Sendable { var result: IOReturn? }
+        let outcome = Outcome()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            outcome.result = work()
+            done.signal()
+        }
+        return done.wait(timeout: .now() + limit) == .success ? outcome.result : nil
+    }
+
+    /// Let go of a channel with a write still stuck in it. Closing it can wait
+    /// for that write, so it happens on another thread.
+    private func abandon(_ stuck: IOBluetoothRFCOMMChannel) {
+        cond.lock()
+        let current = channel === stuck
+        if current {
+            channel = nil
+            device = nil
+            isChannelOpen = false
+            cond.broadcast()
+        }
+        let handler = current ? closedHandler : nil
+        cond.unlock()
+        log("write not accepted; dropping the channel")
+        nonisolated(unsafe) let stuck = stuck
+        DispatchQueue.global(qos: .utility).async {
+            handler?()
+            stuck.setDelegate(nil)
+            _ = stuck.close()
         }
     }
 
@@ -508,6 +560,7 @@ enum LinkError: Error, LocalizedError {
     case connectFailed(String)
     case notConnected
     case writeFailed(IOReturn)
+    case notAccepting
     case busy(String)
 
     var errorDescription: String? {
@@ -520,6 +573,9 @@ enum LinkError: Error, LocalizedError {
             return "Bluetooth link is not connected"
         case .writeFailed(let code):
             return "Bluetooth write failed (0x\(String(format: "%08X", code)))"
+        case .notAccepting:
+            return "The radio is connected by Bluetooth, but is not accepting data. "
+                + "If a menu or a list is open on the radio, leave it, then try again."
         case .busy(let owner):
             return "Bluetooth link is in use (\(owner.hasPrefix("mmdvm") ? "terminal mode active — disconnect it first" : "another radio operation is running"))"
         }

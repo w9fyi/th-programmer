@@ -16,20 +16,20 @@ macOS asks whether TH-Programmer may use Bluetooth. Choose Allow if you want to 
 ### What Works With Each Radio
 
 **All three radios:**
-- Editing memory channels, and downloading and uploading them
+- Editing memory channels and call channels, and downloading and uploading them
 - Reading the list of hotspots
 
 **TH-D75 and TH-D74 only:**
 - Live Control
-- Call channels, scan edges and weather channels
+- Scan edges and weather channels
 - APRS settings
 
 **TH-D75 only:**
-- Radio and D-STAR settings
-- The repeater, callsign and FM station lists
+- The FM station list
 
 **TH-D75 and TM-D750 only:**
-- Editing the list of hotspots
+- Radio and D-STAR settings
+- Editing the lists of repeaters, hotspots and callsigns
 
 **TM-D750 only:**
 - APRS Messages
@@ -124,7 +124,7 @@ When you save a channel edit and live control is connected, the change is writte
 
 ## Tab 2: Call Channels
 
-Shows the VHF, UHF, and 220 MHz call channels. These are special quick-access channels with some fields locked (mode cannot be changed on digital call channels).
+Shows the VHF, UHF, and 220 MHz call channels. These are special quick-access channels with some fields locked (mode cannot be changed on digital call channels, or on any call channel of a TM-D750). On a TM-D750 they are Menu 204. If the app says an older TM-D750 file has no CALL channels, download from the radio again.
 
 ---
 
@@ -142,15 +142,15 @@ Shows the 10 weather channels (WX1–WX10). These have fixed frequencies and mos
 
 ## Tab 5: Lists
 
-Edits four lists stored in a radio: repeaters, hotspots, callsigns and FM stations. The hotspots work with a TH-D75 or TM-D750, and the others with a TH-D75 only. Choose one at the top of the tab. In each list, press Return or choose the Edit action in VoiceOver to change an entry. Each entry is one line.
+Edits four lists stored in a radio: repeaters, hotspots, callsigns and FM stations. The FM stations work with a TH-D75 only, and the others with a TH-D75 or TM-D750. Choose one at the top of the tab. In each list, press Return or choose the Edit action in VoiceOver to change an entry. Each entry is one line.
 
 ### Repeaters
 
 The D-STAR repeaters used in DR mode, Menu 210 on the radio. This list is not part of a normal download.
 
-1. Connect the TH-D75, and press Read Repeaters. There are about 1,500, so this takes a while.
+1. Choose the radio in the Radio menu, and press Read Repeaters. There are about 1,500, so this takes a while.
 2. Find a repeater by name, area, callsign or frequency, and edit it.
-3. Press Write to TH-D75.
+3. Press Write to TH-D75 or Write to TM-D750.
 
 The app saves a backup, writes only what you changed, and reads it back to check it. If the list was changed on the radio in the meantime, nothing is written. The app cannot add or remove repeaters. To replace the whole list, import one from the microSD card with Menu 812 on the radio.
 
@@ -175,7 +175,12 @@ Hotspots already on the TM-D750 are kept, and duplicates are skipped. The TM-D75
 
 ### Callsigns
 
-Callsigns to call and commands to send, Menu 220 on the radio. This list is part of a normal download. You can add, edit and remove entries here, then upload as usual. The list holds up to 300. Spaces in a callsign count: a command such as Unlink is seven spaces and then the letter U.
+Callsigns to call and commands to send, Menu 220 on the radio. You can add, edit and remove entries here.
+
+- **TH-D75:** The list is part of a normal download. Edit it, then upload as usual.
+- **TM-D750:** Choose the radio in the Radio menu, and press Read Callsigns. Edit the list, then press Write to TM-D750.
+
+The list holds up to 300. Spaces in a callsign count: a command such as Unlink is seven spaces and then the letter U.
 
 ### FM Stations
 
@@ -595,7 +600,9 @@ Good to know:
 - **Settings you type:** If the radio does not take what you typed, the app says what it needs, and keeps the earlier value.
 - **DV Gateway Mode (650):** In Direct Mode or Terminal Mode the app cannot read or write the radio. Set Menu 650 to Off on the radio first.
 - **Bluetooth (930) and USB Function (980):** Turning off Bluetooth, or choosing Mass Storage, can cut the app off from the radio. Change it back on the radio.
-- **Not in the app:** FM Narrow (102), Offset Frequency (140), the CALL channels (204), the repeater list (210), the callsign list (220), digital squelch (620 and 621), and the memory card slot (850). Change these on the radio.
+- **FM Narrow (102) and Offset Frequency (140):** The app sets these for VFO mode, for each band. For a memory or CALL channel, edit the channel.
+- **Digital squelch (620 and 621):** These are for the frequency, channel or repeater each band is on now.
+- **Lists:** The CALL channels (204) are on the Call Channels tab. The repeaters (210), callsigns (220) and hotspots (230) are on the Lists tab.
 
 ---
 
@@ -626,6 +633,8 @@ The app opens .d74 and .d75 files from Kenwood's software, and keeps the parts i
 - **Upload:** Press Shift-Command-U to write to the radio.
 
 Both work by USB or Bluetooth. The app first checks which radio is connected, so it cannot write one model's memory to another. Progress is spoken and shown in the status bar. A TM-D750 restarts after every download or upload, and a TH-D75 or TH-D74 restarts after an upload.
+
+Leave the radio's menus before you start, and stay out of them until the radio has restarted. This also applies when you read or write a list. A TM-D750 with a menu open sometimes accepts no data over Bluetooth.
 
 If the Bluetooth connection to a TH-D75 or TH-D74 drops during an upload, the app says so, reconnects, and carries on where it stopped. Leave the radio on while it does this.
 
@@ -703,6 +712,13 @@ For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 - Choose the radio itself in the Communication tab of Settings, such as "TH-D75 Bluetooth (direct)" or "TM-D750 Bluetooth". The plain Bluetooth port, such as `cu.TH-D75`, may not answer.
 - If the radio still does not answer, use a USB cable.
+
+### "The radio is connected by Bluetooth, but is not accepting data"
+
+This has happened with a menu open on a TM-D750. The app waits about 35 seconds before it shows this message.
+
+1. If a menu is open on the radio, go back to the frequency screen.
+2. Try again in the app.
 
 ### APRS messages do not start
 

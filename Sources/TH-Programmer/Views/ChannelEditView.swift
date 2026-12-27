@@ -24,7 +24,7 @@ struct ChannelEditView: View {
                 if channel.mode.isDigital {
                     dvSection
                 }
-                advancedSection
+                if !channel.immutable.contains("group") { advancedSection }
             }
         }
         .formStyle(.grouped)

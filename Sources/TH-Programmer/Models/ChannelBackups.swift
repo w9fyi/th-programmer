@@ -18,9 +18,9 @@ enum ChannelBackups {
         return url
     }
 
-    /// Pages of a TH-D75 list, exactly as the radio stored them.
-    static func save(listPages: Data, named name: String, in folder: URL = folder, date: Date = Date()) throws -> URL {
-        let url = try newFile("TH-D75 \(name)", "bin", in: folder, date: date)
+    /// Pages of a list, exactly as the radio stored them.
+    static func save(listPages: Data, named name: String, from radio: String = "TH-D75", in folder: URL = folder, date: Date = Date()) throws -> URL {
+        let url = try newFile("\(radio) \(name)", "bin", in: folder, date: date)
         try listPages.write(to: url, options: .atomic)
         return url
     }

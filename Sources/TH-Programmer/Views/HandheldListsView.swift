@@ -1,5 +1,5 @@
-// HandheldListsView.swift — The Lists tab: a TH-D75's repeaters, callsigns and
-// FM stations, and the hotspots of a TH-D75 or TM-D750
+// HandheldListsView.swift — The Lists tab: the repeaters, hotspots and callsigns
+// of a TH-D75 or TM-D750, and a TH-D75's FM stations
 
 import SwiftUI
 
@@ -38,6 +38,8 @@ struct HandheldListsView: View {
 private struct RadioListButtons: View {
     @EnvironmentObject var store: RadioStore
     let what: String
+    /// The radio the list came from.
+    var source: RadioModel = .handheld
     let hasChanges: Bool
     let read: () async -> Void
     let write: () async -> Void
@@ -46,8 +48,8 @@ private struct RadioListButtons: View {
     var body: some View {
         HStack {
             Button("Read \(what)") { if hasChanges { confirming = true } else { Task { await read() } } }
-                .accessibilityHint("Reads the list from the TH-D75 chosen in the Radio menu")
-            Button("Write to TH-D75") { Task { await write() } }
+                .accessibilityHint("Reads the list from the radio chosen in the Radio menu")
+            Button("Write to \(source == .handheld ? "TH-D75" : source.displayName)") { Task { await write() } }
                 .disabled(!hasChanges)
                 .accessibilityHint("Saves a backup, then writes your changes to the radio and checks them")
             if hasChanges { Text("Changes not written yet").foregroundStyle(.secondary) }
@@ -133,7 +135,7 @@ private struct RepeaterListView: View {
     var body: some View {
         Text("The D-STAR repeaters used in DR mode, Menu 210. To add or remove many at once, import a list from the microSD card with Menu 812 on the radio.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        RadioListButtons(what: "Repeaters", hasChanges: store.repeatersChanged,
+        RadioListButtons(what: "Repeaters", source: store.repeaterSource ?? store.selectedModel ?? .handheld, hasChanges: store.repeatersChanged,
                          read: { await store.readRepeaterList() }, write: { await store.writeRepeaterList() })
         if store.repeaterList != nil {
             HStack {
@@ -208,8 +210,15 @@ private struct CallsignListView: View {
     @State private var removing: ListedCallsign?
 
     var body: some View {
-        Text("Callsigns to call or commands to send, Menu 220. This list is part of the downloaded image: edit it here, then upload.")
+        let isTMD750 = store.selectedModel == .tmd750
+        Text("Callsigns to call or commands to send, Menu 220. "
+             + (isTMD750 ? "Read the list, edit it here, then write it to the radio."
+                : "This list is part of the downloaded image: edit it here, then upload."))
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        if isTMD750 {
+            RadioListButtons(what: "Callsigns", source: .tmd750, hasChanges: store.callsignsChanged,
+                             read: { await store.readCallsignList() }, write: { await store.writeCallsignList() })
+        }
         if let list = store.callsignList {
             let shown = list.callsigns.filter { search.isEmpty || $0.matches(search) }
             HStack {
@@ -241,7 +250,7 @@ private struct CallsignListView: View {
                 Button("Cancel", role: .cancel) {}
             }
         } else {
-            Text(store.memoryMap == nil ? "Download from the TH-D75, or open a .d75 file."
+            Text(isTMD750 ? "No callsigns read yet." : store.memoryMap == nil ? "Download from the TH-D75, or open a .d75 file."
                  : "The open image has no callsign list this app can edit. It works with TH-D75 images only.")
                 .foregroundStyle(.secondary)
             Spacer()
@@ -279,7 +288,7 @@ private struct FMStationsView: View {
     private func edit(_ slot: Int?) { editing = store.fmStationList?.stations.first { $0.slot == slot } }
 
     var body: some View {
-        Text("The ten FM broadcast stations of Menu 710. The radio shows that menu only while FM radio mode, Menu 700, is on.")
+        Text("The ten FM broadcast stations of Menu 710. The radio shows that menu only while FM radio mode, Menu 700, is on. A TM-D750 has no such list.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         RadioListButtons(what: "FM Stations", hasChanges: store.fmStationsChanged,
                          read: { await store.readFMStations() }, write: { await store.writeFMStations() })

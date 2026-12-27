@@ -176,6 +176,70 @@ final class TMD750Tests: XCTestCase {
         XCTAssertTrue(map.channel(number: 1101).empty)
     }
 
+    /// The CALL channels as a TM-D750 has them after a reset.
+    private func withCallChannels(_ map: MemoryMap) -> MemoryMap {
+        let records: [(UInt32, UInt32, UInt8, UInt8)] = [
+            (146_520_000, 600_000, 0x22, 0x01), (144_000_000, 600_000, 0x22, 0x11), (223_500_000, 1_600_000, 0x88, 0x01),
+            (223_000_000, 1_600_000, 0x88, 0x11), (446_000_000, 5_000_000, 0x99, 0x01), (440_000_000, 5_000_000, 0x99, 0x11),
+        ]
+        for (i, number) in TMD750.callChannels.enumerated() {
+            let ranges = TMD750.slotRanges(number), record = records[i]
+            map.raw.replaceSubrange(ranges[0], with: [UInt8(i / 2 + 1), 0xFF, 0x22, 0xFF])
+            map.raw.replaceSubrange(ranges[1], with: Data(count: 8) + [record.2, record.3, 0, 8, 8, 0, 0] + TMD750.defaultCalls)
+            map.raw.setUInt32LE(record.0, at: ranges[1].lowerBound)
+            map.raw.setUInt32LE(record.1, at: ranges[1].lowerBound + 4)
+            map.raw.replaceSubrange(ranges[2], with: Data("Call \(i)".utf8) + Data(count: 10))
+        }
+        return map
+    }
+
+    func testCallChannelsAreEditedInTheirOwnPlaces() throws {
+        XCTAssertEqual(TMD750.slotRanges(1132).map(\.lowerBound), [0x31B0, 0xFCA0, 0x14700])
+        let map = withCallChannels(blank())
+        XCTAssertEqual(TMD750.callChannels.map { map.channel(number: $0).extdNumber },
+                       ["VHF Call (FM)", "VHF Call (DV)", "220 MHz Call (FM)", "220 MHz Call (DV)", "UHF Call (FM)", "UHF Call (DV)"])
+        let before = map.raw
+        for number in TMD750.callChannels { map.setChannel(map.channel(number: number)) }
+        XCTAssertEqual(map.raw, before)
+
+        var call = map.channel(number: 1132)
+        XCTAssertEqual(call.freq, 146_520_000); XCTAssertEqual(call.name, "Call 0"); XCTAssertEqual(call.mode, .fm)
+        call.freq = 146_550_000; call.name = "Simplex"
+        map.setChannel(call)
+        XCTAssertEqual(map.channel(number: 1132), call)
+        XCTAssertEqual(map.raw.subdata(in: 0x31B0..<0x31C8), before.subdata(in: 0x31B0..<0x31C8), "the flags stay")
+        XCTAssertEqual(TMD750.changedSlots(from: before, to: map.raw), [1132])
+
+        let after = map.raw
+        for change in [{ $0.freq = 440_000_000 }, { $0.mode = .dv }, { $0.empty = true }] as [(inout ChannelMemory) -> Void] {
+            var bad = call
+            change(&bad)
+            XCTAssertNotNil(TMD750.callProblem(bad))
+            map.setChannel(bad)
+            XCTAssertEqual(map.raw, after)
+        }
+        XCTAssertNil(TMD750.callProblem(repeater(3)))
+    }
+
+    func testCallChannelsAreUploadedUnlessTheFileHasNone() throws {
+        let radio = FakeRadio()
+        radio.image = withCallChannels(blank()).raw
+        let map = try TMD750Connection(port: radio).download()
+        XCTAssertTrue(TMD750.hasCallChannels(map.raw))
+        var call = map.channel(number: 1137)
+        call.freq = 445_000_000
+        let baseline = map.raw
+        map.setChannel(call)
+        XCTAssertEqual(try TMD750Connection(port: radio).upload(map, baseline: baseline, backup: { _ in }).channels, [1137])
+        XCTAssertEqual(MemoryMap(data: radio.image, model: .tmd750).channel(number: 1137).freq, 445_000_000)
+        XCTAssertThrowsError(try TMD750Connection(port: radio).upload({ call.freq = 444_000_000; map.setChannel(call); return map }(),
+                                                                      baseline: baseline, backup: { _ in })) {
+            XCTAssertEqual($0.localizedDescription.contains("UHF Call (DV)"), true)
+        }
+        // A file from an earlier version of the app.
+        XCTAssertTrue(try TMD750Connection(port: radio).upload(blank(), baseline: nil, backup: { _ in }).isEmpty)
+    }
+
     func testStepIsChosenToFitTheFrequency() {
         XCTAssertEqual(TMD750.step(5, fitting: 146_520_000), 5)
         XCTAssertEqual(TMD750.step(5, fitting: 441_312_500), 12.5)
@@ -610,6 +674,39 @@ final class TMD750Tests: XCTestCase {
         XCTAssertThrowsError(try TMD750Connection(port: radio).updateHotspots(from: stored, to: list, backup: { _ in XCTFail("no backup") })) {
             XCTAssertEqual($0 as? HandheldListError, .changedOnRadio)
         }
+    }
+
+    func testCallsignsAreAddedToATMD750WithoutAny() throws {
+        let radio = FakeRadio()
+        let empty = Data(repeating: 0, count: 56) + Data(repeating: 0xFF, count: 8)
+        for slot in 0..<300 { radio.image.replaceSubrange(0x25000 + slot * 64..<0x25040 + slot * 64, with: empty) }
+        radio.image.replaceSubrange(0x493F0..<0x493F4, with: [0, 0, 0xAE, 5])   // the repeater list's ends
+        let before = radio.image
+        func read() throws -> CallsignList {
+            try CallsignList(tmd750Pages: TMD750Connection(port: radio).readList(at: CallsignList.tmd750Addresses, message: ""))
+        }
+        func write(_ old: CallsignList, _ new: CallsignList) throws {
+            try TMD750Connection(port: radio).updateList(at: CallsignList.tmd750Addresses, from: old.pages, to: new.pages, backup: { _ in })
+        }
+        let stored = try read()
+        XCTAssertTrue(stored.callsigns.isEmpty)
+        var list = stored
+        try list.add(name: "One", callsign: "N0CALL")
+        try list.add(name: "Two", callsign: "N1CALL")
+        try write(stored, list)
+        XCTAssertEqual(radio.writes, [0x25000, 0x49300], "only the pages that changed")
+        XCTAssertEqual(radio.image.subdata(in: 0x493F0..<0x493F8), Data([0, 0, 0xAE, 5, 0, 0, 1, 0]))
+        XCTAssertEqual(try read().callsigns.map(\.name), ["One", "Two"])
+
+        var fewer = try read()
+        try fewer.remove(slot: 0)
+        try write(list, fewer)
+        XCTAssertEqual(radio.image.subdata(in: 0x493F4..<0x493F8), Data([1, 0, 1, 0]))
+        let one = fewer
+        try fewer.remove(slot: 1)
+        try write(one, fewer)
+        XCTAssertEqual(radio.image, before)
+        XCTAssertThrowsError(try write(one, stored)) { XCTAssertEqual($0 as? HandheldListError, .changedOnRadio) }
     }
 
     /// The copy a TH-D75 keeps at 0x0690, and Kenwood's own rule for it.

@@ -5,6 +5,7 @@ import Foundation
 enum RadioIdentityError: Error, LocalizedError, Equatable {
     case otherRadioSelected
     case noIdentity(String)
+    case notAccepting
     case wrongRadio(connected: RadioModel, expected: RadioModel)
 
     var errorDescription: String? {
@@ -16,6 +17,8 @@ enum RadioIdentityError: Error, LocalizedError, Equatable {
             let detail = got.isEmpty ? "It did not answer." : "It answered “\(got)”."
             return "Could not confirm which radio is connected. \(detail) Nothing was read or written. "
                 + "Check that the radio is on and the right port is selected, then try again."
+        case .notAccepting:
+            return LinkError.notAccepting.localizedDescription + " Nothing was read or written."
         case .wrongRadio(let connected, let expected):
             return "The connected radio is a \(connected.displayName), but this needs a "
                 + "\(expected.displayName). Nothing was read or written."
@@ -30,7 +33,11 @@ enum RadioIdentity {
     static func read(from port: any RadioByteStream, attempts: Int = 3, timeout: TimeInterval = 1.0) throws -> RadioModel {
         var heard = ""
         for _ in 0..<attempts {
-            try port.write(Data("ID\r".utf8))
+            do {
+                try port.write(Data("ID\r".utf8))
+            } catch LinkError.notAccepting {
+                throw RadioIdentityError.notAccepting
+            }
             let deadline = Date().addingTimeInterval(timeout)
             while Date() < deadline {
                 let line = try port.readLine(timeout: max(0.05, deadline.timeIntervalSinceNow))
