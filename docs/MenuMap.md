@@ -4,8 +4,8 @@ Which radio menus TH-Programmer can edit, checked on 26 December 2026 and update
 
 ## Summary
 
-- **TH-D75:** 217 menus, of which 193 hold a setting. 189 have a control, and 4 work in part. None are missing. The notes further down say what was tried on a radio.
-- **TM-D750:** 249 menus, of which 217 hold a setting. 203 have a control, 6 work in part, and 8 are missing. The notes further down say what was tried on a radio.
+- **TH-D75:** 217 menus, of which 193 hold a setting. 190 have a control, and 3 work in part. None are missing. The notes further down say what was tried on a radio.
+- **TM-D750:** 249 menus, of which 217 hold a setting. 204 have a control, 5 work in part, and 8 are missing. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
 ## Settings Bugs Fixed on 26 December 2026
@@ -78,6 +78,7 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 - 204 CALL Ch List
 - 210 Repeater List: the repeaters in it can be edited
 - 220 Callsign List
+- 230 Hotspot List: the name, callsigns and frequency can be edited
 - 302 Recording Band
 - 311 TX Monitor
 - 312 Digital Auto Reply
@@ -227,7 +228,6 @@ The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. N
 
 ### Work in Part
 
-- 230 Hotspot List: the app reads the hotspot list, but cannot change it
 - 401 My Position: the source can be chosen in the live controls only, and the stored positions cannot be edited
 - 504 Packet Path: everything but the text of the Others paths
 - 516 Object: everything but the position, which has to be set on the radio
@@ -250,6 +250,12 @@ The other cases were tested the same way:
 - **RPT1 stored in a memory channel:** kept in the channel.
 
 So the app locks the two fields when a band is in DR mode or on a memory channel. It reads the mode from the band's record, and the memory channel from 0x0353 for the A band and 0x0363 for the B band. Those hold 0 for VFO, 1 for a memory channel and 2 for DR mode.
+
+### 230 Hotspot List
+
+The list is at 0x49400 to 0x49E00 on both the TH-D75 and the TM-D750, 30 records of 80 bytes, three to a page. The app adds, edits, moves and removes hotspots. It covers the name, sub name, RPT1, RPT2 and frequency. The lockout, shift, offset, position and time zone of a hotspot are left as they are, and have to be set on the radio.
+
+Kenwood's menus do not edit or clear a hotspot that is in use in DR mode. The TH-D75 keeps a copy of what each band uses there at 0x0690 and 0x06C0, so the app compares the hotspot with those, and writes nothing if it is in use and more than its name was changed. Where the TM-D750 keeps this is not known, so there the app only gives a warning. On 27 December 2026 a hotspot was added, edited, moved and removed on a TH-D75 with Kenwood's firmware 1.03, and the radio's own list showed each change. Editing the list has not been tried on a TM-D750.
 
 ### 610 My Callsign
 
@@ -364,6 +370,7 @@ How they were checked:
 - 201 Group Name
 - 202 Recall Method
 - 203 Group Link
+- 230 Hotspot List: the name, callsigns and frequency can be edited
 - 240 Auto PM Store
 
 #### 300s: audio files
@@ -554,7 +561,6 @@ How they were checked:
 ### Working in Part
 
 - 200 Memory Channel List: memory channels
-- 230 Hotspot List: hotspots can be added
 - 664 Reflector Hosts: the choice, not the internet address
 - 681 Repeater Hosts: the choice, not the internet address
 - 950 Date and Time: the time zone, not the date and time

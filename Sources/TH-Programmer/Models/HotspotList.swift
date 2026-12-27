@@ -22,6 +22,35 @@ struct Hotspot: Equatable, Sendable {
 
     fileprivate init(record: Data) { self.record = Data(record) }
 
+    /// A new simplex hotspot. The other bytes are those a TH-D75 stored for one
+    /// whose position was not set.
+    init(_ entry: HotspotEntry) {
+        record = Data(repeating: 0, count: 56) + Data(repeating: 0xFF, count: 8)
+        record += Data([0, 0, 0x24, 0, 0, 0, 0, 0, 0, 0, 0, 0x0E, 0xFF, 0xFF, 0xFF, 0xFF])
+        change(to: entry)
+    }
+
+    var entry: HotspotEntry {
+        HotspotEntry(name: name, subName: subName, rpt1: rpt1, rpt2: rpt2, frequency: frequency)
+    }
+
+    /// Stores what differs, and leaves every other byte alone.
+    fileprivate mutating func change(to new: HotspotEntry) {
+        let old = entry
+        if new.name != old.name { setText(new.name, 0..<16) }
+        if new.subName != old.subName { setText(new.subName, 16..<32) }
+        if new.rpt1 != old.rpt1 { setText(new.rpt1, 32..<40) }
+        if new.rpt2 != old.rpt2 { setText(new.rpt2, 40..<48) }
+        if new.frequency != old.frequency {
+            for i in 0..<4 { record[48 + i] = UInt8(new.frequency >> (8 * UInt32(i)) & 0xFF) }
+        }
+    }
+
+    private mutating func setText(_ text: String, _ range: Range<Int>) {
+        let bytes = Data(text.utf8.prefix(range.count))
+        record.replaceSubrange(range, with: bytes + Data(repeating: 0, count: range.count - bytes.count))
+    }
+
     fileprivate var isEmpty: Bool { record[75] & 0x10 != 0 }
     fileprivate var previous: UInt16 {
         get { record.word(76) }
@@ -43,6 +72,23 @@ struct Hotspot: Equatable, Sendable {
     }
 }
 
+/// The parts of a hotspot the app edits.
+struct HotspotEntry: Equatable, Sendable {
+    var name = "", subName = "", rpt1 = "", rpt2 = ""
+    var frequency: UInt32 = 0
+
+    func check() throws {
+        guard !name.isEmpty else { throw HandheldListError.notValid("Enter a name for the hotspot.") }
+        guard !rpt1.isEmpty else { throw HandheldListError.notValid("Enter the hotspot’s RPT1 callsign.") }
+        guard (108_000_000...524_000_000).contains(frequency) else {
+            throw HandheldListError.notValid("Enter a frequency from 108 to 524 megahertz.")
+        }
+        guard frequency % 5_000 == 0 || frequency % 6_250 == 0 else {
+            throw HandheldListError.notValid("Enter a frequency in steps of 5 or 6.25 kilohertz.")
+        }
+    }
+}
+
 enum HotspotListError: Error, LocalizedError, Equatable {
     case damaged
     case full(room: Int, needed: Int)
@@ -61,7 +107,7 @@ enum HotspotListError: Error, LocalizedError, Equatable {
     }
 }
 
-struct HotspotList: Sendable {
+struct HotspotList: Equatable, Sendable {
     static let addresses = 0x49400..<0x49E00
     static let capacity = 30
     private static let ends = 0x9F0
@@ -126,12 +172,95 @@ struct HotspotList: Sendable {
         return (added, [records, linked])
     }
 
+    // MARK: Editing
+
+    // A hotspot keeps its slot when it is edited or moved, as the radio may
+    // refer to it by that.
+
+    mutating func update(at index: Int, to entry: HotspotEntry) throws {
+        guard hotspots.indices.contains(index), hotspots[index].entry != entry else { return }
+        try entry.check()
+        var hotspot = hotspots[index]
+        hotspot.change(to: entry)
+        var pages = pages
+        pages.replaceSubrange(Self.range(slots[index]), with: hotspot.record)
+        self = try Self(pages: pages)
+    }
+
+    mutating func add(_ entry: HotspotEntry) throws {
+        try entry.check()
+        guard let slot = (0..<Self.capacity).first(where: { !slots.contains($0) }) else {
+            throw HandheldListError.full("hotspot list")
+        }
+        var pages = pages
+        pages.replaceSubrange(Self.range(slot), with: Hotspot(entry).record)
+        self = try Self.linked(pages, slots + [slot])
+    }
+
+    mutating func remove(at index: Int) throws {
+        guard hotspots.indices.contains(index) else { return }
+        var pages = pages, slots = slots
+        pages.replaceSubrange(Self.range(slots.remove(at: index)), with: Self.emptyRecord)
+        self = try Self.linked(pages, slots)
+    }
+
+    mutating func move(from index: Int, to place: Int) throws {
+        guard hotspots.indices.contains(index), hotspots.indices.contains(place) else { return }
+        var slots = slots
+        slots.insert(slots.remove(at: index), at: place)
+        self = try Self.linked(pages, slots)
+    }
+
+    /// The hotspots of this list that `new` removes, or changes other than in name.
+    func changed(in new: HotspotList) -> [Hotspot] {
+        zip(slots, hotspots).filter { slot, old in
+            guard let index = new.slots.firstIndex(of: slot) else { return true }
+            let now = new.hotspots[index]
+            return now.rpt1 != old.rpt1 || now.rpt2 != old.rpt2 || now.frequency != old.frequency
+        }.map(\.1)
+    }
+
+    private static let emptyRecord = Data(repeating: 0, count: 48) + Data(repeating: 0xFF, count: 8)
+        + Data(repeating: 0, count: 8) + Data([0xFB]) + Data(repeating: 0xFF, count: 9)
+        + Data([0x00, 0xF0, 0xFF, 0xFF, 0xFF, 0xFF])
+
+    private static func linked(_ pages: Data, _ slots: [Int]) throws -> HotspotList {
+        var pages = pages
+        for (index, slot) in slots.enumerated() {
+            let start = range(slot).lowerBound
+            pages.setWord(start + 76, index > 0 ? UInt16(slots[index - 1]) : none)
+            pages.setWord(start + 78, index + 1 < slots.count ? UInt16(slots[index + 1]) : none)
+        }
+        pages.setWord(ends, slots.first.map(UInt16.init) ?? none)
+        pages.setWord(ends + 2, slots.last.map(UInt16.init) ?? none)
+        return try HotspotList(pages: pages)
+    }
+
     private static func range(_ slot: Int) -> Range<Int> {
         let start = slot / 3 * 256 + slot % 3 * Hotspot.size
         return start..<start + Hotspot.size
     }
 
     private static func hotspot(_ slot: Int, in pages: Data) -> Hotspot { Hotspot(record: pages[range(slot)]) }
+}
+
+/// A TH-D75 keeps a copy of what each band uses in DR mode, laid out like a
+/// memory channel. Kenwood's menus do not edit or clear a hotspot in use there.
+enum DRModeRecord {
+    static let page = 0x0600..<0x0700
+    private static let starts = [0x90, 0xC0]
+
+    static func uses(_ hotspot: Hotspot, page: Data) -> Bool {
+        let page = Data(page)
+        return starts.contains { start in
+            let record = page.subdata(in: start..<start + 40)
+            func text(_ range: Range<Int>) -> String {
+                String(decoding: record[range].prefix { $0 != 0 && $0 != 0xFF }, as: UTF8.self).trimmingCharacters(in: .whitespaces)
+            }
+            let frequency = (0..<4).reduce(UInt32(0)) { $0 | UInt32(record[$1]) << (8 * UInt32($1)) }
+            return frequency == hotspot.frequency && text(23..<31) == hotspot.rpt1 && text(31..<39) == hotspot.rpt2
+        }
+    }
 }
 
 private extension Data {

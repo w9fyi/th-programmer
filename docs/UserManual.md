@@ -28,6 +28,9 @@ macOS asks whether TH-Programmer may use Bluetooth. Choose Allow if you want to 
 - Radio and D-STAR settings
 - The repeater, callsign and FM station lists
 
+**TH-D75 and TM-D750 only:**
+- Editing the list of hotspots
+
 **TM-D750 only:**
 - APRS Messages
 - TM-D750 Wi-Fi
@@ -139,7 +142,7 @@ Shows the 10 weather channels (WX1–WX10). These have fixed frequencies and mos
 
 ## Tab 5: Lists
 
-Edits three lists stored in a TH-D75. Choose one at the top of the tab. In each list, press Return or choose the Edit action in VoiceOver to change an entry. Each entry is one line.
+Edits four lists stored in a radio: repeaters, hotspots, callsigns and FM stations. The hotspots work with a TH-D75 or TM-D750, and the others with a TH-D75 only. Choose one at the top of the tab. In each list, press Return or choose the Edit action in VoiceOver to change an entry. Each entry is one line.
 
 ### Repeaters
 
@@ -151,6 +154,25 @@ The D-STAR repeaters used in DR mode, Menu 210 on the radio. This list is not pa
 
 The app saves a backup, writes only what you changed, and reads it back to check it. If the list was changed on the radio in the meantime, nothing is written. The app cannot add or remove repeaters. To replace the whole list, import one from the microSD card with Menu 812 on the radio.
 
+### Hotspots
+
+The hotspots used in DR mode, Menu 230 on the radio. This list works with a TH-D75 or a TM-D750.
+
+1. Choose the radio in the Radio menu, and press Read Hotspots.
+2. Press Add, or choose a hotspot and press Edit, Remove, Move Up or Move Down. VoiceOver also has Move Up and Move Down as actions.
+3. Press Write to TH-D75 or Write to TM-D750.
+
+The app saves a backup, writes only what you changed, and checks it. If the list was changed on the radio in the meantime, nothing is written. A list holds up to 30 hotspots.
+
+A hotspot that the radio uses in DR mode is a special case. Before you remove it, or change its callsigns or frequency, choose another repeater or hotspot in DR mode on the radio. The app checks this on a TH-D75. The lockout, shift, offset, position and time zone of a hotspot are set on the radio.
+
+To copy hotspots to a TM-D750:
+
+1. Read them from the radio that has them.
+2. Choose the TM-D750 in the Radio menu, and press Add to TM-D750.
+
+Hotspots already on the TM-D750 are kept, and duplicates are skipped. The TM-D750 restarts after each read or write.
+
 ### Callsigns
 
 Callsigns to call and commands to send, Menu 220 on the radio. This list is part of a normal download. You can add, edit and remove entries here, then upload as usual. The list holds up to 300. Spaces in a callsign count: a command such as Unlink is seven spaces and then the letter U.
@@ -161,18 +183,7 @@ The ten FM broadcast stations, Menu 710 on the radio. Press Read FM Stations, ed
 
 ---
 
-## Tab 6: Hotspots
-
-This tab reads the D-STAR hotspot list stored in a radio (Menu 230), and can copy it to a TM-D750.
-
-1. Choose the radio, and press Read Hotspots.
-2. To copy the list to a TM-D750, choose the TM-D750, and press Add to TM-D750.
-
-The app saves a backup first. Hotspots already on the TM-D750 are kept, and duplicates are skipped. The TM-D750 restarts after each read or write. To edit a hotspot, use Menu 230 on the radio.
-
----
-
-## Tab 7: Reflector
+## Tab 6: Reflector
 
 The Reflector tab connects you to D-STAR reflectors and QuadNet groups over the internet. You can talk on a Kenwood radio that has a Terminal Mode, such as the TH-D75 or TM-D750, or on the Mac by itself.
 
@@ -700,7 +711,7 @@ For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 ### Settings don't match after upload
 
-- In DR mode, RPT1 and RPT2 come from the chosen repeater or hotspot. To change a hotspot, use Menu 230 on the radio. On a memory channel they come from that channel, so edit it on the Memories tab.
+- In DR mode, RPT1 and RPT2 come from the chosen repeater or hotspot. To change a hotspot, choose Hotspots on the Lists tab. On a memory channel they come from that channel, so edit it on the Memories tab.
 - Versions of the app from before the fix of 26 December 2026 showed some choices in the wrong order and stored some settings in the wrong place. Set those again in the current version.
 - AF Gain and D-Star active slot are volatile — they are not stored in the clone blob and reset on power cycle.
 

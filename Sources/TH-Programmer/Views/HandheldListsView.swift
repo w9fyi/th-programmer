@@ -1,10 +1,11 @@
-// HandheldListsView.swift — The TH-D75's repeater, callsign and FM station lists
+// HandheldListsView.swift — The Lists tab: a TH-D75's repeaters, callsigns and
+// FM stations, and the hotspots of a TH-D75 or TM-D750
 
 import SwiftUI
 
 struct HandheldListsView: View {
     enum Kind: String, CaseIterable, Identifiable {
-        case repeaters = "Repeaters", callsigns = "Callsigns", stations = "FM Stations"
+        case repeaters = "Repeaters", hotspots = "Hotspots", callsigns = "Callsigns", stations = "FM Stations"
         var id: Self { self }
     }
 
@@ -16,10 +17,11 @@ struct HandheldListsView: View {
                 ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            .frame(maxWidth: 360)
+            .frame(maxWidth: 460)
 
             switch kind {
             case .repeaters: RepeaterListView()
+            case .hotspots: HotspotView()
             case .callsigns: CallsignListView()
             case .stations: FMStationsView()
             }
@@ -59,7 +61,7 @@ private struct RadioListButtons: View {
 }
 
 /// One line of a list. Return, a double-click or the VoiceOver action edits it.
-private struct ListRow: View {
+struct ListRow: View {
     let title: String
     let detail: String
     let label: String
@@ -82,7 +84,7 @@ private struct ListRow: View {
 
 /// A sheet with fields, Cancel and Save. An entry that can't be saved keeps
 /// the sheet open and says why.
-private struct EditSheet<Fields: View>: View {
+struct EditSheet<Fields: View>: View {
     @EnvironmentObject var store: RadioStore
     @Environment(\.dismiss) private var dismiss
     let title: String

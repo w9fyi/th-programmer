@@ -395,9 +395,13 @@ final class THD75Connection: @unchecked Sendable {
     /// - Parameters:
     ///   - old: the list as it was read. If the radio no longer holds those
     ///     pages, nothing is written.
+    ///   - other: another page to look at first. If its check throws, nothing
+    ///     is written.
     ///   - backup: called with the old list before the first write.
     func updatePages(
-        at start: Int, from old: Data, to new: Data, backup: (Data) throws -> Void,
+        at start: Int, from old: Data, to new: Data,
+        checking other: (page: Int, check: (Data) throws -> Void)? = nil,
+        backup: (Data) throws -> Void,
         progress: ((CloneProgress) -> Void)? = nil
     ) throws {
         let old = Data(old), new = Data(new), size = Self.protoBlockSize
@@ -421,7 +425,9 @@ final class THD75Connection: @unchecked Sendable {
             }
             step("Checking the list")
         }
+        let otherPage = try other.map { try readBlock($0.page / size) }
         do {
+            if let other, let otherPage { try other.check(otherPage) }
             try backup(old)
         } catch {
             try port.write(Data([UInt8(ascii: "E")]))   // nothing written: let the radio carry on
@@ -706,6 +712,7 @@ extension THD75Connection {
 
     static func asyncUpdatePages(
         portPath: String, at start: Int, from old: Data, to new: Data,
+        checking other: (page: Int, check: @Sendable (Data) throws -> Void)? = nil,
         backup: @escaping @Sendable (Data) throws -> Void,
         onProgress: @escaping @Sendable (CloneProgress) -> Void
     ) async throws {
@@ -713,7 +720,8 @@ extension THD75Connection {
             let conn = THD75Connection(portPath: portPath)
             defer { conn.close() }
             try conn.open()
-            try conn.updatePages(at: start, from: old, to: new, backup: backup, progress: onProgress)
+            try conn.updatePages(at: start, from: old, to: new, checking: other.map { ($0.page, $0.check) },
+                                 backup: backup, progress: onProgress)
         }.value
     }
 

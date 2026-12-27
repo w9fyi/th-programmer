@@ -59,7 +59,10 @@ final class RadioStore: ObservableObject {
     @Published private(set) var liveConnected = false
 
     /// The hotspot list last read, and the kind of radio it came from.
-    @Published private(set) var hotspots: [Hotspot] = []
+    @Published private(set) var hotspotList: HotspotList?
+    private var storedHotspotList: HotspotList?
+    var hotspots: [Hotspot] { hotspotList?.hotspots ?? [] }
+    var hotspotsChanged: Bool { hotspotList != storedHotspotList }
     @Published private(set) var hotspotSource: RadioModel?
 
     /// TH-D75 lists that lie outside the image: as last read, and as edited here.
@@ -494,10 +497,51 @@ final class RadioStore: ObservableObject {
                     try await TMD750Connection.asyncReadHotspots(portPath: port, onProgress: onProgress)
                 }
             }
-            self.hotspots = list.hotspots
+            self.hotspotList = list
+            self.storedHotspotList = list
             self.hotspotSource = model
             let count = list.hotspots.count
             return "\(count == 0 ? "No" : String(count)) hotspot\(count == 1 ? "" : "s") found on the \(model.displayName)."
+                + (model == .tmd750 ? " The radio is restarting." : "")
+        }
+    }
+
+    func updateHotspots(_ change: (inout HotspotList) throws -> Void) throws {
+        guard var list = hotspotList else { return }
+        try change(&list)
+        hotspotList = list
+    }
+
+    /// Write the edited list back to the kind of radio it was read from.
+    func writeHotspots() async {
+        guard let list = hotspotList, let stored = storedHotspotList, let source = hotspotSource else { return }
+        guard source != .handheld || HandheldModel(radioName: radioName) == .d75 else {
+            errorMessage = "Choose the TH-D75 in the Radio menu first. The app does not write hotspots to a TH-D74."
+            return
+        }
+        await runHotspotSession("Writing the hotspots failed.") { port, model, onProgress in
+            guard model == source else { throw RadioIdentityError.wrongRadio(connected: model, expected: source) }
+            switch model {
+            case .handheld:
+                let changed = stored.changed(in: list)
+                try await THD75Connection.asyncUpdatePages(
+                    portPath: port, at: HotspotList.addresses.lowerBound, from: stored.pages, to: list.pages,
+                    checking: (DRModeRecord.page.lowerBound, { page in
+                        if let used = changed.first(where: { DRModeRecord.uses($0, page: page) }) {
+                            throw HandheldListError.hotspotInUse(used.name)
+                        }
+                    }),
+                    backup: { _ = try ChannelBackups.save(listPages: $0, named: "hotspots") }, onProgress: onProgress)
+            case .tmd750:
+                try await self.withRestart(of: port) {
+                    try await TMD750Connection.asyncUpdateHotspots(
+                        portPath: port, from: stored, to: list,
+                        backup: { _ = try ChannelBackups.save(hotspotPages: $0) }, onProgress: onProgress)
+                }
+            }
+            self.storedHotspotList = list
+            self.objectWillChange.send()
+            return "The hotspots were written to the \(model == .handheld ? "TH-D75" : model.displayName) and checked."
                 + (model == .tmd750 ? " The radio is restarting." : "")
         }
     }

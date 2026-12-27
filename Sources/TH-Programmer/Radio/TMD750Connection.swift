@@ -142,14 +142,29 @@ final class TMD750Connection: @unchecked Sendable {
             try backup(current)
             var stored = current
             for step in steps {
-                for offset in stride(from: 0, to: step.count, by: 256) {
-                    let page = step.subdata(in: offset..<offset + 256)
-                    guard page != stored.subdata(in: offset..<offset + 256) else { continue }
-                    try writePage(HotspotList.addresses.lowerBound + offset, page)
-                }
+                try writeHotspotPages(step, over: stored)
                 stored = step
             }
             return added
+        }
+    }
+
+    /// Replace the list. If the radio no longer holds `old`, nothing is written.
+    func updateHotspots(from old: HotspotList, to new: HotspotList, backup: (Data) throws -> Void,
+                        progress: ((CloneProgress) -> Void)? = nil) throws {
+        try session {
+            let current = try readHotspotPages(progress)
+            guard current == old.pages else { throw HandheldListError.changedOnRadio }
+            try backup(current)
+            try writeHotspotPages(new.pages, over: current)
+        }
+    }
+
+    private func writeHotspotPages(_ new: Data, over stored: Data) throws {
+        for offset in stride(from: 0, to: new.count, by: 256) {
+            let page = new.subdata(in: offset..<offset + 256)
+            guard page != stored.subdata(in: offset..<offset + 256) else { continue }
+            try writePage(HotspotList.addresses.lowerBound + offset, page)
         }
     }
 
@@ -388,6 +403,14 @@ extension TMD750Connection {
                                  onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws -> [Hotspot] {
         try await Task.detached(priority: .userInitiated) {
             try TMD750Connection(portPath: portPath).addHotspots(hotspots, backup: backup, progress: onProgress)
+        }.value
+    }
+
+    static func asyncUpdateHotspots(portPath: String, from old: HotspotList, to new: HotspotList,
+                                    backup: @escaping @Sendable (Data) throws -> Void,
+                                    onProgress: @escaping @Sendable (CloneProgress) -> Void) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try TMD750Connection(portPath: portPath).updateHotspots(from: old, to: new, backup: backup, progress: onProgress)
         }.value
     }
 

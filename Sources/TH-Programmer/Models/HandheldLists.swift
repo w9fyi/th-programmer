@@ -12,6 +12,7 @@ enum HandheldListError: Error, LocalizedError, Equatable {
     case notValid(String)
     case changedOnRadio
     case notStored
+    case hotspotInUse(String)
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +21,8 @@ enum HandheldListError: Error, LocalizedError, Equatable {
         case .notValid(let need): return need
         case .changedOnRadio:
             return "This list was changed on the radio after it was read here. Nothing was written. Read it again, then make your changes."
+        case .hotspotInUse(let name):
+            return "The TH-D75 uses the hotspot \(name) in DR mode, so only its name can be changed. Choose another repeater or hotspot there on the radio, then write again. Nothing was written."
         case .notStored:
             return "The radio did not keep everything that was written. Read the list again to see what it holds. A backup was saved first."
         }

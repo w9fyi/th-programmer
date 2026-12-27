@@ -548,6 +548,82 @@ final class TMD750Tests: XCTestCase {
         XCTAssertEqual(radio.exits, 1)
     }
 
+    func testHotspotsAreEditedInPlace() throws {
+        let pages = hotspotPages([4: hotspotRecord("a", next: 0), 0: hotspotRecord("b", previous: 4)], first: 4, last: 0)
+        let stored = try HotspotList(pages: pages)
+        func changes(_ list: HotspotList) -> [Int] { (0..<pages.count).filter { pages[$0] != list.pages[$0] } }
+
+        var list = stored
+        var entry = list.hotspots[0].entry
+        XCTAssertEqual(entry, HotspotEntry(name: "a", subName: "home", rpt1: "N0CALL", rpt2: "N0CALL G", frequency: 439_025_000))
+        try list.update(at: 0, to: entry)
+        XCTAssertEqual(list, stored)
+        entry.subName = "work"
+        entry.frequency = 439_050_000
+        try list.update(at: 0, to: entry)
+        let start = 256 + 80
+        XCTAssertEqual(changes(list), [start + 16, start + 18, start + 19, start + 48, start + 49, start + 50], "slot 4 only")
+        XCTAssertEqual(list.hotspots[0].entry, entry)
+        XCTAssertEqual(stored.changed(in: list).map(\.name), ["a"])
+        for bad in [HotspotEntry(name: "", rpt1: "X", frequency: 439_025_000), HotspotEntry(name: "x", rpt1: "", frequency: 439_025_000),
+                    HotspotEntry(name: "x", rpt1: "X", frequency: 1_290_000_000), HotspotEntry(name: "x", rpt1: "X", frequency: 439_001_000)] {
+            XCTAssertThrowsError(try list.update(at: 0, to: bad))
+            XCTAssertThrowsError(try list.add(bad))
+        }
+    }
+
+    func testHotspotsAreAddedMovedAndRemoved() throws {
+        var list = try HotspotList(pages: hotspotPages())
+        for name in ["a", "b", "c"] {
+            try list.add(HotspotEntry(name: name, subName: "home", rpt1: "N0CALL", rpt2: "N0CALL G", frequency: 439_025_000))
+        }
+        XCTAssertEqual(list.hotspots[0].record, hotspotRecord("a", next: 1), "as a TH-D75 stores a new one")
+        try list.move(from: 2, to: 0)
+        XCTAssertEqual(list.hotspots.map(\.name), ["c", "a", "b"])
+        let three = list
+        try list.remove(at: 1)
+        XCTAssertEqual(list.hotspots.map(\.name), ["c", "b"])
+        XCTAssertEqual(three.changed(in: list).map(\.name), ["a"])
+        try list.add(HotspotEntry(name: "d", rpt1: "N0CALL", frequency: 145_670_000))
+        XCTAssertEqual(list.hotspots.map(\.name), ["c", "b", "d"])
+        for _ in 0..<3 { try list.remove(at: 0) }
+        XCTAssertEqual(list.pages, hotspotPages(), "nothing is left behind")
+        for i in 0..<30 { try list.add(HotspotEntry(name: "\(i)", rpt1: "N0CALL", frequency: 145_670_000)) }
+        XCTAssertThrowsError(try list.add(HotspotEntry(name: "x", rpt1: "N0CALL", frequency: 145_670_000))) {
+            XCTAssertEqual($0 as? HandheldListError, .full("hotspot list"))
+        }
+    }
+
+    func testAnEditedListIsWrittenToATMD750() throws {
+        let radio = fakeRadio(hotspots: hotspotPages([0: hotspotRecord("a")], first: 0, last: 0))
+        let stored = try HotspotList(pages: radio.image.subdata(in: HotspotList.addresses))
+        var list = stored
+        try list.add(HotspotEntry(name: "b", rpt1: "N0CALL", frequency: 145_670_000))
+        var saved: Data?
+        let before = radio.image
+        try TMD750Connection(port: radio).updateHotspots(from: stored, to: list, backup: { saved = $0 })
+        XCTAssertEqual(saved, stored.pages)
+        XCTAssertEqual(radio.image.subdata(in: HotspotList.addresses), list.pages)
+        var elsewhere = radio.image
+        elsewhere.replaceSubrange(HotspotList.addresses, with: stored.pages)
+        XCTAssertEqual(elsewhere, before)
+        XCTAssertThrowsError(try TMD750Connection(port: radio).updateHotspots(from: stored, to: list, backup: { _ in XCTFail("no backup") })) {
+            XCTAssertEqual($0 as? HandheldListError, .changedOnRadio)
+        }
+    }
+
+    /// The copy a TH-D75 keeps at 0x0690, and Kenwood's own rule for it.
+    func testAHotspotInUseInDRModeIsRecognized() throws {
+        let hotspot = Hotspot(HotspotEntry(name: "shed", rpt1: "N0CALL", rpt2: "N0CALL G", frequency: 439_025_000))
+        var page = Data(count: 256)
+        XCTAssertFalse(DRModeRecord.uses(hotspot, page: page))
+        page.replaceSubrange(0xC0..<0xC4, with: [0x68, 0xFD, 0x2A, 0x1A])
+        page.replaceSubrange(0xC0 + 23..<0xC0 + 29, with: Data("N0CALL".utf8))
+        page.replaceSubrange(0xC0 + 31..<0xC0 + 39, with: Data("N0CALL G".utf8))
+        XCTAssertTrue(DRModeRecord.uses(hotspot, page: page))
+        XCTAssertFalse(DRModeRecord.uses(Hotspot(HotspotEntry(name: "shed", rpt1: "N0CALL", rpt2: "N0CALL G", frequency: 439_050_000)), page: page))
+    }
+
     func testNewHotspotsFollowTheOnesAlreadyThere() throws {
         let radio = fakeRadio(hotspots: hotspotPages([4: hotspotRecord("a", next: 0), 0: hotspotRecord("b", previous: 4)], first: 4, last: 0))
         let new = try HotspotList(pages: hotspotPages(

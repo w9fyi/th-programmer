@@ -183,6 +183,12 @@ final class HandheldListsTests: XCTestCase {
         XCTAssertEqual(changed.callsigns, callsigns.callsigns)
         XCTAssertNoThrow(try FMStationList(pages: image[FMStationList.addresses]))
 
+        let hotspots = try HotspotList(pages: image[HotspotList.addresses])
+        XCTAssertFalse(hotspots.hotspots.isEmpty)
+        for hotspot in hotspots.hotspots {
+            XCTAssertEqual(Hotspot(hotspot.entry).record.prefix(76), hotspot.record.prefix(76), "a new one is stored as the radio does it")
+        }
+
         // Showing the settings and saving them unchanged changes nothing.
         var same = Data(image.prefix(MEMORY_SIZE))
         RadioSettings(from: same).write(to: &same)
@@ -262,6 +268,21 @@ final class PageWriteTests: XCTestCase {
         XCTAssertThrowsError(try THD75Connection(port: radio).updatePages(at: 0x2A000, from: old, to: new) { _ in throw NoBackup() })
         XCTAssertEqual(radio.written, [])
         XCTAssertEqual(radio.finished, 2)
+    }
+
+    func testAnotherPageCanStopTheWrite() throws {
+        let radio = PageRadio()
+        radio.memory[0x0690] = 7
+        XCTAssertThrowsError(try THD75Connection(port: radio).updatePages(
+            at: 0x2A000, from: old, to: new,
+            checking: (0x0600, { if $0[0x90] == 7 { throw HandheldListError.hotspotInUse("shed") } }),
+            backup: { _ in XCTFail("no backup") })) {
+            XCTAssertEqual($0 as? HandheldListError, .hotspotInUse("shed"))
+        }
+        XCTAssertEqual(radio.written, [])
+        XCTAssertEqual(radio.finished, 1)
+        try THD75Connection(port: radio).updatePages(at: 0x2A000, from: old, to: new, checking: (0x0600, { _ in }), backup: { _ in })
+        XCTAssertEqual(radio.written, [0x2A1, 0x2A3])
     }
 
     func testAWriteThatWasNotKeptIsReported() {
