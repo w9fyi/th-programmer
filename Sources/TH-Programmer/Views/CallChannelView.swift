@@ -52,6 +52,7 @@ struct CallChannelView: View {
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { editTarget = num }
                     .accessibilityHint("Double-tap or press Return to edit")
+                    .accessibilityAction(named: "Edit") { editTarget = num }
                     .onKeyPress(.return) {
                         editTarget = num
                         return .handled

@@ -321,6 +321,7 @@ final class TMD750Connection: @unchecked Sendable {
                                   attempts: port.isBluetooth ? 1 : 3, timeout: port.isBluetooth ? 35 : 1)
 
         let version = try reply(to: "FV", prefix: "FV ")
+        RadioFirmware.note(version, for: "TM-D750")
         guard TMD750.testedFirmware.contains(version) else { throw TMD750Error.untestedFirmware(version) }
     }
 

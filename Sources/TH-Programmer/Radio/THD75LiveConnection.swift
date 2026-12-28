@@ -748,6 +748,7 @@ final class THD75LiveConnection: @unchecked Sendable {
         try port.write(Data("FV\r".utf8))
         if let line = try? readCAT(timeout: 1.0) {
             info.firmwareVersion = THD75LiveConnection.parseFVResponse(line) ?? ""
+            RadioFirmware.note(info.firmwareVersion, for: "TH-D75")
         }
 
         try port.write(Data("CS\r".utf8))
