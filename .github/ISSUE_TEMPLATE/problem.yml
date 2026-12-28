@@ -1,0 +1,61 @@
+name: Report a problem
+description: Something does not work, or VoiceOver cannot use it.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        In the app, choose **Report a Problem** in the Help menu. It fills in most of this form for you.
+
+        This page is public. Leave out passwords and anything else you do not want others to read.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: radio
+    attributes:
+      label: Radio
+      description: TH-D75, TH-D74 or TM-D750, or "none".
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Radio firmware
+      description: If you know it, such as 1.03.
+  - type: input
+    id: connection
+    attributes:
+      label: Connection
+      description: USB cable, Bluetooth, or not connected.
+  - type: input
+    id: app-version
+    attributes:
+      label: TH-Programmer version
+      description: Choose About TH-Programmer in the app's own menu, such as 0.3.0.
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: macOS version and Mac type
+      description: Such as macOS 26.2 on Apple silicon.
+  - type: dropdown
+    id: access
+    attributes:
+      label: Do you use VoiceOver or another assistive technology?
+      description: Optional. It helps to find the cause.
+      options:
+        - VoiceOver
+        - Another one, named in the description
+        - "No"
+  - type: textarea
+    id: details
+    attributes:
+      label: Details from the app
+      description: Report a Problem copies these for you. Paste them here.
+      render: text

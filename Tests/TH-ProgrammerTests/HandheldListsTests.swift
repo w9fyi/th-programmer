@@ -2,7 +2,6 @@
 
 import AppKit
 import SwiftUI
-import Vision
 import XCTest
 @testable import TH_Programmer
 
@@ -116,10 +115,14 @@ final class HandheldListsTests: XCTestCase {
         var pages = repeaterPages()
         for start in [256 + 80, 0] { pages[start + 71] = 0x32; pages[start + 72] = 0x99; pages[start + 67] = 1; pages[start + 66] = 0x20 }
         pages[72] = 0x9A   // the second is in another group
-        for slot in 0..<1500 where slot != 0 && slot != 4 {   // free, as the radio leaves them
+        // A free place, as the radio leaves it.
+        var free = Data(repeating: 0xFF, count: 80)
+        for zeros in [0..<48, 56..<64, 74..<75] { free.replaceSubrange(zeros, with: Data(count: zeros.count)) }
+        free[64] = 0xFB
+        free[75] = 0xF0
+        for slot in 0..<1500 where slot != 0 && slot != 4 {
             let start = slot / 3 * 256 + slot % 3 * 80
-            pages.replaceSubrange(start..<start + 80, with: Data(count: 48) + Data(repeating: 0xFF, count: 8) + Data(count: 8)
-                + [0xFB] + Data(repeating: 0xFF, count: 9) + [0x00, 0xF0] + Data(repeating: 0xFF, count: 4))
+            pages.replaceSubrange(start..<start + 80, with: free)
         }
         var list = try RepeaterList(pages: pages)
         XCTAssertEqual(list.places.map(\.group), [0x99, 0x9A])
@@ -374,12 +377,6 @@ final class PageWriteTests: XCTestCase {
 
 // MARK: - Screens
 
-private final class Found: @unchecked Sendable {
-    private let lock = NSLock()
-    private(set) var texts: [String] = []
-    func add(_ new: [String]) { lock.withLock { texts += new } }
-}
-
 @MainActor
 final class RadioSettingsScreenTests: XCTestCase {
     private struct Screen: View {
@@ -389,8 +386,8 @@ final class RadioSettingsScreenTests: XCTestCase {
         var body: some View { RadioSettingsForm(settings: $settings).onAppear { settings = downloaded } }
     }
 
-    /// Reads the text on the form as it is drawn. Two loops in one section once
-    /// drew the offset rows twice and the FM Narrow rows not at all.
+    /// Reads the form as VoiceOver does. Two loops in one section once drew the
+    /// offset rows twice and the FM Narrow rows not at all.
     func testEveryRowIsDrawnOnce() throws {
         var image = Data(count: MEMORY_SIZE)
         var settings = RadioSettings(from: image)
@@ -400,6 +397,7 @@ final class RadioSettingsScreenTests: XCTestCase {
         settings.offsets = Array(repeating: SettingEntry.offset.bytes(from: "7.6")!, count: VFOBand.offsets.count)
         for i in 0..<5 { settings.positions[i].position = SettingEntry.position.bytes(from: "40.6892, -74.0445")! }
         settings.write(to: &image)
+        ScreenAudit.turnOnAccessibility()
         let host = NSHostingView(rootView: Screen(downloaded: RadioSettings(from: image)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 8000), styleMask: [], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -407,34 +405,16 @@ final class RadioSettingsScreenTests: XCTestCase {
         host.frame = NSRect(x: 0, y: 0, width: 700, height: 8000)
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(1))
-
-        // In strips, because small text in a very tall picture is not found.
-        // They overlap, and each counts only the text in its own part.
-        let whole = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: whole)
-        let picture = try XCTUnwrap(whole.cgImage)
-        let strip = 1400, margin = 100
-        let found = Found()
-        DispatchQueue.concurrentPerform(iterations: (picture.height + strip - 1) / strip) { index in
-            let own = index * strip..<(index + 1) * strip
-            let top = max(own.lowerBound - margin, 0), bottom = min(own.upperBound + margin, picture.height)
-            guard let part = picture.cropping(to: CGRect(x: 0, y: top, width: picture.width, height: bottom - top)) else { return }
-            let request = VNRecognizeTextRequest()
-            request.usesLanguageCorrection = false
-            try? VNImageRequestHandler(cgImage: part).perform([request])
-            found.add((request.results ?? []).filter { own.contains(top + Int((1 - $0.boundingBox.midY) * CGFloat(bottom - top))) }
-                .compactMap { $0.topCandidates(1).first?.string })
-        }
-        let seen = found.texts
-        let plain = { (text: String) in text.lowercased().filter { $0.isLetter || $0.isNumber } }
-        let rows = seen.map(plain)
+        let items = ScreenAudit.items(in: window)
+        // Each row has its title as text, and then the control.
+        let titles = items.filter { $0.role == "AXStaticText" }.map { $0.name.isEmpty ? $0.value : $0.name }
         let wanted = VFOBand.limits.map { "Tuning Range, \($0.name)" } + VFOBand.offsets.map { "Offset, \($0.name)" }
             + VFOBand.narrow.map { "FM Narrow, \($0.name)" }
             + (1...5).flatMap { ["Position \($0) Name", "Position \($0)", "Position \($0) Altitude"] }
             + RadioSettings.equalizerBands.map { "RX \($0)" } + RadioSettings.equalizerBands.prefix(4).map { "TX \($0)" }
-        for row in wanted { XCTAssertEqual(rows.filter { $0 == plain(row) }.count, 1, "\(row) in \(seen)") }
-        XCTAssertEqual(seen.filter { $0 == "7.60" }.count, VFOBand.offsets.count, "the downloaded offsets are shown")
-        XCTAssertEqual(seen.filter { $0.contains("40.689200") }.count, 5, "the downloaded positions are shown")
-        for i in 0..<10 { XCTAssertEqual(rows.filter { $0 == "channel\(i)code" }.count, 2, "DTMF and EchoLink channel \(i)") }
+        for row in wanted { XCTAssertEqual(titles.filter { $0 == row }.count, 1, "\(row) in \(titles)") }
+        for i in 0..<10 { XCTAssertEqual(titles.filter { $0 == "Channel \(i) Code" }.count, 2, "DTMF and EchoLink channel \(i)") }
+        XCTAssertEqual(items.filter { $0.value == "7.60" }.count, VFOBand.offsets.count, "the downloaded offsets are shown")
+        XCTAssertEqual(items.filter { $0.value.contains("40.689200") }.count, 5, "the downloaded positions are shown")
     }
 }

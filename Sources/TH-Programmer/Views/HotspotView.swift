@@ -9,7 +9,7 @@ struct HotspotView: View {
     @State private var removing: Int?
     @State private var confirmingRead = false
 
-    fileprivate struct Editing: Identifiable {
+    struct Editing: Identifiable {
         /// The place in the list, or nil for a new hotspot.
         let index: Int?
         let entry: HotspotEntry
@@ -110,7 +110,7 @@ struct HotspotView: View {
     }
 }
 
-private struct HotspotSheet: View {
+struct HotspotSheet: View {
     @EnvironmentObject var store: RadioStore
     let index: Int?
     @State private var entry: HotspotEntry

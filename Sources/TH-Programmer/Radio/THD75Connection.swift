@@ -148,6 +148,9 @@ final class THD75Connection: @unchecked Sendable {
             THD75Log.log("TX \(cmd)", tx)
             let rx = (try? port.readAvailable(maxCount: 32, timeout: 1.0)) ?? Data()
             THD75Log.log("RX \(cmd)", rx)
+            if cmd == "FV", let answer = String(data: rx, encoding: .ascii), answer.hasPrefix("FV ") {
+                RadioFirmware.note(String(answer.dropFirst(3)), for: "TH-D75")
+            }
         }
 
         // Drain any trailing GPS or command bytes before entering clone mode.

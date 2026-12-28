@@ -1,0 +1,33 @@
+name: Suggest an idea
+description: Something new, or a better way to do something.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to be able to do?
+      description: Describe the task, not only the control you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?
+  - type: dropdown
+    id: radio
+    attributes:
+      label: Which radios is it for?
+      multiple: true
+      options:
+        - TH-D75
+        - TH-D74
+        - TM-D750
+        - All of them, or none
+  - type: dropdown
+    id: help
+    attributes:
+      label: Could you help test it?
+      options:
+        - "Yes, with a radio"
+        - "Yes, without a radio"
+        - "No"

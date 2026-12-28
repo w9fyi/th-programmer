@@ -33,7 +33,7 @@ struct AppSettingsView: View {
 
 // MARK: - Radio tab wrapper (manages its own state, save button at bottom)
 
-private struct RadioSettingsTabContent: View {
+struct RadioSettingsTabContent: View {
     @EnvironmentObject var store: RadioStore
     @State private var settings: RadioSettings = RadioSettings(from: Data())
     @State private var original: RadioSettings = RadioSettings(from: Data())

@@ -55,8 +55,12 @@ final class BluetoothManager: NSObject, ObservableObject {
     /// Whether a paired TM-D750 is listed too.
     private let includesTMD750: Bool
 
-    init(includesTMD750: Bool = false) {
+    /// False in tests of the screens. macOS stops a test that asks for Bluetooth.
+    private let usesBluetooth: Bool
+
+    init(includesTMD750: Bool = false, usesBluetooth: Bool = true) {
         self.includesTMD750 = includesTMD750
+        self.usesBluetooth = usesBluetooth
         super.init()
     }
 
@@ -73,6 +77,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     /// Falls back to checking /dev/ for existing BT serial ports if IOBluetooth
     /// returns nothing (common when TCC permission is invalidated by ad-hoc re-signing).
     func refreshPaired() {
+        guard usesBluetooth else { return }
         let allPaired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
 
         let supported = allPaired.filter { isListed($0) }

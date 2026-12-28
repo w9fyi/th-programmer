@@ -17,20 +17,10 @@ final class AMBEDiagnosticsTests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// Find the Announcements resource directory by walking up from the
-    /// test binary location.
+    /// The announcement files in the project's Resources directory.
     private func locateAnnouncementsDir() -> URL? {
-        let candidates = [
-            // Development: project root
-            "/Users/justinmann/Desktop/devprojects/th-programmer/Resources/Announcements",
-            // CI or installed: Bundle resource (unlikely for SPM tests)
-        ]
-        for path in candidates {
-            if FileManager.default.fileExists(atPath: path + "/en_US.ambe") {
-                return URL(fileURLWithPath: path)
-            }
-        }
-        return nil
+        let directory = URL(filePath: #filePath).appending(path: "../../../Resources/Announcements").standardized
+        return FileManager.default.fileExists(atPath: directory.appending(path: "en_US.ambe").path) ? directory : nil
     }
 
     /// Load the raw AMBE data (stripped of the 4-byte "AMBE" header).

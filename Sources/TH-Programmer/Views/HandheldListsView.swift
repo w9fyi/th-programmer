@@ -121,7 +121,7 @@ struct EditSheet<Fields: View>: View {
 
 // MARK: - Repeaters
 
-private struct RepeaterListView: View {
+struct RepeaterListView: View {
     @EnvironmentObject var store: RadioStore
     @State private var search = ""
     @State private var selection: Int?
@@ -185,7 +185,7 @@ private struct RepeaterListView: View {
     }
 }
 
-private struct RepeaterSheet: View {
+struct RepeaterSheet: View {
     @EnvironmentObject var store: RadioStore
     @State var repeater: ListedRepeater
     @State private var frequency: String
@@ -256,7 +256,7 @@ private struct RepeaterSheet: View {
 
 // MARK: - Callsigns
 
-private struct CallsignListView: View {
+struct CallsignListView: View {
     @EnvironmentObject var store: RadioStore
     @State private var search = ""
     @State private var selection: Int?
@@ -312,7 +312,7 @@ private struct CallsignListView: View {
     }
 }
 
-private struct CallsignSheet: View {
+struct CallsignSheet: View {
     @EnvironmentObject var store: RadioStore
     @State var entry: ListedCallsign
     private var isNew: Bool { entry.slot < 0 }
@@ -334,7 +334,7 @@ private struct CallsignSheet: View {
 
 // MARK: - FM stations
 
-private struct FMStationsView: View {
+struct FMStationsView: View {
     @EnvironmentObject var store: RadioStore
     @State private var selection: Int?
     @State private var editing: FMStation?
@@ -365,7 +365,7 @@ private struct FMStationsView: View {
     }
 }
 
-private struct FMStationSheet: View {
+struct FMStationSheet: View {
     @EnvironmentObject var store: RadioStore
     @State var station: FMStation
     @State private var frequency: String

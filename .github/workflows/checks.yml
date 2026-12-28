@@ -1,0 +1,84 @@
+name: Checks
+
+# pull_request, never pull_request_target: code from other people runs here
+# with a read-only token and no secrets.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  accessibility:
+    name: Accessibility check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: for test in scripts/test_*.py; do python3 "$test"; done
+      - run: python3 scripts/check_accessibility.py
+
+  safety:
+    name: Binaries and new connections
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 scripts/check_changes.py "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  build:
+    name: Build and test
+    # Xcode 26.3, the newest on macos-15, can't compile the app.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift build
+      # The tests left out need a paired radio, and macOS may stop a test that
+      # asks for Bluetooth.
+      - run: swift test --skip 'LiveTests|LiveBluetoothTests'
+        env:
+          # ScreenAuditTests opens every screen and writes down what VoiceOver
+          # is given. It fails if a control has no name.
+          SCREEN_OUTLINES: ${{ runner.temp }}/screens-new
+      - name: Read the screens of the version before
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          SCREEN_OUTLINES: ${{ runner.temp }}/screens-old
+        run: |
+          git fetch --depth 1 origin "$BASE_REF"
+          git worktree add "$RUNNER_TEMP/before" FETCH_HEAD
+          if [ -f "$RUNNER_TEMP/before/Tests/TH-ProgrammerTests/ScreenAuditTests.swift" ]; then
+            swift test --package-path "$RUNNER_TEMP/before" --filter ScreenAuditTests
+          fi
+      - name: Compare what VoiceOver reads
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/compare_screens.py "$RUNNER_TEMP/screens-old" "$RUNNER_TEMP/screens-new"
+
+  # GitHub often gives us one Mac at a time, and stops a job that waits 15
+  # minutes for one. So the scan starts after the tests.
+  scan:
+    name: Security scan
+    needs: build
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml

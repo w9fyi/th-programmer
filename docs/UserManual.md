@@ -700,6 +700,19 @@ For reflector shortcuts, see Reflector Keyboard Shortcuts.
 
 ## Troubleshooting
 
+### Reporting a problem
+
+1. In the Help menu, choose Report a Problem.
+2. Say what you did and what went wrong.
+3. Read what the app collected: the radio, its firmware, how it is connected, your app and macOS versions, recent messages, the end of the app's log, and the place of a recent crash. You can delete anything in the messages and log.
+4. Press Open GitHub Form. A form opens in your browser with everything filled in. It is sent only when you submit it there.
+
+The app takes out callsigns, network and Bluetooth addresses, positions, and data read from the radio. It does not send your memories or settings. Check the text yourself too, because reports on GitHub are public. If the radio has not told the app its firmware version, type it into the form.
+
+GitHub needs a free account. If you do not have one, press Copy Report and send the text another way.
+
+If you use an older version of the app, open the [problem form](https://github.com/w9fyi/th-programmer/issues/new/choose) in your browser.
+
 ### Radio not detected
 
 - Ensure the USB-C cable is a data cable (not charge-only).
