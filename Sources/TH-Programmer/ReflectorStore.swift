@@ -456,6 +456,12 @@ final class ReflectorStore: ObservableObject {
             Task { @MainActor in self?.addHeardStation(callsign: callsign) }
         }
 
+        let decoder = slowDataDecoder
+        bridge.onNetworkFrame = { [weak self] frame in
+            guard let decoded = decoder.feed(frame) else { return }
+            Task { @MainActor in self?.received(decoded) }
+        }
+
         bridge.onError = { [weak self] message in
             DiagnosticLog.write("Bridge: \(message)")
             Task { @MainActor in self?.log("[radio] \(message)") }
@@ -891,22 +897,10 @@ final class ReflectorStore: ObservableObject {
                     guard let samples = self.codec.decode(ambeBytes: frame.ambeData) else { return }
                     self.audioEngine.enqueueForPlayback(samples)
 
-                    // Decode slow data
-                    let decoded = self.slowDataDecoder.feed(
-                        slowData: frame.slowData,
-                        frameCounter: frame.frameCounter & 0x1F  // mask off end-of-stream bit
-                    )
-
+                    let decoded = self.slowDataDecoder.feed(frame)
                     Task { @MainActor in
                         self.rxLevel = self.audioEngine.rxLevel
-                        if let decoded {
-                            if !decoded.textMessage.isEmpty {
-                                self.rxSlowDataText = decoded.textMessage
-                            }
-                            if !decoded.gpsPosition.isEmpty {
-                                self.rxGPSPosition = decoded.gpsPosition
-                            }
-                        }
+                        if let decoded { self.received(decoded) }
                     }
                 }
             }
@@ -978,8 +972,7 @@ final class ReflectorStore: ObservableObject {
         lastHeaderTime = Date()
         if repeated { return }
 
-        // New transmission — reset slow data decoder
-        slowDataDecoder.reset()
+        // New transmission
         rxSlowDataText = ""
         rxGPSPosition = ""
 
@@ -990,6 +983,15 @@ final class ReflectorStore: ObservableObject {
         }
 
         say("\(trimmed) transmitting")
+    }
+
+    /// Text or a position from the station that is transmitting now.
+    private func received(_ data: SlowDataDecoder.DecodedData) {
+        if !data.textMessage.isEmpty {
+            rxSlowDataText = data.textMessage
+            if !heardStations.isEmpty { heardStations[0].message = data.textMessage }
+        }
+        if !data.gpsPosition.isEmpty { rxGPSPosition = data.gpsPosition }
     }
 
     // MARK: - Accessibility

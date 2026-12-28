@@ -1,4 +1,4 @@
-// SlowDataDecoderTests.swift — Tests for D-STAR slow data decoding
+// SlowDataDecoderTests.swift — Tests for the text sent along with D-STAR voice
 
 import XCTest
 @testable import TH_Programmer
@@ -6,158 +6,97 @@ import XCTest
 final class SlowDataDecoderTests: XCTestCase {
     nonisolated deinit {}
 
-    private var decoder: SlowDataDecoder!
-
-    override func setUp() {
-        super.setUp()
-        decoder = SlowDataDecoder()
+    /// Frames as they are on the air: a sync frame, then scrambled blocks of
+    /// six bytes in pairs of frames.
+    private func frames(_ blocks: [[UInt8]], stream: UInt16 = 1) -> [DVFrame] {
+        var result: [DVFrame] = []
+        for start in stride(from: 0, to: blocks.count, by: 10) {
+            result.append(DVFrame(streamID: stream, frameCounter: 0, ambeData: Data(count: 9), slowData: G2Protocol.syncSlowData))
+            for (index, block) in blocks[start..<min(start + 10, blocks.count)].enumerated() {
+                let bytes = block + [UInt8](repeating: 0x66, count: 6 - block.count)
+                for half in 0..<2 {
+                    let part = zip(bytes[half * 3..<half * 3 + 3], [0x70, 0x4F, 0x93] as [UInt8]).map { $0 ^ $1 }
+                    result.append(DVFrame(streamID: stream, frameCounter: UInt8(index * 2 + half + 1), ambeData: Data(count: 9), slowData: Data(part)))
+                }
+            }
+        }
+        return result
     }
 
-    override func tearDown() {
-        decoder = nil
-        super.tearDown()
+    private func message(_ text: String) -> [[UInt8]] {
+        let bytes = Array(text.padding(toLength: 20, withPad: " ", startingAt: 0).utf8)
+        return (0..<4).map { [0x40 + UInt8($0)] + bytes[$0 * 5..<$0 * 5 + 5] }
     }
 
-    // MARK: - Basic Operation
-
-    func testFeed_returnsNilBeforeSuperframeComplete() {
-        let slowData = Data([0x16, 0x29, 0xF5])  // filler
-        for i in 0..<20 {
-            let result = decoder.feed(slowData: slowData, frameCounter: UInt8(i))
-            XCTAssertNil(result, "Should not decode until frame 21")
+    private func gps(_ text: String) -> [[UInt8]] {
+        let bytes = Array(text.utf8)
+        return stride(from: 0, to: bytes.count, by: 5).map { start in
+            let part = bytes[start..<min(start + 5, bytes.count)]
+            return [0x30 + UInt8(part.count)] + part
         }
     }
 
-    func testFeed_returnsDecodedDataAtSuperframeBoundary() {
-        let slowData = Data([0x16, 0x29, 0xF5])  // filler
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            result = decoder.feed(slowData: slowData, frameCounter: UInt8(i))
-        }
-        XCTAssertNotNil(result, "Should decode at frame 21")
+    func testAMessageIsReportedOnceAndWhole() {
+        let decoder = SlowDataDecoder()
+        let all = frames(message("Coffee in the shack") + message("Coffee in the shack"))
+        XCTAssertEqual(all.compactMap(decoder.feed).map(\.textMessage), ["Coffee in the shack"])
     }
 
-    func testReset_clearsState() {
-        let slowData = Data([0x16, 0x29, 0xF5])
-        // Feed 10 frames
-        for i in 0..<10 {
-            _ = decoder.feed(slowData: slowData, frameCounter: UInt8(i))
-        }
-        decoder.reset()
-        // After reset, feeding 21 frames from 0 should produce a result
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            result = decoder.feed(slowData: slowData, frameCounter: UInt8(i))
-        }
-        XCTAssertNotNil(result)
+    func testAMessageAcrossSuperframesAndOtherData() {
+        let header: [[UInt8]] = Array(repeating: [0x55, 0x40, 0x41, 0x42, 0x43, 0x31], count: 8)
+        let parts = message("TH-D75 portable")
+        let decoder = SlowDataDecoder()
+        XCTAssertEqual(frames(header + parts[0...1] + header + parts[2...3]).compactMap(decoder.feed).map(\.textMessage), ["TH-D75 portable"])
     }
 
-    func testFrameCounter0_resetsAccumulation() {
-        let slowData = Data([0x16, 0x29, 0xF5])
-        // Feed 15 frames
-        for i in 0..<15 {
-            _ = decoder.feed(slowData: slowData, frameCounter: UInt8(i))
-        }
-        // Start new superframe at counter 0 — resets
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            result = decoder.feed(slowData: slowData, frameCounter: UInt8(i))
-        }
-        XCTAssertNotNil(result)
+    func testAnIncompleteMessageIsNotReported() {
+        let decoder = SlowDataDecoder()
+        XCTAssertEqual(frames(Array(message("Half of this")[0...2])).compactMap(decoder.feed), [])
     }
 
-    // MARK: - Text Message Decoding
-
-    func testDecode_textMessage() {
-        // Build a superframe with a text message block in the first 6 bytes
-        // Type 0x40 + "HELLO" (5 ASCII bytes)
-        var allSlowData = Data()
-        allSlowData.append(contentsOf: [0x40, 0x48, 0x45, 0x4C, 0x4C, 0x4F])  // "HELLO"
-        // Fill remaining frames with filler
-        let fillerPerFrame = Data([0x16, 0x29, 0xF5])
-        let totalBytes = 21 * 3  // 63 bytes
-        while allSlowData.count < totalBytes {
-            allSlowData.append(contentsOf: fillerPerFrame)
-        }
-
-        // Feed as 3-byte chunks
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            let start = i * 3
-            let chunk = allSlowData[start..<start + 3]
-            result = decoder.feed(slowData: Data(chunk), frameCounter: UInt8(i))
-        }
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result?.textMessage, "HELLO")
+    func testANewTransmissionStartsAgain() {
+        let decoder = SlowDataDecoder()
+        _ = frames(Array(message("First station here")[0...1])).compactMap(decoder.feed)
+        XCTAssertEqual(frames(Array(message("Other text entirely")[2...3]), stream: 2).compactMap(decoder.feed), [])
+        XCTAssertEqual(frames(message("Third"), stream: 3).compactMap(decoder.feed).map(\.textMessage), ["Third"])
     }
 
-    func testDecode_multiBlockTextMessage() {
-        // Two text blocks: 0x40 + "HELLO" then 0x41 + " WRLD"
-        var allSlowData = Data()
-        allSlowData.append(contentsOf: [0x40, 0x48, 0x45, 0x4C, 0x4C, 0x4F])  // "HELLO"
-        allSlowData.append(contentsOf: [0x41, 0x20, 0x57, 0x52, 0x4C, 0x44])  // " WRLD"
-        let fillerPerFrame = Data([0x16, 0x29, 0xF5])
-        let totalBytes = 21 * 3
-        while allSlowData.count < totalBytes {
-            allSlowData.append(contentsOf: fillerPerFrame)
-        }
-
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            let start = i * 3
-            let chunk = allSlowData[start..<start + 3]
-            result = decoder.feed(slowData: Data(chunk), frameCounter: UInt8(i))
-        }
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result?.textMessage, "HELLO WRLD")
+    func testALostFrameDoesNotMixBlocks() {
+        let decoder = SlowDataDecoder()
+        var all = frames(message("Lost and found") + message("Lost and found"))
+        all.remove(at: 2)
+        XCTAssertEqual(all.compactMap(decoder.feed).map(\.textMessage), ["Lost and found"])
     }
 
-    // MARK: - GPS Decoding
-
-    func testDecode_gpsPosition() {
-        // GPS block: 0x30 + "12345"
-        var allSlowData = Data()
-        allSlowData.append(contentsOf: [0x30, 0x31, 0x32, 0x33, 0x34, 0x35])  // "12345"
-        let fillerPerFrame = Data([0x16, 0x29, 0xF5])
-        let totalBytes = 21 * 3
-        while allSlowData.count < totalBytes {
-            allSlowData.append(contentsOf: fillerPerFrame)
-        }
-
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            let start = i * 3
-            let chunk = allSlowData[start..<start + 3]
-            result = decoder.feed(slowData: Data(chunk), frameCounter: UInt8(i))
-        }
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result?.gpsPosition, "12345")
+    func testGPSLines() {
+        let decoder = SlowDataDecoder()
+        let line = "$$CRC1234,N0CALL>API51,DSTAR*:!3000.00N/09700.00W>"
+        XCTAssertEqual(frames(gps(line + "\r\nmore")).compactMap(decoder.feed).map(\.gpsPosition), [line])
     }
 
-    // MARK: - Filler Only
-
-    func testDecode_fillerOnly_emptyResult() {
-        let filler = Data([0x16, 0x29, 0xF5])
-        var result: SlowDataDecoder.DecodedData?
-        for i in 0..<21 {
-            result = decoder.feed(slowData: filler, frameCounter: UInt8(i))
+    func testFillerHoldsNothing() {
+        let decoder = SlowDataDecoder()
+        for counter in 0..<21 {
+            XCTAssertNil(decoder.feed(DVFrame(streamID: 1, frameCounter: UInt8(counter), ambeData: Data(count: 9), slowData: DExtraProtocol.fillerSlowData)))
         }
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result?.textMessage, "")
-        XCTAssertEqual(result?.gpsPosition, "")
     }
 
-    // MARK: - DecodedData Equatable
+    func testVoiceOverReadsTheMessage() {
+        var station = HeardStation(callsign: "N0CALL", timestamp: Date())
+        XCTAssertEqual(station.spoken, "N0CALL at \(station.timeString)")
+        station.message = "Coffee"
+        XCTAssertEqual(station.spoken, "N0CALL at \(station.timeString), message: Coffee")
+    }
 
-    func testDecodedData_equatable() {
-        let a = SlowDataDecoder.DecodedData(textMessage: "Hi", gpsPosition: "")
-        let b = SlowDataDecoder.DecodedData(textMessage: "Hi", gpsPosition: "")
-        let c = SlowDataDecoder.DecodedData(textMessage: "Bye", gpsPosition: "")
-        XCTAssertEqual(a, b)
-        XCTAssertNotEqual(a, c)
+    /// Frames a real radio sent, one a line: the counter, then the three bytes.
+    func testRealFrames() throws {
+        guard let path = ProcessInfo.processInfo.environment["REAL_FRAMES"] else { throw XCTSkip("Set REAL_FRAMES to a file") }
+        let decoder = SlowDataDecoder()
+        for line in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n") {
+            let numbers = line.split(separator: " ").compactMap { UInt16($0, radix: 16) }
+            if let found = decoder.feed(DVFrame(streamID: numbers[0], frameCounter: UInt8(numbers[1]), ambeData: Data(count: 9), slowData: Data(numbers[2...4].map { UInt8($0) }))) {
+                print("REAL", found)
+            }
+        }
     }
 }

@@ -432,7 +432,7 @@ struct ReflectorView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(station.callsign) at \(station.timeString)")
+                        .accessibilityLabel(station.spoken)
                     }
                 }
             }

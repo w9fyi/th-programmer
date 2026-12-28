@@ -66,11 +66,17 @@ enum G2Protocol {
     }
 }
 
-/// Reads the 20-character text message carried in slow data.
+/// Reads the 20-character text message and the GPS text carried in slow data.
 struct G2TextReader {
     private static let scramble: [UInt8] = [0x70, 0x4F, 0x93]
     private var firstHalf: [UInt8]?
     private var parts: [Int: String] = [:]
+    private var gpsLine: [UInt8] = []
+
+    /// All four parts of the message have arrived.
+    var isComplete: Bool { parts.count == 4 }
+    /// The last whole line of GPS text.
+    private(set) var gps = ""
 
     var text: String { (0..<4).compactMap { parts[$0] }.joined().trimmingCharacters(in: .whitespaces) }
 
@@ -88,6 +94,18 @@ struct G2TextReader {
         guard let first = firstHalf else { return }
         firstHalf = nil
         let block = first + bytes
+        // GPS text comes in lines, up to five characters in a block.
+        if (0x31...0x35).contains(block[0]) {
+            for byte in block[1...Int(block[0] & 0x0F)] {
+                if byte == 0x0D || byte == 0x0A {
+                    if !gpsLine.isEmpty { gps = String(decoding: gpsLine, as: UTF8.self) }
+                    gpsLine = []
+                } else if (0x20..<0x7F).contains(byte), gpsLine.count < 200 {
+                    gpsLine.append(byte)
+                }
+            }
+            return
+        }
         guard (0x40...0x43).contains(block[0]) else { return }
         parts[Int(block[0] & 0x03)] = String(decoding: block[1...].map { (0x20..<0x7F).contains($0) ? $0 : 0x20 }, as: UTF8.self)
     }
