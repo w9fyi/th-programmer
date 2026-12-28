@@ -160,8 +160,9 @@ struct ChannelEditView: View {
                 .accessibilityLabel("Tuning step")
             }
 
-            // Narrow (the TM-D750 uses the NFM mode for this instead)
-            if model == .handheld {
+            // Narrow (the TM-D750 uses the NFM mode for this instead, and the
+            // weather channels are preset)
+            if model == .handheld, !channel.isWX {
                 Toggle("Narrow", isOn: $channel.narrow)
                     .accessibilityLabel("Narrow bandwidth")
             }
