@@ -42,11 +42,9 @@ jobs:
 
   build:
     name: Build and test
-    # An older macOS than most of us develop on, to find what fails there.
-    runs-on: macos-15
+    # Xcode 26.3, the newest on macos-15, can't compile the app.
+    runs-on: macos-26
     timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,3 +71,14 @@ jobs:
       - name: Compare what VoiceOver reads
         if: github.event_name == 'pull_request'
         run: python3 scripts/compare_screens.py "$RUNNER_TEMP/screens-old" "$RUNNER_TEMP/screens-new"
+
+  # GitHub often gives us one Mac at a time, and stops a job that waits 15
+  # minutes for one. So the scan starts after the tests.
+  scan:
+    name: Security scan
+    needs: build
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml

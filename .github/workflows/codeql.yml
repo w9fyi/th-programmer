@@ -1,9 +1,8 @@
 name: Security scan
 
+# checks.yml calls this once the tests are done.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   schedule:
     - cron: "17 9 * * 1"
 
