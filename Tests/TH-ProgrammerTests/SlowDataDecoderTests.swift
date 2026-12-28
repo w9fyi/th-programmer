@@ -15,8 +15,11 @@ final class SlowDataDecoderTests: XCTestCase {
             for (index, block) in blocks[start..<min(start + 10, blocks.count)].enumerated() {
                 let bytes = block + [UInt8](repeating: 0x66, count: 6 - block.count)
                 for half in 0..<2 {
-                    let part = zip(bytes[half * 3..<half * 3 + 3], [0x70, 0x4F, 0x93] as [UInt8]).map { $0 ^ $1 }
-                    result.append(DVFrame(streamID: stream, frameCounter: UInt8(index * 2 + half + 1), ambeData: Data(count: 9), slowData: Data(part)))
+                    let scramble: [UInt8] = [0x70, 0x4F, 0x93]
+                    let plain: ArraySlice<UInt8> = bytes[(half * 3)..<(half * 3 + 3)]
+                    let part: [UInt8] = zip(plain, scramble).map { (byte: UInt8, mask: UInt8) -> UInt8 in byte ^ mask }
+                    let counter = UInt8(index * 2 + half + 1)
+                    result.append(DVFrame(streamID: stream, frameCounter: counter, ambeData: Data(count: 9), slowData: Data(part)))
                 }
             }
         }
