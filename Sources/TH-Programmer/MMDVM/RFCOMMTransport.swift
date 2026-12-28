@@ -39,7 +39,7 @@ final class RFCOMMTransport: MMDVMTransport, @unchecked Sendable {
 
         do {
             try link.lease(owner: owner)
-            try link.connect()
+            try link.connect(keepTrying: false)
         } catch {
             link.endLease(owner: owner)
             let message = error.localizedDescription

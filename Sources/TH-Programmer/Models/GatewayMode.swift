@@ -4,17 +4,17 @@ import Foundation
 
 /// Operating mode for the D-STAR reflector gateway.
 enum GatewayMode: String, CaseIterable, Identifiable, Sendable {
-    case software = "Software Codec"
-    case mmdvmTerminal = "MMDVM Terminal"
+    case software = "Mac Audio"
+    case terminalMode = "Terminal Mode"
 
     var id: String { rawValue }
 
     var description: String {
         switch self {
         case .software:
-            return "Mac handles AMBE codec and audio. No radio needed."
-        case .mmdvmTerminal:
-            return "TH-D75 in terminal mode (Menu 650). Radio handles codec and audio."
+            return "Talk and listen on the Mac. No radio needed."
+        case .terminalMode:
+            return "Talk and listen on a radio that is in Terminal Mode."
         }
     }
 }

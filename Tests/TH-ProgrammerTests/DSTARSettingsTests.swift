@@ -41,13 +41,14 @@ final class DSTARSettingsTests: XCTestCase {
     }
 
     func testDigitalSquelchOptions() {
-        // Off / Callsign Squelch / Code Squelch
+        // Off / Code Squelch / Callsign Squelch
         XCTAssertEqual(DSTARSettings.digitalSquelchOptions.count, 3)
     }
 
     func testDigitalCodeOptions() {
-        // Off / 1 / 2 / 3 / 4 / 5
-        XCTAssertEqual(DSTARSettings.digitalCodeOptions.count, 6)
+        // 00 to 99
+        XCTAssertEqual(DSTARSettings.digitalCodeOptions.count, 100)
+        XCTAssertEqual(DSTARSettings.digitalCodeOptions[7], "07")
     }
 
     // MARK: - Equatable

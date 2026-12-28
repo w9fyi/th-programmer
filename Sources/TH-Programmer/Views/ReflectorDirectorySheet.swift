@@ -141,12 +141,11 @@ struct ReflectorDirectorySheet: View {
             ForEach(reflector.modules) { mod in
                 Button(String(mod.letter)) {
                     let target = ReflectorTarget(type: reflector.type, number: reflector.number, module: mod.letter)
-                    reflectorStore.connect(to: target)
+                    reflectorStore.link(to: target)
                     dismiss()
                 }
                 .buttonStyle(.bordered)
                 .font(.caption.monospaced())
-                .disabled(reflectorStore.connectionState != .disconnected)
                 .accessibilityLabel("Module \(String(mod.letter))")
                 .accessibilityHint("Connect to \(reflector.id) module \(String(mod.letter))")
             }

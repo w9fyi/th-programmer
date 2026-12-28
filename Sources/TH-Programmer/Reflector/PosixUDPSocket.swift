@@ -21,6 +21,9 @@ final class PosixUDPSocket: @unchecked Sendable {
     /// Called on error.
     var onError: ((String) -> Void)?
 
+    /// Ignore packets from any address but the remote host. Set before receiving.
+    var onlyFromRemote = false
+
     init(queue: DispatchQueue) {
         self.queue = queue
     }
@@ -48,11 +51,8 @@ final class PosixUDPSocket: @unchecked Sendable {
             return false
         }
 
-        // Allow address reuse (needed when binding to a fixed port)
-        var reuse: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
-
-        // Bind to local port if specified
+        // Bind to local port if specified. Without SO_REUSEADDR, so that a port another
+        // program is using fails here instead of quietly losing its packets to it.
         if localPort > 0 {
             var bindAddr = sockaddr_in()
             bindAddr.sin_family = sa_family_t(AF_INET)
@@ -139,17 +139,8 @@ final class PosixUDPSocket: @unchecked Sendable {
         }
 
         if bytesRead > 0 {
+            if onlyFromRemote, senderAddr.sin_addr.s_addr != remoteAddr?.sin_addr.s_addr { return }
             let data = Data(buffer[0..<bytesRead])
-            // Log non-keepalive packets to diagnostic file for debugging
-            let isKeepalive = data.count == 3 && data[data.startIndex] == 0x03
-            if !isKeepalive {
-                let hex = data.prefix(20).map { String(format: "%02X", $0) }.joined(separator: " ")
-                let line = "\(ISO8601DateFormatter().string(from: Date())) UDP RAW RX: \(data.count)b [\(hex)]\n"
-                if let logData = line.data(using: .utf8),
-                   let h = FileHandle(forWritingAtPath: "/Users/justinmann/Desktop/rfcomm_connect.log") {
-                    h.seekToEndOfFile(); h.write(logData); h.closeFile()
-                }
-            }
             onReceive?(data)
         }
     }
@@ -283,6 +274,10 @@ final class PosixTCPSocket: @unchecked Sendable {
         flags = fcntl(fd, F_GETFL)
         fcntl(fd, F_SETFL, flags & ~O_NONBLOCK)
 
+        // A send after the server hangs up must fail, not end the app with SIGPIPE.
+        var noSigPipe: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
+
         return true
     }
 
@@ -318,6 +313,27 @@ final class PosixTCPSocket: @unchecked Sendable {
         }
 
         return accumulated
+    }
+
+    enum ReceiveResult {
+        case data(Data)
+        case timedOut
+        case closed
+    }
+
+    /// Wait up to `timeout` for the next piece of data. For connections that stay open.
+    func receiveChunk(timeout: TimeInterval) -> ReceiveResult {
+        guard fd >= 0 else { return .closed }
+
+        var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        let ready = poll(&descriptor, 1, Int32(timeout * 1000))
+        if ready == 0 || (ready < 0 && errno == EINTR) { return .timedOut }
+        guard ready > 0 else { return .closed }
+
+        var buffer = [UInt8](repeating: 0, count: 8192)
+        let n = recv(fd, &buffer, buffer.count, 0)
+        if n < 0 && (errno == EINTR || errno == EAGAIN) { return .timedOut }
+        return n > 0 ? .data(Data(buffer[0..<n])) : .closed
     }
 
     func close() {

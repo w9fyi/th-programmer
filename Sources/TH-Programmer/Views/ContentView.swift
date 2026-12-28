@@ -6,7 +6,7 @@ struct ContentView: View {
     @EnvironmentObject var store: RadioStore
 
     enum Tab: Int, CaseIterable {
-        case memories, callChannels, scanEdges, weather, drRepeaters, hotspots, reflector
+        case memories, callChannels, scanEdges, weather, lists, reflector
 
         var title: String {
             switch self {
@@ -14,8 +14,7 @@ struct ContentView: View {
             case .callChannels: return "Call Channels"
             case .scanEdges:    return "Scan Edges"
             case .weather:      return "Weather"
-            case .drRepeaters:  return "DR Repeaters"
-            case .hotspots:     return "Hotspots"
+            case .lists:        return "Lists"
             case .reflector:    return "Reflector"
             }
         }
@@ -26,13 +25,14 @@ struct ContentView: View {
             case .callChannels: return "phone.fill"
             case .scanEdges:    return "waveform.path.ecg"
             case .weather:      return "cloud.rain.fill"
-            case .drRepeaters:  return "dot.radiowaves.up.forward"
-            case .hotspots:     return "wifi"
+            case .lists:        return "list.bullet"
             case .reflector:    return "antenna.radiowaves.left.and.right"
             }
         }
     }
 
+    @EnvironmentObject var reflectorStore: ReflectorStore
+    @EnvironmentObject var reflectorDirectory: ReflectorDirectory
     @State private var selectedTab: Tab = .memories
 
     var body: some View {
@@ -55,19 +55,15 @@ struct ContentView: View {
                         .tabItem { Label("Weather", systemImage: Tab.weather.icon) }
                         .tag(Tab.weather)
 
-                    DRRepeaterView()
-                        .tabItem { Label("DR Repeaters", systemImage: Tab.drRepeaters.icon) }
-                        .tag(Tab.drRepeaters)
-
-                    HotspotView()
-                        .tabItem { Label("Hotspots", systemImage: Tab.hotspots.icon) }
-                        .tag(Tab.hotspots)
+                    HandheldListsView()
+                        .tabItem { Label("Lists", systemImage: Tab.lists.icon) }
+                        .tag(Tab.lists)
 
                     ReflectorView()
                         .tabItem { Label("Reflector", systemImage: Tab.reflector.icon) }
                         .tag(Tab.reflector)
                 }
-                .navigationTitle("TH-D75 — \(selectedTab.title)")
+                .navigationTitle("\(RadioStore.titleName(memory: store.memoryMap?.radioName, radio: store.selectedRadio?.name)) — \(selectedTab.title)")
                 .toolbar { globalToolbar }
             }
 
@@ -87,6 +83,24 @@ struct ContentView: View {
         }, message: {
             Text(store.errorMessage ?? "")
         })
+        .confirmationDialog(
+            store.fileHasTMD750Settings ? "Replace the TM-D750’s channels and settings with this file?"
+                : "Replace the TM-D750’s channels with this file?",
+            isPresented: $store.confirmingFileUpload,
+            titleVisibility: .visible
+        ) {
+            if store.fileHasTMD750Settings {
+                Button("Replace Channels and Settings", role: .destructive) {
+                    Task { await store.uploadToRadio(confirmed: true) }
+                }
+            }
+            Button(store.fileHasTMD750Settings ? "Replace Channels Only" : "Replace Channels", role: .destructive) {
+                Task { await store.uploadToRadio(confirmed: true, includeSettings: false) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Channels that are on the radio but not in the file will be cleared. A backup is saved first.")
+        }
         .sheet(isPresented: $store.showingRepeaterBook) {
             RepeaterBookView()
                 .environmentObject(store)
@@ -94,6 +108,29 @@ struct ContentView: View {
         .sheet(isPresented: $store.showingLiveControl) {
             LiveControlSheet()
                 .environmentObject(store)
+        }
+        // Here rather than on the Reflector tab, so the menu works from any tab.
+        .sheet(isPresented: $reflectorStore.showConnect) {
+            ConnectReflectorSheet().environmentObject(reflectorStore)
+        }
+        .sheet(isPresented: Binding(get: { reflectorStore.radioChoices != nil },
+                                    set: { if !$0 { reflectorStore.chooseRadio(nil) } })) {
+            ChooseRadioSheet(choices: reflectorStore.radioChoices, note: "The radio must be in Terminal Mode.",
+                             announce: reflectorStore.announceAccessibility, choose: reflectorStore.chooseRadio)
+        }
+        .sheet(isPresented: Binding(get: { store.radioChoices != nil },
+                                    set: { if !$0, store.radioChoices != nil { store.choose(nil) } })) {
+            ChooseRadioSheet(choices: store.radioChoices, note: "Used for memories, live control and Terminal Mode.",
+                             announce: store.announceAccessibility) { radio in
+                if let radio { reflectorStore.radioChosen(radio) }
+                store.choose(radio)
+            }
+        }
+        .sheet(isPresented: $reflectorStore.showAddFavorite) {
+            AddFavoriteSheet().environmentObject(reflectorStore)
+        }
+        .sheet(isPresented: $reflectorStore.showDirectory) {
+            ReflectorDirectorySheet(directory: reflectorDirectory).environmentObject(reflectorStore)
         }
         .frame(minWidth: 700, minHeight: 500)
     }
@@ -121,8 +158,8 @@ struct ContentView: View {
                 Label("Download", systemImage: "arrow.down.circle")
             }
             .disabled(store.portPath.isEmpty || store.isBusy)
-            .accessibilityLabel("Download memory from radio")
-            .accessibilityHint("Reads all channels from the TH-D75 via USB or Bluetooth")
+            .accessibilityLabel("Download memory from \(store.radioName)")
+            .accessibilityHint("Reads all channels from the radio chosen in the Radio menu")
             .help("Download from radio")
 
             Button {
@@ -131,8 +168,10 @@ struct ContentView: View {
                 Label("Upload", systemImage: "arrow.up.circle")
             }
             .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
-            .accessibilityLabel("Upload memory to radio")
-            .accessibilityHint("Writes all channels to the TH-D75 via USB or Bluetooth")
+            .accessibilityLabel("Upload memory to \(store.radioName)")
+            .accessibilityHint(store.model == .tmd750
+                ? "Backs up the TM-D750, then writes the channels you changed"
+                : "Writes all channels to the TH-D75 via USB or Bluetooth")
             .help("Upload to radio")
 
             Divider()

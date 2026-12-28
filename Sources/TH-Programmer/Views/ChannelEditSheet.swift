@@ -9,10 +9,11 @@ struct ChannelEditSheet: View {
 
     @State private var draft:    ChannelMemory = ChannelMemory(number: 0)
     @State private var original: ChannelMemory = ChannelMemory(number: 0)
+    @State private var problem: String?
 
     var body: some View {
         NavigationStack {
-            ChannelEditView(channel: $draft)
+            ChannelEditView(channel: $draft, model: store.model)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") {
@@ -23,6 +24,10 @@ struct ChannelEditSheet: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
+                            if store.model == .tmd750, let found = TMD750.problem(draft) {
+                                problem = found
+                                return
+                            }
                             store.commitChannelEdit(draft)
                             dismiss()
                         }
@@ -30,6 +35,9 @@ struct ChannelEditSheet: View {
                 }
         }
         .frame(minWidth: 480, minHeight: 540)
+        .alert("This channel can’t be saved", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") {}
+        } message: { Text(problem ?? "") }
         .onAppear {
             if let ch = store.memoryMap?.channel(number: channelNumber) {
                 draft    = ch

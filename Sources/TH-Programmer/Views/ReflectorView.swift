@@ -5,13 +5,10 @@ import CoreAudio
 
 struct ReflectorView: View {
     @EnvironmentObject var reflectorStore: ReflectorStore
-    @EnvironmentObject var reflectorDirectory: ReflectorDirectory
 
     @State private var reflectorType: ReflectorTarget.ReflectorType = .ref
     @State private var reflectorNumber: String = "001"
     @State private var reflectorModule: String = "A"
-    @State private var favoriteLabel: String = ""
-    @State private var showAddFavorite: Bool = false
 
     private let modules = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map { String($0) }
 
@@ -20,15 +17,15 @@ struct ReflectorView: View {
             VStack(alignment: .leading, spacing: 20) {
                 modeSection
                 Divider()
-                if reflectorStore.gatewayMode == .mmdvmTerminal {
-                    serialPortSection
-                    Divider()
-                }
-                if !reflectorStore.favoritesManager.favorites.isEmpty {
-                    favoritesSection
+                if reflectorStore.gatewayMode == .terminalMode {
+                    radioSection
                     Divider()
                 }
                 connectionSection
+                Divider()
+                favoritesSection
+                Divider()
+                groupsSection
                 Divider()
                 if reflectorStore.gatewayMode == .software {
                     audioSection
@@ -39,36 +36,6 @@ struct ReflectorView: View {
                 slowDataSection
                 Divider()
                 heardStationsSection
-            }
-            .padding()
-        }
-        .sheet(isPresented: $reflectorStore.showDirectory) {
-            ReflectorDirectorySheet(directory: reflectorDirectory)
-                .environmentObject(reflectorStore)
-        }
-        .sheet(isPresented: $reflectorStore.showAddFavoriteFromMenu) {
-            VStack(spacing: 12) {
-                Text("Add to Favorites")
-                    .font(.headline)
-                TextField("Label (e.g., Texas D-STAR)", text: $favoriteLabel)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 200)
-                    .accessibilityLabel("Favorite label")
-                HStack {
-                    Button("Cancel") {
-                        reflectorStore.showAddFavoriteFromMenu = false
-                        favoriteLabel = ""
-                    }
-                    Button("Save") {
-                        let label = favoriteLabel.isEmpty
-                            ? reflectorStore.connectedReflector.map { "\($0.type.rawValue)\(String(format: "%03d", $0.number)) \($0.module)" } ?? "Favorite"
-                            : favoriteLabel
-                        reflectorStore.addFavorite(label: label)
-                        reflectorStore.showAddFavoriteFromMenu = false
-                        favoriteLabel = ""
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
             }
             .padding()
         }
@@ -86,8 +53,8 @@ struct ReflectorView: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityLabel("Gateway mode")
-                .accessibilityHint("Software Codec uses Mac audio. MMDVM Terminal uses the TH-D75 radio.")
-                .disabled(reflectorStore.connectionState != .disconnected)
+                .accessibilityHint("Terminal Mode uses a radio. Mac Audio needs none.")
+                .disabled(reflectorStore.connectionState != .disconnected || reflectorStore.isFindingRadio)
 
                 Text(reflectorStore.gatewayMode.description)
                     .font(.caption)
@@ -99,162 +66,35 @@ struct ReflectorView: View {
         }
     }
 
-    // MARK: - Serial Port Section (MMDVM mode)
+    // MARK: - Radio Section (Terminal Mode)
 
-    private var serialPortSection: some View {
+    private var radioSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                // Bluetooth connection for radio
-                bluetoothConnectSection
-
-                Divider()
-
-                // Serial port picker
-                LabeledContent("Serial Port") {
-                    Picker("Serial Port", selection: serialPortBinding) {
-                        Text("None").tag("")
-                        ForEach(reflectorStore.availableSerialPorts) { port in
-                            Text(port.displayName).tag(port.path)
-                        }
-                    }
-                    .frame(minWidth: 200)
-                    .accessibilityLabel("Serial port")
-                    .accessibilityHint("Select a serial port for USB MMDVM connection. Not needed when using direct Bluetooth RFCOMM.")
-                    .disabled(reflectorStore.mmdvmState != .idle)
-                }
-
-                HStack(spacing: 12) {
-                    Button("Refresh Ports") {
-                        reflectorStore.refreshSerialPorts()
-                    }
-                    .accessibilityLabel("Refresh serial ports")
-                    .accessibilityHint("Scan for available serial ports")
-
-                    Button("Connect MMDVM") {
-                        reflectorStore.connectMMDVM()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(reflectorStore.selectedSerialPort == nil && reflectorStore.selectedBluetoothRadio == nil && reflectorStore.bluetoothManager.radios.isEmpty || reflectorStore.mmdvmState != .idle)
-                    .accessibilityLabel("Connect MMDVM")
-                    .accessibilityHint("Connect to the TH-D75 in terminal mode via direct Bluetooth RFCOMM. Radio must be paired and Menu 650 set to Reflector TERM Mode.")
-
-                    Button("Disconnect MMDVM") {
-                        reflectorStore.disconnectMMDVM()
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .disabled(reflectorStore.mmdvmState == .idle)
-                    .accessibilityLabel("Disconnect MMDVM")
-                }
-
-                // MMDVM Status
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(mmdvmStatusColor)
-                        .frame(width: 10, height: 10)
-                        .accessibilityHidden(true)
-                    Text(mmdvmStatusText)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("MMDVM status: \(mmdvmStatusText)")
-                .accessibilityAddTraits(.updatesFrequently)
-
-                // Terminal mode checklist
-                if reflectorStore.mmdvmState == .idle || reflectorStore.mmdvmState == .probing {
-                    Text("Before connecting: Set Menu 650 to ON on your TH-D75. Band A should display TERM.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Important: Set Menu 650 to ON on your TH-D75 before connecting. Band A should display TERM.")
-                }
-            }
-        } label: {
-            Label("MMDVM Connection", systemImage: "cable.connector")
-                .font(.headline)
-        }
-        .onAppear {
-            reflectorStore.refreshSerialPorts()
-            reflectorStore.bluetoothManager.refreshPaired()
-        }
-    }
-
-    // MARK: - Bluetooth Connect Section
-
-    private var bluetoothConnectSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Bluetooth Radio Connection")
-                .font(.subheadline.bold())
-                .accessibilityAddTraits(.isHeader)
-
-            if reflectorStore.bluetoothManager.radios.isEmpty {
-                Text("No paired TH-D75 found. Pair your radio in macOS System Settings \u{2192} Bluetooth first, then return here to connect.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(reflectorStore.bluetoothManager.radios) { radio in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(radio.name)
-                                .font(.callout)
-                            Text(radio.statusLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        if radio.portPath != nil {
-                            Text("Ready")
-                                .font(.caption.bold())
-                                .foregroundStyle(.green)
-                        } else if radio.isConnected {
-                            ProgressView()
-                                .controlSize(.small)
-                                .accessibilityLabel("Waiting for serial port")
-                        } else {
-                            Button("Connect") {
-                                reflectorStore.connectBluetooth(radio)
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityLabel("Connect to \(radio.name) via Bluetooth")
-                            .accessibilityHint("Connects to \(radio.name) via Bluetooth for direct RFCOMM gateway mode")
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-
-            if !reflectorStore.bluetoothManager.connectStatus.isEmpty {
-                Text(reflectorStore.bluetoothManager.connectStatus)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Bluetooth status: \(reflectorStore.bluetoothManager.connectStatus)")
+                Text(reflectorStore.radioStatus)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Radio status: \(reflectorStore.radioStatus)")
                     .accessibilityAddTraits(.updatesFrequently)
+
+                if reflectorStore.radioReady || reflectorStore.isFindingRadio {
+                    Button(reflectorStore.isFindingRadio ? "Stop Looking" : "Disconnect Radio") {
+                        reflectorStore.disconnectRadio()
+                    }
+                } else {
+                    Button("Connect Radio") { reflectorStore.connectRadio() }
+                        .buttonStyle(.borderedProminent)
+                }
+
+                Text("Put the radio in Terminal Mode first, in Menu 650. The app uses the radio you chose in the Radio menu. Press Shift-Command-K to choose another.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-
-            HStack(spacing: 12) {
-                Button("Refresh Paired") {
-                    reflectorStore.bluetoothManager.refreshPaired()
-                }
-                .accessibilityLabel("Refresh paired devices")
-                .accessibilityHint("Re-checks macOS paired Bluetooth devices for TH-D74 and TH-D75 radios")
-
-                Button("Scan for Radios") {
-                    reflectorStore.scanBluetooth()
-                }
-                .disabled(reflectorStore.bluetoothManager.isScanning)
-                .accessibilityLabel(reflectorStore.bluetoothManager.isScanning ? "Scanning for radios" : "Scan for radios")
-                .accessibilityHint("Scan for nearby unpaired TH-D74 and TH-D75 radios via Bluetooth")
-
-                if reflectorStore.bluetoothManager.isScanning {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(reflectorStore.bluetoothManager.scanStatus)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("Radio", systemImage: "antenna.radiowaves.left.and.right")
+                .font(.headline)
         }
     }
 
@@ -263,38 +103,47 @@ struct ReflectorView: View {
     private var favoritesSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(reflectorStore.favoritesManager.favorites) { favorite in
+                ForEach(Array(reflectorStore.favoritesManager.favorites.enumerated()), id: \.element.id) { index, favorite in
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(favorite.label)
-                                .font(.callout.bold())
-                            Text(favorite.reflectorName)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-
+                        Button(favorite.menuTitle) { reflectorStore.link(to: favorite.target) }
+                            .accessibilityLabel("Connect to \(favorite.menuTitle)")
+                            .accessibilityHint(index < 9 ? "Command-\(index + 1)" : "")
                         Spacer()
-
-                        Button("Connect") {
-                            reflectorStore.connectToFavorite(favorite)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(reflectorStore.connectionState != .disconnected)
-                        .accessibilityLabel("Connect to \(favorite.label)")
-                        .accessibilityHint("Links to \(favorite.reflectorName)")
-
-                        Button("Remove") {
-                            reflectorStore.removeFavorite(id: favorite.id)
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.red)
-                        .accessibilityLabel("Remove \(favorite.label) from favorites")
+                        Button("Remove") { reflectorStore.removeFavorite(id: favorite.id) }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.red)
+                            .accessibilityLabel("Remove \(favorite.menuTitle) from favorites")
                     }
-                    .accessibilityElement(children: .combine)
                 }
+                Button("Add Favorite…") { reflectorStore.showAddFavorite = true }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("Favorites", systemImage: "star.fill")
+                .font(.headline)
+        }
+    }
+
+    // MARK: - QuadNet Groups Section
+
+    private var groupsSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Join a group, then transmit with TO set to CQCQCQ, as for a reflector. Joining shows your callsign and internet address on QuadNet, and everyone in the group hears you.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(QuadNetGroup.all) { group in
+                    if group == reflectorStore.connectedGroup {
+                        Button("Leave \(group.menuTitle)") { reflectorStore.disconnect() }
+                    } else {
+                        Button("Join \(group.menuTitle)") { reflectorStore.join(group) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("QuadNet Groups", systemImage: "person.3")
                 .font(.headline)
         }
     }
@@ -304,16 +153,11 @@ struct ReflectorView: View {
     private var connectionSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                // Callsign
-                LabeledContent("My Callsign") {
-                    TextField("Callsign", text: $reflectorStore.myCallsign)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 120)
-                        .font(.body.monospaced())
-                        .textCase(.uppercase)
-                        .accessibilityLabel("My callsign")
-                        .accessibilityHint("Enter your amateur radio callsign for D-STAR registration")
-                        .disabled(reflectorStore.connectionState != .disconnected)
+                HStack {
+                    Text(reflectorStore.myCallsign.isEmpty ? "No callsign yet" : "Callsign: \(reflectorStore.myCallsign)")
+                    SettingsLink { Text(reflectorStore.myCallsign.isEmpty ? "Enter Callsign in Settings…" : "Change in Settings…") }
+                        .buttonStyle(.link)
+                        .accessibilityLabel(reflectorStore.myCallsign.isEmpty ? "Enter callsign in Settings" : "Change callsign in Settings")
                 }
 
                 // Reflector type picker
@@ -326,7 +170,6 @@ struct ReflectorView: View {
                     .pickerStyle(.segmented)
                     .frame(width: 240)
                     .accessibilityLabel("Reflector type")
-                    .disabled(reflectorStore.connectionState != .disconnected)
                 }
 
                 HStack(spacing: 16) {
@@ -338,7 +181,6 @@ struct ReflectorView: View {
                             .font(.body.monospaced())
                             .accessibilityLabel("Reflector number")
                             .accessibilityHint("Enter a 1 to 3 digit reflector number")
-                            .disabled(reflectorStore.connectionState != .disconnected)
                     }
 
                     // Module picker
@@ -351,76 +193,31 @@ struct ReflectorView: View {
                         .frame(width: 60)
                         .accessibilityLabel("Reflector module")
                         .accessibilityHint("Select the module letter A through Z")
-                        .disabled(reflectorStore.connectionState != .disconnected)
                     }
                 }
 
-                // Connect / Disconnect buttons
                 HStack(spacing: 12) {
-                    Button("Browse Reflectors…") {
-                        reflectorStore.showDirectory = true
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("Browse reflector directory")
-                    .accessibilityHint("Opens a searchable list of D-STAR reflectors")
+                    Button("Connect") { connectToReflector() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityLabel("Connect to reflector")
+                        .accessibilityHint("Links to \(reflectorType.rawValue) \(reflectorNumber) module \(reflectorModule)")
 
-                    Button("Connect") {
-                        connectToReflector()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(reflectorStore.connectionState != .disconnected)
-                    .accessibilityLabel("Connect to reflector")
-                    .accessibilityHint("Links to \(reflectorType.rawValue) \(reflectorNumber) module \(reflectorModule)")
-
-                    Button("Disconnect") {
-                        reflectorStore.disconnect()
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .disabled(reflectorStore.connectionState == .disconnected)
-                    .accessibilityLabel("Disconnect from reflector")
-
-                    if reflectorStore.connectionState == .connected {
-                        Button("Add to Favorites") {
-                            showAddFavorite = true
-                        }
+                    Button("Disconnect") { reflectorStore.disconnect() }
                         .buttonStyle(.bordered)
-                        .accessibilityLabel("Add current reflector to favorites")
-                        .popover(isPresented: $showAddFavorite) {
-                            VStack(spacing: 12) {
-                                Text("Add to Favorites")
-                                    .font(.headline)
-                                TextField("Label (e.g., Texas D-STAR)", text: $favoriteLabel)
-                                    .textFieldStyle(.roundedBorder)
-                                    .frame(width: 200)
-                                    .accessibilityLabel("Favorite label")
-                                    .accessibilityHint("Enter a name for this favorite")
-                                HStack {
-                                    Button("Cancel") {
-                                        showAddFavorite = false
-                                        favoriteLabel = ""
-                                    }
-                                    Button("Save") {
-                                        let label = favoriteLabel.isEmpty
-                                            ? reflectorStore.connectedReflector.map { "\($0.type.rawValue)\(String(format: "%03d", $0.number)) \($0.module)" } ?? "Favorite"
-                                            : favoriteLabel
-                                        reflectorStore.addFavorite(label: label)
-                                        showAddFavorite = false
-                                        favoriteLabel = ""
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                }
-                            }
-                            .padding()
-                        }
-                    }
+                        .tint(.red)
+                        .disabled(reflectorStore.connectionState == .disconnected)
+                        .accessibilityLabel("Disconnect from reflector")
+
+                    Button("Browse Reflectors…") { reflectorStore.showDirectory = true }
+                        .buttonStyle(.bordered)
+                        .accessibilityHint("Opens a searchable list of D-STAR reflectors")
                 }
 
                 // Status
                 Text(reflectorStore.statusMessage)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("Connection status: \(reflectorStore.statusMessage)")
+                    .accessibilityLabel("Reflector status: \(reflectorStore.statusMessage)")
                     .accessibilityAddTraits(.updatesFrequently)
 
                 // Connection log (diagnostic)
@@ -440,7 +237,7 @@ struct ReflectorView: View {
                 }
             }
         } label: {
-            Label("Connection", systemImage: "antenna.radiowaves.left.and.right")
+            Label("Reflector", systemImage: "network")
                 .font(.headline)
         }
     }
@@ -509,13 +306,13 @@ struct ReflectorView: View {
     private var pttSection: some View {
         GroupBox {
             VStack(spacing: 12) {
-                if reflectorStore.gatewayMode == .mmdvmTerminal {
-                    Text("PTT is controlled by the radio in terminal mode.")
+                if reflectorStore.gatewayMode == .terminalMode {
+                    Text("PTT is controlled by the radio in Terminal Mode.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 8)
-                        .accessibilityLabel("PTT is controlled by the radio in terminal mode")
+                        .accessibilityLabel("PTT is controlled by the radio in Terminal Mode")
                 } else {
                     Button(action: {
                         reflectorStore.togglePTT()
@@ -648,14 +445,11 @@ struct ReflectorView: View {
     // MARK: - Helpers
 
     private func connectToReflector() {
-        guard let number = Int(reflectorNumber), number >= 1, number <= 999 else {
-            reflectorStore.errorMessage = "Reflector number must be 1–999"
+        guard let target = ReflectorTarget(reflectorType.rawValue + reflectorNumber + reflectorModule) else {
+            reflectorStore.announceAccessibility("The reflector number must be 1 to 999.")
             return
         }
-        guard let module = reflectorModule.first else { return }
-
-        let target = ReflectorTarget(type: reflectorType, number: number, module: module)
-        reflectorStore.connect(to: target)
+        reflectorStore.link(to: target)
     }
 
     private var inputDeviceBinding: Binding<AudioDeviceID> {
@@ -670,41 +464,5 @@ struct ReflectorView: View {
             get: { self.reflectorStore.selectedOutputDeviceID ?? 0 },
             set: { self.reflectorStore.setOutputDevice($0) }
         )
-    }
-
-    private var serialPortBinding: Binding<String> {
-        Binding<String>(
-            get: { self.reflectorStore.selectedSerialPort?.path ?? "" },
-            set: { newPath in
-                self.reflectorStore.selectedSerialPort = self.reflectorStore.availableSerialPorts.first { $0.path == newPath }
-            }
-        )
-    }
-
-    private var mmdvmStatusColor: Color {
-        switch reflectorStore.mmdvmState {
-        case .idle: return .gray
-        case .probing: return .yellow
-        case .ready: return .green
-        case .bridging: return .blue
-        case .reconnecting: return .orange
-        case .error: return .red
-        }
-    }
-
-    private var mmdvmStatusText: String {
-        let transport = reflectorStore.isDirectRFCOMM ? "Direct RFCOMM" : "Serial Port"
-        switch reflectorStore.mmdvmState {
-        case .idle: return "Not connected"
-        case .probing: return "Probing… (\(transport))"
-        case .ready:
-            if let version = reflectorStore.mmdvmFirmwareVersion {
-                return "Ready — \(version) (\(transport))"
-            }
-            return "Ready (\(transport))"
-        case .bridging: return "Bridging active (\(transport))"
-        case .reconnecting(let attempt): return "Reconnecting (\(attempt)/10)…"
-        case .error(let msg): return "Error: \(msg)"
-        }
     }
 }

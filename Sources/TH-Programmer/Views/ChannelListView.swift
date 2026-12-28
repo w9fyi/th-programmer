@@ -74,7 +74,7 @@ struct ChannelListView: View {
             Text("No memory image loaded")
                 .font(.title3)
                 .foregroundStyle(.secondary)
-            Text("Download from your radio or open a .d74/.d75 file.")
+            Text("Download from your radio or open a memory file.")
                 .font(.callout)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
@@ -94,7 +94,7 @@ struct ChannelListView: View {
                     Label("Open File…", systemImage: "folder")
                 }
                 .controlSize(.large)
-                .accessibilityLabel("Open a .d74 or .d75 memory file")
+                .accessibilityLabel("Open a memory file")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -147,7 +147,7 @@ struct ChannelListView: View {
     private func openFilePanel() {
         let panel = NSOpenPanel()
         panel.allowsOtherFileTypes = true
-        panel.message = "Open a TH-D74 or TH-D75 memory file"
+        panel.message = "Open a TH-D74, TH-D75 or TM-D750 memory file"
         panel.prompt = "Open"
         if panel.runModal() == .OK, let url = panel.url {
             store.loadFile(url: url)

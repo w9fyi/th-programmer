@@ -1,402 +1,401 @@
-// RadioSettings.swift — Radio-wide settings stored in the memory blob
-// Byte offsets derived from RadioInfo$RadioSpecific Java struct (Unknown* field naming convention)
+// RadioSettings.swift — Radio, APRS and D-STAR settings stored in the memory image
 
 import Foundation
 
-struct RadioSettings: Equatable {
+/// Settings of the TH-D75. The places were checked against Kenwood's menu
+/// order, a real TH-D75 file and a public map of the same memory.
+struct RadioSettings: ImageSettings {
 
     // MARK: - Radio
-    // D75 settings block shifted ~0x100 from D74. Verified offsets marked (✓).
-    // Remaining unverified offsets marked (TODO) — shifted by -0x100 from D74 as best guess.
-    var beatShift: Bool = false          // 0x1000  (TODO: verify, was D74 0x1100)
-    var txInhibit: Bool = false          // 0x1001  (TODO: verify, was D74 0x1101)
-    var timeOutTimer: UInt8 = 0          // 0x1003  ✓ Menu 111: 0=0.5min … 5=3.0min … 10=10.0min
-    var barAntenna: UInt8 = 1            // 0x1005  ✓ BS / Menu 104: 0=external 1=internal
-    var micSensitivity: UInt8 = 1        // 0x1006  ✓ Menu 112: 0=High 1=Med 2=Low (inverted from label!)
-    var wxAlert: Bool = false            // 0x1007  (TODO: verify, Menu 105)
-    var ssbHighCut: UInt8 = 0            // 0x1008  ✓ SH 0 / Menu 120: 0=2.2k 1=2.4k 2=2.6k 3=2.8k 4=3.0k
-    var cwWidth: UInt8 = 0               // 0x1009  ✓ SH 1 / Menu 121: 0=0.3k 1=0.5k 2=1.0k 3=1.5k 4=2.0k
-    var amHighCut: UInt8 = 0             // 0x100A  ✓ SH 2 / Menu 122: 0=3.0k 1=4.5k 2=6.0k 3=7.5k
-    var autoRepeaterShift: Bool = false  // 0x1017  (TODO: verify, Menu 141)
-    var callKey: UInt8 = 0               // 0x1018  (TODO: verify, Menu 142)
-    var toneBurstHold: Bool = false      // 0x1019  (TODO: verify, Menu 143)
+    var beatShift: UInt8 = 0             // Menu 101: Type 1–8
+    var txInhibit: Bool = false          // Menu 110
+    var detectOutSelect: UInt8 = 0       // Menu 102
+    var timeOutTimer: UInt8 = 0          // Menu 111
+    var barAntenna: UInt8 = 1            // Menu 104, CAT BS
+    var micSensitivity: UInt8 = 1        // Menu 112
+    var wxAlert: Bool = false            // Menu 105
+    var ssbHighCut: UInt8 = 0            // Menu 120, CAT SH 0
+    var cwWidth: UInt8 = 0               // Menu 121, CAT SH 1
+    var amHighCut: UInt8 = 0             // Menu 122, CAT SH 2
+    var autoRepeaterShift: Bool = false  // Menu 141
+    var callKey: UInt8 = 0               // Menu 142: 0=CALL 1=1750 Hz
+    var toneBurstHold: Bool = false      // Menu 143
+
+    /// Menu 100: the tuning range of each band A VFO, as a SettingEntry.
+    var vfoLimits = [[UInt8]](repeating: Array(repeating: 0xFF, count: 8), count: VFOBand.limits.count)
+    /// Menu 140: one for each of `VFOBand.offsets`, as a SettingEntry.
+    var offsets = [[UInt8]](repeating: Array(repeating: 0, count: 4), count: VFOBand.offsets.count)
+    /// Menu 103: one for each of `VFOBand.narrow`.
+    var fmNarrow = [Bool](repeating: false, count: VFOBand.narrow.count)
 
     // MARK: - Scan
-    var scanResumeAnalog: UInt8 = 0      // 0x100C  ✓ Menu 130: 0=Time 1=Carrier 2=Seek
-    var scanResumeDigital: UInt8 = 0     // 0x100D  (TODO: verify, Menu 131)
-    var scanTimeRestart: UInt8 = 0       // 0x100E  ✓ Menu 132: value in seconds (1–10)
-    var scanCarrierRestart: UInt8 = 0    // 0x100F  (TODO: verify, Menu 133)
-    var priorityScan: UInt8 = 0          // 0x1011  (TODO: verify, Menu 134 — would not change on radio)
-    var scanAutoBacklight: Bool = false  // 0x1012  (TODO: verify, Menu 135)
-    var scanWeatherAuto: Bool = false    // 0x1013  (TODO: verify, Menu 136)
+    var scanResumeAnalog: UInt8 = 0      // Menu 130
+    var scanResumeDigital: UInt8 = 0     // Menu 131
+    var scanTimeRestart: UInt8 = 0       // Menu 132: seconds, 1–10
+    var scanCarrierRestart: UInt8 = 0    // Menu 133: seconds, 1–10
+    var priorityScan: Bool = false       // Menu 134
+    var scanAutoBacklight: Bool = false  // Menu 135
+    var scanWeatherAuto: UInt8 = 0       // Menu 136
 
-    // MARK: - VOX (reordered on D75: enabled, gain, delay instead of gain, delay, enabled)
-    var voxEnabled: Bool = false         // 0x101B  ✓ VX / Menu 150
-    var voxGain: UInt8 = 0               // 0x101C  ✓ VG / Menu 151: 0–9
-    var voxDelay: UInt8 = 0              // 0x101D  ✓ VD / Menu 152: 0=250ms 1=500ms … 5=2000ms 6=3000ms
-    var voxHysteresis: UInt8 = 0         // 0x101E  (TODO: verify, Menu 153)
+    // MARK: - VOX
+    var voxEnabled: Bool = false         // Menu 150, CAT VX
+    var voxGain: UInt8 = 0               // Menu 151, CAT VG: 0–9
+    var voxDelay: UInt8 = 0              // Menu 152, CAT VD
+    var voxTxOnBusy: Bool = false        // Menu 153
 
     // MARK: - DTMF
-    var dtmfSpeed: UInt8 = 0             // 0x101F  ✓ Menu 160: 0=50ms 1=100ms 2=150ms
-    var dtmfHold: UInt8 = 0              // 0x1020  (TODO: verify, Menu 162)
-    var dtmfPause: UInt8 = 0             // 0x1021  ✓ Menu 161: pause time index
+    var dtmfSpeed: UInt8 = 0             // Menu 160
+    var dtmfNames = [String](repeating: "", count: 10)       // Menu 163: up to 16 characters
+    var dtmfCodes = [String](repeating: "", count: 10)       // Menu 163: up to 16 tones
+    var echoLinkNames = [String](repeating: "", count: 10)   // Menu 164: up to 8 characters
+    var echoLinkCodes = [String](repeating: "", count: 10)   // Menu 164: up to 8 tones
+    var dtmfPause: UInt8 = 0             // Menu 161
+    var dtmfTxHold: Bool = false         // Menu 162
 
-    // MARK: - CW
-    var cwPitch: UInt8 = 3               // 0x1024  ✓ Menu 170: 0=400Hz … 4=800Hz … 6=1000Hz
-    var cwReverse: Bool = false          // 0x1025  (TODO: verify, Menu 171)
-    var qsoLog: Bool = false             // 0x1026  ✓ Menu 180: 0=Off 1=On
+    // MARK: - CW, log and LED
+    var cwPitch: UInt8 = 3               // Menu 170
+    var cwReverse: Bool = false          // Menu 171
+    var qsoLog: Bool = false             // Menu 180
+    var ledControlRx: Bool = false       // Menu 181
+    var ledControlFmRadio: Bool = false  // Menu 181
 
-    // MARK: - Audio Recording / Recall
-    var recallMethod: UInt8 = 0          // 0x1030  (TODO: verify, Menu 202)
-    var audioRecordingBand: UInt8 = 0    // 0x1031  (TODO: verify, Menu 302)
-    var audioTxMonitor: Bool = false     // 0x1032  (TODO: verify, Menu 311)
+    // MARK: - Recall and recording
+    var recallMethod: UInt8 = 0          // Menu 202
+    var audioRecordingBand: UInt8 = 0    // Menu 302
+    var audioTxMonitor: Bool = false     // Menu 311
 
     // MARK: - FM Radio
-    var fmRadioEnabled: Bool = false     // 0x1040  (TODO: verify, Menu 700)
-    var fmRadioAutoMute: UInt8 = 0       // 0x1041  (TODO: verify, Menu 701)
+    var fmRadioEnabled: Bool = false     // Menu 700
+    var fmRadioAutoMute: UInt8 = 0       // Menu 701: seconds, 1–10
 
     // MARK: - Display
-    var displayBacklight: UInt8 = 0      // 0x1060  ✓ LC / Menu 900: 0=Auto 1=Auto(DC-IN) 2=Manual 3=On
-    var displayBacklightTimer: UInt8 = 0 // 0x1061  (TODO: verify, Menu 901)
-    var displayBrightness: UInt8 = 0     // 0x1062  ✓ Menu 902: 0=Low 1=Medium 2=High (inverted from label!)
-    var displaySingleBand: UInt8 = 0     // 0x1063  (TODO: verify, Menu 904)
-    var displayMeterType: UInt8 = 0      // 0x1064  ✓ Menu 905: 0=Type1 1=Type2 2=Type3
-    var displayBgColor: UInt8 = 0        // 0x1065  ✓ Menu 906: 0=Black 1=White
+    var displayBacklight: UInt8 = 0      // Menu 900, CAT LC
+    var displayBacklightTimer: UInt8 = 0 // Menu 901: seconds, 3–60
+    var displayBrightness: UInt8 = 0     // Menu 902
+    var powerOnMessage: String = ""      // Menu 903
+    var displaySingleBand: UInt8 = 0     // Menu 904
+    var displayMeterType: UInt8 = 0      // Menu 905
+    var displayBgColor: UInt8 = 0        // Menu 906
+    var infoBacklight: UInt8 = 0         // Menu 907
 
     // MARK: - Audio
-    var audioBalance: UInt8 = 5          // 0x1066  (TODO: verify, Menu 910)
-    var beep: Bool = true                // 0x1071  ✓ Menu 914: 0=Off 1=On
-    var beepVolume: UInt8 = 0            // 0x1072  ✓ Menu 915: 0=VolLink 1=Level1 … 7=Level7
-    var voiceGuidance: UInt8 = 0         // 0x1073  ✓ Menu 916: 0=Off 1=Manual 2=Auto2 3=Auto1 (note: 2/3 swapped!)
-    var voiceGuidanceSpeed: UInt8 = 0    // 0x1093  (TODO: verify, Menu 918)
-    var usbAudio: Bool = false           // 0x1075  (TODO: verify)
+    var audioBalance: UInt8 = 4          // Menu 910
+    var beep: Bool = true                // Menu 914
+    var beepVolume: UInt8 = 0            // Menu 915
+    var voiceGuidance: UInt8 = 0         // Menu 916
+    var voiceGuidanceVolume: UInt8 = 0   // Menu 917
+    var voiceGuidanceSpeed: UInt8 = 0    // Menu 918
+    var callsignReadout: UInt8 = 0       // Menu 919
+    var usbAudioOutputLevel: UInt8 = 0   // Menu 91A
 
     // MARK: - Power / Bluetooth
-    var batterySaver: UInt8 = 0          // 0x1076  ✓ Menu 920: 0=Off 1=0.2s … 6=2.0s … 9=5.0s
-    var autoPowerOff: UInt8 = 0          // 0x1077  ✓ Menu 921: 0=Off 1=15min 2=30min 3=60min
-    var btEnabled: Bool = false          // 0x1078  ✓ BT / Menu 930
-    var btAutoConnect: Bool = false      // 0x1079  (TODO: verify, Menu 936)
+    var batterySaver: UInt8 = 0          // Menu 920
+    var autoPowerOff: UInt8 = 0          // Menu 921
+    var batteryCharging: UInt8 = 0       // Menu 923
+    var btEnabled: Bool = false          // Menu 930, CAT BT
+    var btAutoConnect: Bool = false      // Menu 936
 
     // MARK: - PF Keys
-    var pf1Key: UInt8 = 0                // 0x107A  ✓ Menu 940
-    var pf2Key: UInt8 = 0                // 0x107B  (TODO: verify, Menu 941)
-    var pf1MicKey: UInt8 = 0             // 0x107C  (TODO: verify, Menu 942)
-    var pf2MicKey: UInt8 = 0             // 0x107D  (TODO: verify, Menu 943)
-    var pf3MicKey: UInt8 = 0             // 0x107E  (TODO: verify, Menu 944)
-    var cursorShift: Bool = false        // 0x107F  (TODO: verify, Menu 945)
+    var pf1Key: UInt8 = 0                // Menu 940
+    var pf2Key: UInt8 = 0                // Menu 941
+    var pf1MicKey: UInt8 = 0             // Menu 942
+    var pf2MicKey: UInt8 = 0             // Menu 943
+    var pf3MicKey: UInt8 = 0             // Menu 944
+    var cursorShift: UInt8 = 0           // Menu 945
 
     // MARK: - Lock
-    var keysLockType: UInt8 = 0          // 0x1086  (TODO: verify, Menu 960 — or dtmfLock?)
-    var dtmfLock: Bool = false           // 0x1087  (TODO: verify, Menu 961)
-    var micLock: Bool = false            // 0x1088  ✓ Menu 963 (was labeled volumeLock, confirmed as lock byte)
-    var volumeLock: Bool = false         // 0x1089  (TODO: verify — may need to swap with 0x1088)
+    var dtmfLock: Bool = false           // Menu 961
+    var micLock: Bool = false            // Menu 962
+    var volumeLock: Bool = false         // Menu 963
 
     // MARK: - Units
-    var speedUnit: UInt8 = 0             // 0x108A  (TODO: verify, Menu 970)
-    var altitudeUnit: UInt8 = 0          // 0x108B  (TODO: verify, Menu 971)
-    var tempUnit: UInt8 = 0              // 0x108C  ✓ or latLongUnit? — 0→2 matched units change
-    var latLongUnit: UInt8 = 0           // 0x108D  (TODO: verify, Menu 973)
-    var gridSquare: UInt8 = 0            // 0x108E  (TODO: verify, Menu 974)
+    var speedUnit: UInt8 = 0             // Menu 970
+    var altitudeUnit: UInt8 = 0          // Menu 971
+    var tempUnit: UInt8 = 0              // Menu 972
+    var latLongUnit: UInt8 = 0           // Menu 973
+    var gridSquare: UInt8 = 0            // Menu 974
 
     // MARK: - Interface
-    var interfaceType: UInt8 = 0         // 0x108F  (TODO: verify, Menu 980 area)
-    var language: UInt8 = 0              // 0x1090  (TODO: verify, Menu 990)
-    var batteryCharging: UInt8 = 0       // 0x1091  (TODO: verify, Menu 923)
-    var callsignReadout: UInt8 = 0       // 0x1092  (TODO: verify, Menu 919)
-    var infoBacklight: UInt8 = 0         // 0x1093  (TODO: verify, Menu 907)
+    var usbFunction: UInt8 = 0           // Menu 980
+    var pcOutputGpsInterface: UInt8 = 0  // Menu 981
+    var pcOutputAprsInterface: UInt8 = 0 // Menu 982
+    var kissInterface: UInt8 = 0         // Menu 983
+    var dvDrInterface: UInt8 = 0         // Menu 984
+    var language: UInt8 = 0              // Menu 990
 
-    // MARK: - LED Control
-    var ledControlRx: Bool = false       // 0x1095  (TODO: verify, Menu 181)
-    var ledControlFmRadio: Bool = false  // 0x1096  (TODO: verify, Menu 181)
+    // MARK: - Per band (CAT PC, SQ, RA, DL)
+    var aBandTxPower: UInt8 = 0
+    var bBandTxPower: UInt8 = 0
+    var aBandSquelch: UInt8 = 0          // 0–5
+    var bBandSquelch: UInt8 = 0          // 0–5
+    var aBandAttenuator: Bool = false
+    var dualBandMode: UInt8 = 0          // 0=dual 1=single
 
-    // MARK: - Detect Out / PC Interface
-    var detectOutSelect: UInt8 = 0       // 0x1002  (TODO: verify, Menu 102)
-    var usbFunction: UInt8 = 0           // 0x1097  (TODO: verify, Menu 980)
-    var pcOutputGpsInterface: UInt8 = 0  // 0x1098  (TODO: verify, Menu 981)
-    var pcOutputAprsInterface: UInt8 = 0 // 0x1099  (TODO: verify, Menu 982)
-    var kissInterface: UInt8 = 0         // 0x109A  (TODO: verify, Menu 983)
-    var dvDrInterface: UInt8 = 0         // 0x109B  (TODO: verify, Menu 984)
+    // MARK: - Memory groups
+    var groupNames = [String](repeating: "", count: GROUP_COUNT)   // Menu 201
+    /// Menu 203: the linked groups in order. 0xFF is an empty entry.
+    var groupLinks = [UInt8](repeating: 0xFF, count: GROUP_COUNT)
 
-    // MARK: - Voice Guidance Volume / USB Audio Output Level
-    var voiceGuidanceVolume: UInt8 = 0   // 0x1074  (TODO: verify, Menu 917)
-    var usbAudioOutputLevel: UInt8 = 0   // 0x109C  (TODO: verify, Menu 91A)
+    // MARK: - GPS
+    var gpsEnabled: Bool = false         // Menu 400
+    var positionAmbiguity: UInt8 = 0     // Menu 402
+    var gpsOperatingMode: UInt8 = 0      // Menu 403
+    var gpsBatterySaver: UInt8 = 0       // Menu 404
+    var gpsPCOutput: Bool = false        // Menu 405
+    var gpsOutputSentences: UInt8 = 0    // Menu 406, one bit each: GGA GLL GSA GSV RMC VTG
+    var trackLog: Bool = false           // Menu 410
+    var trackLogMethod: UInt8 = 0        // Menu 412
+    var trackLogInterval: UInt16 = 10    // Menu 413: seconds, 2–1800
+    var trackLogDistance: UInt16 = 1     // Menu 414: hundredths, 1–999
+    var positionSelected: UInt8 = 5      // Menu 401: 0–4 a stored position, 5 = GPS
+    var positions = [StoredPosition](repeating: StoredPosition(), count: 5)   // Menu 401
 
-    // MARK: - Power-On Message
-    var powerOnMessage: String = ""      // 0x10A0–0x10AF  (TODO: verify, Menu 903)
+    // MARK: - Equalizer. Stored so that 9 is 0 dB.
+    var rxEqualizer: Bool = false        // Menu 911
+    var txEqualizerFM: Bool = false      // Menu 911, for FM and NFM
+    var txEqualizerDV: Bool = false      // Menu 911
+    var txEqualizerLevels = [UInt8](repeating: 9, count: 4)   // Menu 912: 0–12
+    var rxEqualizerLevels = [UInt8](repeating: 9, count: 5)   // Menu 913: 0–18
 
-    // MARK: - TX Power (per-band, in VFO state area)
-    var aBandTxPower: UInt8 = 0          // 0x0359  ✓ PC 0: 0=High 1=Mid 2=Low 3=EL (was D74 0x0459)
-    var bBandTxPower: UInt8 = 0          // 0x0369  ✓ PC 1: 0=High 1=Mid 2=Low 3=EL (was D74 0x0469)
+    // MARK: - Names, codes and locks
+    var bluetoothName: String = ""       // Menu 935
+    var secretAccessCode: String = ""    // Menu 946: three digits
+    var timeZone: UInt8 = 56             // Menu 950: quarter hours from UTC-14:00
+    var keyLockKeys: Bool = false        // Menu 960
+    var keyLockFrequency: Bool = false   // Menu 960
+    var dvGatewayInterface: UInt8 = 0    // Menu 985
 
-    // MARK: - Per-band settings (new D75 offsets, not in D74 mapping)
-    var aBandSquelch: UInt8 = 0          // 0x035B  ✓ SQ 0: 0–5
-    var bBandSquelch: UInt8 = 0          // 0x036B  ✓ SQ 1: 0–5
-    var aBandAttenuator: Bool = false    // 0x035C  ✓ RA 0: 0=off 1=on
-    var dualBandMode: UInt8 = 0          // 0x0396  ✓ DL: 0=dual 1=single
-    var positionSource: UInt8 = 0        // 0x02B0  ✓ MS: 0=GPS 1-5=stored
+    static let positionOptions = (1...5).map { "My Position \($0)" } + ["GPS"]
 
-    // MARK: - Init from raw memory blob
-
-    init(from data: Data) {
-        let base = data.startIndex
-        func b(_ offset: Int) -> UInt8 {
-            let idx = base + offset
-            guard idx < data.endIndex else { return 0 }
-            return data[idx]
-        }
-        func flag(_ offset: Int) -> Bool { b(offset) != 0 }
-        func str(_ offset: Int, length: Int) -> String {
-            let start = base + offset
-            guard start < data.endIndex else { return "" }
-            let end = Swift.min(start + length, data.endIndex)
-            let trimmed = data[start..<end].prefix(while: { $0 != 0x00 && $0 != 0xFF })
-            return String(bytes: trimmed, encoding: .ascii) ?? ""
-        }
-
-        beatShift        = flag(0x1000)
-        txInhibit        = flag(0x1001)
-        timeOutTimer     = b(0x1003)
-        barAntenna       = b(0x1005)
-        micSensitivity   = b(0x1006)
-        wxAlert          = flag(0x1007)
-        ssbHighCut       = b(0x1008)
-        cwWidth          = b(0x1009)
-        amHighCut        = b(0x100A)
-
-        scanResumeAnalog  = b(0x100C)
-        scanResumeDigital = b(0x100D)
-        scanTimeRestart   = b(0x100E)
-        scanCarrierRestart = b(0x100F)
-        priorityScan      = b(0x1011)
-        scanAutoBacklight = flag(0x1012)
-        scanWeatherAuto   = flag(0x1013)
-
-        autoRepeaterShift = flag(0x1017)
-        callKey           = b(0x1018)
-        toneBurstHold     = flag(0x1019)
-        voxEnabled        = flag(0x101B)
-        voxGain           = b(0x101C)
-        voxDelay          = b(0x101D)
-        voxHysteresis     = b(0x101E)
-        dtmfSpeed         = b(0x101F)
-        dtmfHold          = b(0x1020)
-        dtmfPause         = b(0x1021)
-
-        cwPitch    = b(0x1024)
-        cwReverse  = flag(0x1025)
-        qsoLog     = flag(0x1026)
-
-        recallMethod       = b(0x1030)
-        audioRecordingBand = b(0x1031)
-        audioTxMonitor     = flag(0x1032)
-
-        fmRadioEnabled  = flag(0x1040)
-        fmRadioAutoMute = b(0x1041)
-
-        displayBacklight      = b(0x1060)
-        displayBacklightTimer = b(0x1061)
-        displayBrightness     = b(0x1062)
-        displaySingleBand     = b(0x1063)
-        displayMeterType      = b(0x1064)
-        displayBgColor        = b(0x1065)
-
-        audioBalance      = b(0x1066)
-        beep              = flag(0x1071)
-        beepVolume        = b(0x1072)
-        voiceGuidance     = b(0x1073)
-        usbAudio          = flag(0x1075)
-
-        batterySaver  = b(0x1076)
-        autoPowerOff  = b(0x1077)
-        btEnabled     = flag(0x1078)
-        btAutoConnect = flag(0x1079)
-
-        pf1Key      = b(0x107A)
-        pf2Key      = b(0x107B)
-        pf1MicKey   = b(0x107C)
-        pf2MicKey   = b(0x107D)
-        pf3MicKey   = b(0x107E)
-        cursorShift = flag(0x107F)
-
-        keysLockType = b(0x1086)
-        dtmfLock   = flag(0x1087)
-        micLock    = flag(0x1088)
-        volumeLock = flag(0x1089)
-
-        speedUnit    = b(0x108A)
-        altitudeUnit = b(0x108B)
-        tempUnit     = b(0x108C)
-        latLongUnit  = b(0x108D)
-        gridSquare   = b(0x108E)
-
-        interfaceType    = b(0x108F)
-        language         = b(0x1090)
-        batteryCharging  = b(0x1091)
-        callsignReadout  = b(0x1092)
-        infoBacklight    = b(0x1093)
-        voiceGuidanceSpeed = b(0x1094)
-
-        ledControlRx         = flag(0x1095)
-        ledControlFmRadio    = flag(0x1096)
-        usbFunction          = b(0x1097)
-        pcOutputGpsInterface  = b(0x1098)
-        pcOutputAprsInterface = b(0x1099)
-        kissInterface         = b(0x109A)
-        dvDrInterface         = b(0x109B)
-        usbAudioOutputLevel  = b(0x109C)
-        voiceGuidanceVolume  = b(0x1074)
-        detectOutSelect      = b(0x1002)
-        powerOnMessage       = str(0x10A0, length: 16)
-
-        aBandTxPower = b(0x0359)
-        bBandTxPower = b(0x0369)
-        aBandSquelch = b(0x035B)
-        bBandSquelch = b(0x036B)
-        aBandAttenuator = flag(0x035C)
-        dualBandMode = b(0x0396)
-        positionSource = b(0x02B0)
+    static var places: [SettingPlace<RadioSettings>] {
+        menuPlaces + groupPlaces + gpsPlaces + equalizerPlaces + listPlaces
     }
 
-    // MARK: - Write back to raw memory blob
-
-    func write(to data: inout Data) {
-        let base = data.startIndex
-        func set(_ offset: Int, _ value: UInt8) {
-            let idx = base + offset
-            guard idx < data.endIndex else { return }
-            data[idx] = value
+    func write(to image: inout Data) {
+        let current = RadioSettings(from: image)
+        writePlaces(to: &image)
+        for (i, band) in VFOBand.offsets.enumerated() where offsets[i] != current.offsets[i] {
+            band.setOffset(offsets[i], in: &image)
         }
-        func setFlag(_ offset: Int, _ value: Bool) { set(offset, value ? 1 : 0) }
-        func setStr(_ offset: Int, _ value: String, length: Int) {
-            var bytes = Array(value.utf8.prefix(length))
-            while bytes.count < length { bytes.append(0x00) }
-            for (i, byte) in bytes.enumerated() { set(offset + i, byte) }
+        for (i, band) in VFOBand.narrow.enumerated() where fmNarrow[i] != current.fmNarrow[i] {
+            band.setNarrow(fmNarrow[i], in: &image)
         }
+    }
 
-        setFlag(0x1000, beatShift)
-        setFlag(0x1001, txInhibit)
-        set(0x1003, timeOutTimer)
-        set(0x1005, barAntenna)
-        set(0x1006, micSensitivity)
-        setFlag(0x1007, wxAlert)
-        set(0x1008, ssbHighCut)
-        set(0x1009, cwWidth)
-        set(0x100A, amHighCut)
+    private static var groupPlaces: [SettingPlace<RadioSettings>] {
+        (0..<GROUP_COUNT).flatMap { i -> [SettingPlace<RadioSettings>] in
+            [.text(\.groupNames[i], NAMES_OFFSET + (GROUP_NAME_OFFSET + i) * NAME_LENGTH, length: NAME_LENGTH),
+             .byte(\.groupLinks[i], 0x10A0 + i)]
+        }
+    }
 
-        set(0x100C, scanResumeAnalog)
-        set(0x100D, scanResumeDigital)
-        set(0x100E, scanTimeRestart)
-        set(0x100F, scanCarrierRestart)
-        set(0x1011, priorityScan)
-        setFlag(0x1012, scanAutoBacklight)
-        setFlag(0x1013, scanWeatherAuto)
+    private static var gpsPlaces: [SettingPlace<RadioSettings>] {
+        [
+            .flag(\.gpsEnabled, 0x1100),
+            .byte(\.positionAmbiguity, 0x1101),
+            .byte(\.gpsOperatingMode, 0x1102),
+            .byte(\.gpsBatterySaver, 0x1103),
+            .flag(\.gpsPCOutput, 0x1104),
+            .lowBits(\.gpsOutputSentences, 0x1105, mask: 0x3F),
+            .flag(\.trackLog, 0x1106),
+            .byte(\.trackLogMethod, 0x1108),
+            .word(\.trackLogInterval, 0x1110),
+            .word(\.trackLogDistance, 0x1112),
+            .byte(\.positionSelected, 0x11C0),
+        ] + (0..<5).flatMap { i -> [SettingPlace<RadioSettings>] in
+            let start = 0x1120 + i * 0x20
+            return [
+                .bytes(\.positions[i].altitude, start, mask: SettingEntry.altitude.mask),
+                .bytes(\.positions[i].position, start + 4, mask: SettingEntry.position.mask),
+                .text(\.positions[i].name, start + 14, length: StoredPosition.nameLength),
+            ]
+        }
+    }
 
-        setFlag(0x1017, autoRepeaterShift)
-        set(0x1018, callKey)
-        setFlag(0x1019, toneBurstHold)
-        setFlag(0x101B, voxEnabled)
-        set(0x101C, voxGain)
-        set(0x101D, voxDelay)
-        set(0x101E, voxHysteresis)
-        set(0x101F, dtmfSpeed)
-        set(0x1020, dtmfHold)
-        set(0x1021, dtmfPause)
+    private static var listPlaces: [SettingPlace<RadioSettings>] {
+        (0..<10).flatMap { i -> [SettingPlace<RadioSettings>] in
+            [.text(\.dtmfCodes[i], 0x0040 + 16 * i, length: 16), .text(\.dtmfNames[i], 0x0100 + 16 * i, length: 16),
+             .text(\.echoLinkCodes[i], 0x0200 + 8 * i, length: 8), .text(\.echoLinkNames[i], 0x0250 + 8 * i, length: 8)]
+        } + VFOBand.limits.indices.map {
+            .bytes(\.vfoLimits[$0], 0x0750 + 8 * $0, mask: SettingEntry.megahertz(VFOBand.limits[$0].range).mask)
+        }
+    }
 
-        set(0x1024, cwPitch)
-        setFlag(0x1025, cwReverse)
-        setFlag(0x1026, qsoLog)
+    private static var equalizerPlaces: [SettingPlace<RadioSettings>] {
+        let switches: [SettingPlace<RadioSettings>] = [
+            .bit(\.rxEqualizer, 0x1067, mask: 0x01),
+            .bit(\.txEqualizerFM, 0x1067, mask: 0x02),
+            .bit(\.txEqualizerDV, 0x1067, mask: 0x04),
+        ]
+        let tx = (0..<4).map { SettingPlace<RadioSettings>.byte(\.txEqualizerLevels[$0], 0x1068 + $0) }
+        let rx = (0..<5).map { SettingPlace<RadioSettings>.byte(\.rxEqualizerLevels[$0], 0x106C + $0) }
+        return switches + tx + rx
+    }
 
-        set(0x1030, recallMethod)
-        set(0x1031, audioRecordingBand)
-        setFlag(0x1032, audioTxMonitor)
+    private static var menuPlaces: [SettingPlace<RadioSettings>] {
+        [
+            .byte(\.aBandTxPower, 0x0359),
+            .byte(\.aBandSquelch, 0x035B),
+            .flag(\.aBandAttenuator, 0x035C),
+            .byte(\.bBandTxPower, 0x0369),
+            .byte(\.bBandSquelch, 0x036B),
+            .byte(\.dualBandMode, 0x0396),
 
-        setFlag(0x1040, fmRadioEnabled)
-        set(0x1041, fmRadioAutoMute)
+            .byte(\.beatShift, 0x1000),
+            .flag(\.txInhibit, 0x1001),
+            .byte(\.detectOutSelect, 0x1002),
+            .byte(\.timeOutTimer, 0x1003),
+            .byte(\.barAntenna, 0x1005),
+            .byte(\.micSensitivity, 0x1006),
+            .flag(\.wxAlert, 0x1007),
+            .byte(\.ssbHighCut, 0x1008),
+            .byte(\.cwWidth, 0x1009),
+            .byte(\.amHighCut, 0x100A),
+            .byte(\.scanResumeAnalog, 0x100C),
+            .byte(\.scanResumeDigital, 0x100D),
+            .byte(\.scanTimeRestart, 0x100E),
+            .byte(\.scanCarrierRestart, 0x100F),
+            .flag(\.priorityScan, 0x1011),
+            .flag(\.scanAutoBacklight, 0x1012),
+            .byte(\.scanWeatherAuto, 0x1013),
+            .flag(\.autoRepeaterShift, 0x1018),
+            .byte(\.callKey, 0x1019),
+            .flag(\.toneBurstHold, 0x101A),
+            .flag(\.voxEnabled, 0x101B),
+            .byte(\.voxGain, 0x101C),
+            .byte(\.voxDelay, 0x101D),
+            .flag(\.voxTxOnBusy, 0x101E),
+            .byte(\.dtmfSpeed, 0x101F),
+            .byte(\.dtmfPause, 0x1020),
+            .flag(\.dtmfTxHold, 0x1021),
+            .byte(\.cwPitch, 0x1024),
+            .flag(\.cwReverse, 0x1026),
+            .flag(\.qsoLog, 0x1027),
+            .bit(\.ledControlRx, 0x1028, mask: 0x01),
+            .bit(\.ledControlFmRadio, 0x1028, mask: 0x02),
+            .byte(\.recallMethod, 0x1030),
+            .byte(\.audioRecordingBand, 0x1031),
+            .flag(\.audioTxMonitor, 0x1032),
+            .flag(\.fmRadioEnabled, 0x1040),
+            .byte(\.fmRadioAutoMute, 0x1041),
 
-        set(0x1060, displayBacklight)
-        set(0x1061, displayBacklightTimer)
-        set(0x1062, displayBrightness)
-        set(0x1063, displaySingleBand)
-        set(0x1064, displayMeterType)
-        set(0x1065, displayBgColor)
+            .byte(\.displayBacklight, 0x1060),
+            .byte(\.displayBacklightTimer, 0x1061),
+            .byte(\.displayBrightness, 0x1062),
+            .byte(\.displaySingleBand, 0x1063),
+            .byte(\.displayMeterType, 0x1064),
+            .byte(\.displayBgColor, 0x1065),
+            .byte(\.audioBalance, 0x1066),
+            .flag(\.beep, 0x1071),
+            .byte(\.beepVolume, 0x1072),
+            .byte(\.voiceGuidance, 0x1073),
+            .byte(\.voiceGuidanceVolume, 0x1074),
+            .byte(\.usbAudioOutputLevel, 0x1075),
+            .byte(\.batterySaver, 0x1076),
+            .byte(\.autoPowerOff, 0x1077),
+            .flag(\.btEnabled, 0x1078),
+            .flag(\.btAutoConnect, 0x1079),
+            .byte(\.pf1Key, 0x107A),
+            .byte(\.pf2Key, 0x107B),
+            .byte(\.pf1MicKey, 0x107C),
+            .byte(\.pf2MicKey, 0x107D),
+            .byte(\.pf3MicKey, 0x107E),
+            .byte(\.cursorShift, 0x107F),
+            .text(\.secretAccessCode, 0x1080, length: 3),
+            .byte(\.timeZone, 0x1083),
+            .bit(\.keyLockKeys, 0x1084, mask: 0x01),
+            .bit(\.keyLockFrequency, 0x1084, mask: 0x02),
+            .flag(\.dtmfLock, 0x1085),
+            .flag(\.micLock, 0x1086),
+            .flag(\.volumeLock, 0x1087),
+            .byte(\.speedUnit, 0x1088),
+            .byte(\.altitudeUnit, 0x1089),
+            .byte(\.tempUnit, 0x108A),
+            .byte(\.latLongUnit, 0x108B),
+            .byte(\.gridSquare, 0x108C),
+            .byte(\.usbFunction, 0x108D),
+            .byte(\.pcOutputGpsInterface, 0x108E),
+            .byte(\.pcOutputAprsInterface, 0x108F),
+            .byte(\.kissInterface, 0x1090),
+            .byte(\.dvDrInterface, 0x1091),
+            .byte(\.language, 0x1092),
+            .byte(\.dvGatewayInterface, 0x1093),
+            .byte(\.batteryCharging, 0x1094),
+            .byte(\.callsignReadout, 0x1095),
+            .byte(\.infoBacklight, 0x1096),
+            .byte(\.voiceGuidanceSpeed, 0x1097),
+            .text(\.powerOnMessage, 0x10C0, length: 16),
+            .text(\.bluetoothName, 0x10D0, length: 19),
+        ]
+    }
+}
 
-        set(0x1066, audioBalance)
-        setFlag(0x1071, beep)
-        set(0x1072, beepVolume)
-        set(0x1073, voiceGuidance)
-        setFlag(0x1075, usbAudio)
-
-        set(0x1076, batterySaver)
-        set(0x1077, autoPowerOff)
-        setFlag(0x1078, btEnabled)
-        setFlag(0x1079, btAutoConnect)
-
-        set(0x107A, pf1Key)
-        set(0x107B, pf2Key)
-        set(0x107C, pf1MicKey)
-        set(0x107D, pf2MicKey)
-        set(0x107E, pf3MicKey)
-        setFlag(0x107F, cursorShift)
-
-        set(0x1086, keysLockType)
-        setFlag(0x1087, dtmfLock)
-        setFlag(0x1088, micLock)
-        setFlag(0x1089, volumeLock)
-
-        set(0x108A, speedUnit)
-        set(0x108B, altitudeUnit)
-        set(0x108C, tempUnit)
-        set(0x108D, latLongUnit)
-        set(0x108E, gridSquare)
-
-        set(0x108F, interfaceType)
-        set(0x1090, language)
-        set(0x1091, batteryCharging)
-        set(0x1092, callsignReadout)
-        set(0x1093, infoBacklight)
-        set(0x1094, voiceGuidanceSpeed)
-
-        setFlag(0x1095, ledControlRx)
-        setFlag(0x1096, ledControlFmRadio)
-        set(0x1097, usbFunction)
-        set(0x1098, pcOutputGpsInterface)
-        set(0x1099, pcOutputAprsInterface)
-        set(0x109A, kissInterface)
-        set(0x109B, dvDrInterface)
-        set(0x109C, usbAudioOutputLevel)
-        set(0x1074, voiceGuidanceVolume)
-        set(0x1002, detectOutSelect)
-        setStr(0x10A0, powerOnMessage, length: 16)
-
-        set(0x0359, aBandTxPower)
-        set(0x0369, bBandTxPower)
-        set(0x035B, aBandSquelch)
-        set(0x036B, bBandSquelch)
-        setFlag(0x035C, aBandAttenuator)
-        set(0x0396, dualBandMode)
-        set(0x02B0, positionSource)
+extension RadioSettings {
+    init(from image: Data) {
+        self.init()
+        readPlaces(from: image)
+        offsets = VFOBand.offsets.map { $0.offset(in: image) }
+        fmNarrow = VFOBand.narrow.map { $0.isNarrow(in: image) }
     }
 }
 
 // MARK: - Option label tables
 
 extension RadioSettings {
+    static let positionAmbiguityOptions = ["Off", "1 digit", "2 digits", "3 digits", "4 digits"]
+    static let gpsOperatingModeOptions = ["Normal", "GPS Receiver"]
+    static let gpsBatterySaverOptions = ["Off", "1 min", "2 min", "4 min", "8 min", "Auto"]
+    static let trackLogMethodOptions = ["Time", "Distance", "Beacon"]
+    /// Menu 406: one bit each, the first in bit 0.
+    static let gpsOutputSentenceNames = ["GPGGA", "GPGLL", "GPGSA", "GPGSV", "GPRMC", "GPVTG"]
+    static let equalizerBands        = ["0.4 kHz", "0.8 kHz", "1.6 kHz", "3.2 kHz", "6.4 kHz"]
+    static let txEqualizerOptions    = decibels(0...12)
+    static let rxEqualizerOptions    = decibels(0...18)
+    private static func decibels(_ stored: ClosedRange<UInt8>) -> [SettingOption] {
+        stored.map { SettingOption(value: $0, name: $0 > 9 ? "+\($0 - 9) dB" : $0 == 9 ? "0 dB" : "-\(9 - $0) dB") }
+    }
+    /// Quarter hours from UTC-14:00. UTC-0:15 to UTC-0:45 are stored in
+    /// another way and are not used anywhere, so they are left out.
+    static let timeZoneOptions: [SettingOption] = ((8...52).map { $0 } + (56...112).map { $0 }).map { stored in
+        let minutes = (stored - 56) * 15
+        return SettingOption(value: UInt8(stored), name: String(format: "UTC%@%d:%02d", minutes < 0 ? "-" : "+",
+                                                                 abs(minutes) / 60, abs(minutes) % 60))
+    }
+
+    /// What to know when the radio's time zone is not the Mac's: GPS and the NTP
+    /// server give UTC, and the radio turns it into local time with this setting.
+    /// It has no daylight saving time.
+    static func timeZoneAdvice(_ stored: UInt8, zone: TimeZone = .current, at date: Date = Date()) -> String? {
+        let mac = UInt8(clamping: zone.secondsFromGMT(for: date) / 900 + 56)
+        guard mac != stored, let name = timeZoneOptions.first(where: { $0.value == mac })?.name else { return nil }
+        return "This Mac is at \(name) now. Choose that time zone too, or GPS or the NTP server will change the radio’s clock again."
+    }
+
+    /// Menu 203 as one switch for each group. Turning one on adds it after the
+    /// others, and turning it off closes the gap.
+    func isGroupLinked(_ group: Int) -> Bool { groupLinks.contains(UInt8(group)) }
+    mutating func setGroup(_ group: Int, linked: Bool) {
+        guard linked != isGroupLinked(group) else { return }
+        var linkedGroups = groupLinks.filter { $0 != 0xFF && $0 != UInt8(group) }
+        if linked { linkedGroups.append(UInt8(group)) }
+        groupLinks = (0..<GROUP_COUNT).map { $0 < linkedGroups.count ? linkedGroups[$0] : 0xFF }
+    }
+
     static let ssbHighCutOptions     = ["2.2 kHz", "2.4 kHz", "2.6 kHz", "2.8 kHz", "3.0 kHz"]
     static let cwWidthOptions        = ["0.3 kHz", "0.5 kHz", "1.0 kHz", "1.5 kHz", "2.0 kHz"]
     static let amHighCutOptions      = ["3.0 kHz", "4.5 kHz", "6.0 kHz", "7.5 kHz"]
     static let timeOutTimerOptions   = ["0.5 min", "1.0 min", "1.5 min", "2.0 min", "2.5 min", "3.0 min", "3.5 min", "4.0 min", "4.5 min", "5.0 min", "10.0 min"]
-    static let micSensOptions        = ["Low", "Medium", "High"]
-    static let scanResumeOptions     = ["3 sec", "5 sec", "10 sec", "15 sec", "Busy", "Hold"]
-    static let priorityScanOptions   = ["Off", "Low", "High", "Bell"]
-    static let voxDelayOptions       = ["250 ms", "500 ms", "750 ms", "1000 ms", "1250 ms", "1500 ms", "1750 ms", "2000 ms"]
-    static let dtmfSpeedOptions      = ["Fast (50 ms)", "Slow (100 ms)"]
-    static let dtmfHoldOptions       = ["250 ms", "500 ms", "750 ms", "1000 ms"]
-    static let dtmfPauseOptions      = ["250 ms", "500 ms", "750 ms", "1000 ms", "1250 ms", "1500 ms", "1750 ms", "2000 ms"]
+    static let micSensOptions        = ["High", "Medium", "Low"]
+    static let scanResumeOptions     = ["Time", "Carrier", "Seek"]
+    static let callKeyOptions        = ["CALL", "1750 Hz"]
+    static let voxDelayOptions       = ["250 ms", "500 ms", "750 ms", "1000 ms", "1500 ms", "2000 ms", "3000 ms"]
+    static let dtmfSpeedOptions      = ["50 ms", "100 ms", "150 ms"]
+    static let dtmfPauseOptions      = ["100 ms", "250 ms", "500 ms", "750 ms", "1000 ms", "1500 ms", "2000 ms"]
     static let cwPitchOptions        = ["400 Hz", "500 Hz", "600 Hz", "700 Hz", "800 Hz", "900 Hz", "1000 Hz"]
-    static let recallOptions         = ["Frequency", "Scan"]
-    static let recordingBandOptions  = ["A Band", "B Band", "Both Bands"]
-    static let backlightOptions      = ["Auto", "Auto (DC-IN)", "Manual", "On"]
-    static let brightnessOptions     = ["High", "Medium", "Low"]
+    static let recallOptions         = ["All Bands", "Current Band"]
+    static let recordingBandOptions  = ["A Band", "B Band"]
+    static let backlightOptions      = ["Manual", "On", "Auto", "Auto (DC-IN)"]
+    static let brightnessOptions     = ["Low", "Medium", "High"]
     static let singleBandDisplayOptions = ["Off", "GPS (Altitude)", "GPS (GS)", "Date", "Demodulation Mode"]
     static let meterTypeOptions      = ["Type 1", "Type 2", "Type 3"]
     static let bgColorOptions        = ["Black", "White"]
@@ -409,16 +408,80 @@ extension RadioSettings {
     static let batterySaverOptions   = ["Off", "0.2 sec", "0.4 sec", "0.6 sec", "0.8 sec", "1.0 sec", "2.0 sec", "3.0 sec", "4.0 sec", "5.0 sec"]
     static let autoPowerOffOptions   = ["Off", "15 min", "30 min", "60 min"]
     static let txPowerOptions        = ["High", "Medium", "Low", "EL (Extra Low)"]
-    static let speedUnitOptions      = ["km/h", "mph", "knots"]
-    static let altUnitOptions        = ["Meters", "Feet"]
-    static let tempUnitOptions       = ["Celsius (°C)", "Fahrenheit (°F)"]
-    static let latLonOptions         = ["ddd.dddd", "ddd mm.mm", "ddd mm ss"]
+    static let speedUnitOptions      = ["mi/h, mile", "km/h, km", "knots, nautical mile"]
+    static let altUnitOptions        = ["Feet, inch", "Meters, mm"]
+    static let tempUnitOptions       = ["Fahrenheit (°F)", "Celsius (°C)"]
+    static let latLonOptions         = ["dd mm.mm", "dd mm ss.s"]
     static let gridSquareOptions     = ["Maidenhead Grid", "SAR Grid (CONV)", "SAR Grid (CELL)"]
     static let languageOptions       = ["English", "Japanese"]
     static let battChargingOptions   = ["Off", "On"]
-    static let pfKeyOptions          = [
-        "Off", "Band Select", "Monitor", "Low Power", "Lock",
-        "Scan", "T-CALL", "DG-ID", "VGS", "WX", "APRS", "Message"
+    static let beatShiftOptions      = (1...8).map { "Type \($0)" }
+    // 60 min is 3: set on a TH-D75 (firmware 1.03) and read back. CHIRP has 4,
+    // which that radio keeps but shows as Off.
+    static let weatherScanOptions    = ["Off", "15 min", "30 min", "60 min"]
+    static let balanceOptions        = [
+        "A 100, B 0", "A 100, B 25", "A 100, B 50", "A 100, B 75", "A 100, B 100 (Equal)",
+        "A 75, B 100", "A 50, B 100", "A 25, B 100", "A 0, B 100", "Operation Band Only",
+    ]
+    static let cursorShiftOptions    = ["Off", "1.0 sec", "1.5 sec", "2.0 sec"]
+
+    /// Functions that every PF key can have. The stored numbers have gaps.
+    private static let commonKeyOptions = [
+        SettingOption(value: 0, name: "Recording"),
+        SettingOption(value: 1, name: "Voice Message 1"),
+        SettingOption(value: 2, name: "Voice Message 2"),
+        SettingOption(value: 3, name: "Voice Message 3"),
+        SettingOption(value: 4, name: "Voice Message 4"),
+        SettingOption(value: 6, name: "Voice Guidance"),
+        SettingOption(value: 7, name: "Battery Level"),
+        SettingOption(value: 8, name: "VOX"),
+        SettingOption(value: 9, name: "Group Name"),
+        SettingOption(value: 10, name: "Balance"),
+        SettingOption(value: 11, name: "GPS"),
+        SettingOption(value: 12, name: "Track Log"),
+        SettingOption(value: 13, name: "SQL"),
+        SettingOption(value: 14, name: "SHIFT"),
+        SettingOption(value: 15, name: "STEP"),
+        SettingOption(value: 16, name: "LOW"),
+        SettingOption(value: 17, name: "Key Lock"),
+        SettingOption(value: 18, name: "Lockout"),
+        SettingOption(value: 19, name: "M>V"),
+        SettingOption(value: 20, name: "T.SEL"),
+        SettingOption(value: 21, name: "NEW"),
+        SettingOption(value: 22, name: "Voice Alert"),
+        SettingOption(value: 24, name: "LCD Brightness"),
+        SettingOption(value: 27, name: "DTMF CH0"),
+        SettingOption(value: 28, name: "EchoLink CH0"),
+        SettingOption(value: 29, name: "1750 Hz Tone"),
+    ]
+    /// Menus 940 and 941.
+    static let pfKeyOptions = commonKeyOptions + [SettingOption(value: 30, name: "M.IN")]
+    /// Menus 942 to 944.
+    static let micKeyOptions = commonKeyOptions + [
+        SettingOption(value: 31, name: "Screen Capture"),
+        SettingOption(value: 32, name: "MODE"),
+        SettingOption(value: 33, name: "MENU"),
+        SettingOption(value: 34, name: "A/B"),
+        SettingOption(value: 35, name: "VFO"),
+        SettingOption(value: 36, name: "MR"),
+        SettingOption(value: 37, name: "CALL"),
+        SettingOption(value: 38, name: "MSG"),
+        SettingOption(value: 39, name: "LIST"),
+        SettingOption(value: 40, name: "BCON"),
+        SettingOption(value: 41, name: "REV"),
+        SettingOption(value: 42, name: "TONE"),
+        SettingOption(value: 44, name: "MHz"),
+        SettingOption(value: 45, name: "MARK"),
+        SettingOption(value: 46, name: "DUAL"),
+        SettingOption(value: 47, name: "APRS"),
+        SettingOption(value: 48, name: "OBJ"),
+        SettingOption(value: 49, name: "ATT"),
+        SettingOption(value: 50, name: "FINE"),
+        SettingOption(value: 51, name: "POS"),
+        SettingOption(value: 52, name: "BAND"),
+        SettingOption(value: 53, name: "MONI"),
+        SettingOption(value: 54, name: "UP"),
+        SettingOption(value: 55, name: "DOWN"),
     ]
     static let detectOutOptions      = ["AF Output", "IF Output", "Detect Output"]
     static let usbFunctionOptions    = ["COM + AF/IF Output", "Mass Storage"]
@@ -440,297 +503,333 @@ extension MemoryMap {
 
 // MARK: - APRS Settings
 
-struct APRSSettings: Equatable {
+/// One of the five positions in Menu 401.
+struct StoredPosition: Equatable {
+    static let nameLength = 8
+
+    var name = ""
+    /// Stored as SettingEntry.position and SettingEntry.altitude.
+    var position = [UInt8](repeating: 0, count: 9)
+    var altitude = [UInt8](repeating: 0, count: 4)
+}
+
+/// One of the three objects in Menu 516.
+struct APRSObject: Equatable {
+    static let nameLength = 9
+    static let commentLength = 42
+
+    var name: String = ""
+    /// Stored as SettingEntry.position.
+    var position = [UInt8](repeating: 0, count: 9)
+    var type: UInt8 = 0
+    var method: UInt8 = 0
+    var symbolTable = UInt8(ascii: "/")
+    var symbolCode = UInt8(ascii: "E")
+    var comment: String = ""
+
+    static let typeOptions = ["Live Object", "Killed Object", "Live Item", "Killed Item"]
+    static let methodOptions = ["Off", "Temporary", "Auto (15 min)", "Auto (30 min)", "Auto (60 min)"]
+    static let symbolTableOptions = [SettingOption(value: UInt8(ascii: "/"), name: "Primary (/)"),
+                                     SettingOption(value: UInt8(ascii: "\\"), name: "Alternate (\\)")]
+        + "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".utf8.map {
+            SettingOption(value: $0, name: "Alternate with \(String(UnicodeScalar($0)))")
+        }
+}
+
+struct APRSSettings: ImageSettings {
 
     // MARK: - Basic Settings (Menus 500–509)
-    var myCallsign: String = ""          // up to 6 chars  @ 0x1200  (confirmed) Menu 500
-    var mySSID: UInt8 = 0                // 0–15           @ 0x1200  (confirmed, derived from callsign field "-N" suffix) Menu 500
-    var symbolTable: UInt8 = 0           // 0='/' 1='\'    @ 0x1367  (confirmed) Menu 501
-    var symbolCode: UInt8 = 0x3E         // APRS symbol    @ 0x1368  (confirmed) Menu 501
-    var positionComment: UInt8 = 0       // 0=OffDuty 1=Enroute 2=InService 3=Returning 4=Committed 5=Special 6=PRIORITY 7=EMERGENCY  @ 0x1222  (confirmed) Menu 501
-    // Status texts 1–5 with individual TX rates (Menu 503)
-    var statusText1: String = ""         // up to 45 chars @ 0x1230  (confirmed)
-    var statusTxRate1: UInt8 = 0         // 0=Off 1=1/1 2=1/2 3=1/4 4=1/8  @ 0x125D
-    var statusText2: String = ""         // up to 45 chars @ 0x1260  (confirmed)
-    var statusTxRate2: UInt8 = 0         //                @ 0x128D
-    var statusText3: String = ""         //                @ 0x1290  (confirmed)
-    var statusTxRate3: UInt8 = 0         //                @ 0x12BD
-    var statusText4: String = ""         //                @ 0x12C0  (confirmed)
-    var statusTxRate4: UInt8 = 0         //                @ 0x12ED
-    var statusText5: String = ""         //                @ 0x1300  (confirmed; after 16-byte gap)
-    var statusTxRate5: UInt8 = 0         //                @ 0x132D
-    var statusTextMessageSelected: UInt8 = 0  // 0–4, which status text is active  @ 0x122F
-    // Packet path (Menu 504)
-    var pathType: UInt8 = 0              // 0=New-N 1=Relay 2=Region 3=Others1 4=Others2 5=Others3  @ 0x1375  (confirmed)
-    var pathWide1_1: Bool = true         // WIDE1-1 On/Off  @ 0x1376  (confirmed)
-    var pathRelay: Bool = false          // RELAY On/Off    @ TODO: verify
-    var pathAbbr: String = ""            // up to 5 chars   @ TODO: verify
-    var pathTotalHops: UInt8 = 1         // 0–7             @ 0x1377  (confirmed)
-    var pathCustom: String = ""          // up to 79 chars  @ TODO: verify
-    // Data settings (Menus 505–509)
-    var dataSpeed: UInt8 = 0             // 0=1200bps 1=9600bps              @ 0x120C  (confirmed) Menu 505
-    var dataBand: UInt8 = 0              // 0=ABand 1=BBand                  @ 0x120B  (confirmed) Menu 506
-    var dcdSense: UInt8 = 0              // 0=Busy 1=DetectData 2=Off        @ 0x120D  (confirmed) Menu 507
-    var txDelay: UInt8 = 2               // 0=100ms 1=150ms 2=200ms 3=300ms 4=400ms 5=500ms 6=750ms 7=1000ms  @ 0x120F  (confirmed) Menu 508
-    var aprsLockFreq: Bool = false       // Lock frequency  @ 0x120A bit 0  (confirmed) Menu 509
-    var aprsLockPTT: Bool = false        // Lock PTT        @ 0x120A bit 1  (confirmed) Menu 509
-    var aprsLockKey: Bool = false        // Lock APRS key   @ 0x120A bit 2  (confirmed) Menu 509
+    var myCallsign: String = ""          // Menu 500: up to 6 characters
+    var mySSID: UInt8 = 0                // Menu 500: 0–15
+    var symbolTable: UInt8 = 0           // Menu 501: 0='/' 1='\'
+    var symbolCode: UInt8 = 0x3E         // Menu 501
+    var positionComment: UInt8 = 0       // Menu 502
+    var statusText1: String = ""         // Menu 503: up to 42 characters
+    var statusTxRate1: UInt8 = 0
+    var statusText2: String = ""
+    var statusTxRate2: UInt8 = 0
+    var statusText3: String = ""
+    var statusTxRate3: UInt8 = 0
+    var statusText4: String = ""
+    var statusTxRate4: UInt8 = 0
+    var statusText5: String = ""
+    var statusTxRate5: UInt8 = 0
+    var statusTextMessageSelected: UInt8 = 0  // Menu 503: 0–4, the text in use
+    var pathType: UInt8 = 0              // Menu 504
+    var pathWide1_1: Bool = true         // Menu 504, for New-N
+    var pathTotalHops: UInt8 = 1         // Menu 504, for New-N: 0–7
+    var dataSpeed: UInt8 = 0             // Menu 505, CAT AS
+    var dataBand: UInt8 = 0              // Menu 506
+    var dcdSense: UInt8 = 0              // Menu 507
+    var txDelay: UInt8 = 2               // Menu 508
+    var aprsLockFreq: Bool = false       // Menu 509
+    var aprsLockPTT: Bool = false        // Menu 509
+    var aprsLockKey: Bool = false        // Menu 509
 
-    // MARK: - Beacon TX Control (Menus 510–516)
-    var beaconMode: UInt8 = 0            // 0=Manual 1=PTT 2=Auto 3=SmartBeaconing  @ 0x136A  (confirmed) Menu 510
-    var beaconInterval: UInt8 = 1        // 0=0.2min 1=0.5min 2=1min … 9=30min 10=60min  @ 0x136B  (confirmed) Menu 511
-    var decayAlgorithm: Bool = false     // On/Off                           @ 0x136C  (confirmed) Menu 512
-    var propPathing: Bool = false        // On/Off                           @ 0x136D  (confirmed) Menu 513
-    var beaconIncludeSpeed: Bool = false // include speed in beacon          @ 0x1220  (confirmed) Menu 514
-    var beaconIncludeAlt: Bool = false   // include altitude in beacon       @ 0x1221  (confirmed) Menu 515
-
-    // MARK: - QSY Information (Menus 520–523)
-    var qsyInfoInStatus: Bool = false    // On/Off                           @ 0x0660  (TODO: verify) Menu 520
-    var qsyToneNarrow: Bool = false      // On/Off                           @ 0x0661  (TODO: verify) Menu 521
-    var qsyShiftOffset: Bool = false     // On/Off                           @ 0x0662  (TODO: verify) Menu 522
-    var qsyLimitDistance: UInt8 = 0      // 0=Off 1=10 2=20 … (miles/km/nm) @ 0x0663  (TODO: verify) Menu 523
+    // MARK: - Beacon TX Control (Menus 510–515)
+    var beaconMode: UInt8 = 0            // Menu 510, CAT PT
+    var beaconInterval: UInt8 = 1        // Menu 511
+    var decayAlgorithm: Bool = false     // Menu 512
+    var propPathing: Bool = false        // Menu 513
+    var beaconIncludeSpeed: Bool = false // Menu 514
+    var beaconIncludeAlt: Bool = false   // Menu 515
 
     // MARK: - SmartBeaconing (Menus 530–535)
-    var smartBeaconingLow: UInt8 = 5     // 2–30 mph/km/knots                @ 0x136E  (confirmed)
-    var smartBeaconingHigh: UInt8 = 70   // 2–90 mph/km/knots                @ 0x136F  (confirmed)
-    var smartBeaconingSlowRate: UInt8 = 30  // 1–100 min                     @ 0x1370  (confirmed)
-    var smartBeaconingFastRate: UInt8 = 120 // 10–180 sec                    @ 0x1371  (confirmed)
-    var smartBeaconingTurnAngle: UInt8 = 28  // 5–90 deg                     @ 0x1372  (confirmed)
-    var smartBeaconingTurnSlope: UInt8 = 26  // 1–255 (10deg/speed)          @ 0x1373  (confirmed)
-    var smartBeaconingTurnTime: UInt8 = 60   // 5–180 sec                    @ 0x1374  (confirmed)
+    var smartBeaconingLow: UInt8 = 5     // Menu 530: 2–30
+    var smartBeaconingHigh: UInt8 = 70   // Menu 530: 2–90
+    var smartBeaconingSlowRate: UInt8 = 30   // Menu 531: 1–100 min
+    var smartBeaconingFastRate: UInt8 = 120  // Menu 532: 10–180 sec
+    var smartBeaconingTurnAngle: UInt8 = 28  // Menu 533: 5–90 degrees
+    var smartBeaconingTurnSlope: UInt8 = 26  // Menu 534: 1–255
+    var smartBeaconingTurnTime: UInt8 = 60   // Menu 535: 5–180 sec
 
-    // MARK: - Waypoint (Menus 540–542)
-    var waypointFormat: UInt8 = 0        // 0=NMEA 1=MAGELLAN 2=KENWOOD      @ 0x0680  (TODO: verify) Menu 540
-    var waypointLength: UInt8 = 0        // 0=6-Char 1=7-Char 2=8-Char 3=9-Char  @ 0x0681  (TODO: verify) Menu 541
-    var waypointOutput: UInt8 = 0        // 0=All 1=Local 2=Filtered         @ 0x0682  (TODO: verify) Menu 542
+    // MARK: - Packet path (Menu 504), for Relay, Region and Others
+    var pathRelay: Bool = true
+    var pathRelayHops: UInt8 = 1         // 0–7
+    var pathRegionName: String = ""      // up to 5 characters
+    var pathRegionHops: UInt8 = 1        // 0–7
+    /// Others 1 to 3: digipeater callsigns, separated by commas.
+    var pathOthers = [String](repeating: "", count: 3)
+    static let pathOthersLengths = [79, 29, 29]
 
-    // MARK: - Packet Filter (Menus 550–551)
-    var positionLimit: UInt8 = 0         // 0=Off 1=10 2=20 … (miles/km/nm) @ 0x0690  (TODO: verify) Menu 550
-    var filterType: UInt8 = 0            // bitmask: Weather/Digipeater/Mobile/Object/NAVITRA/1-WAY/Others  @ 0x0691  (TODO: verify) Menu 551
+    // MARK: - Objects (Menu 516)
+    var objects = [APRSObject](repeating: APRSObject(), count: 3)
+    var objectSelected: UInt8 = 0        // 0–2, the object in use
 
-    // MARK: - Message (Menus 560–564)
-    var autoReply: Bool = false          // On/Off                           @ 0x06A0  (TODO: verify) Menu 561
-    var replyTo: String = ""             // up to 9 chars                    @ 0x06A1  (TODO: verify) Menu 562
-    var replyDelay: UInt8 = 0            // 0=0s 1=10s 2=20s 3=30s 4=60s    @ 0x06AA  (TODO: verify) Menu 563
-    var replyMessage: String = ""        // up to 50 chars                   @ 0x06AB  (TODO: verify) Menu 564
+    // MARK: - QSY (Menus 520–523)
+    var qsyInStatus: Bool = false        // Menu 520
+    var qsyToneNarrow: Bool = false      // Menu 521
+    var qsyShiftOffset: Bool = false     // Menu 522
+    var qsyLimit: UInt8 = 0              // Menu 523: tens of miles, km or nm, 0 = off
+
+    // MARK: - Waypoint and packet filter (Menus 540–551)
+    var waypointFormat: UInt8 = 0        // Menu 540
+    var waypointLength: UInt8 = 6        // Menu 541: 6–9 characters
+    var waypointOutput: UInt8 = 0        // Menu 542
+    var positionLimit: UInt8 = 0         // Menu 550: as the QSY limit
+    var filterTypes: UInt8 = 0x7F        // Menu 551, one bit each
+
+    // MARK: - Messages (Menus 560–564)
+    var userPhrases = [String](repeating: "", count: 20)   // Menu 560: up to 32 characters
+    var autoReply: Bool = false          // Menu 561
+    var autoReplyTo: String = ""         // Menu 562
+    var autoReplyDelay: UInt8 = 1        // Menu 563
+    var autoReplyText: String = ""       // Menu 564: up to 50 characters
 
     // MARK: - Notification (Menus 570–575)
-    var rxBeep: UInt8 = 0                // 0=Off 1=MessageOnly 2=Mine 3=AllNew 4=All  @ 0x06C0  (TODO: verify) Menu 570
-    var txBeep: Bool = false             // On/Off                           @ 0x06C1  (TODO: verify) Menu 571
-    var specialCall: String = ""         // up to 9 chars                    @ 0x06C2  (TODO: verify) Menu 572
-    var displayArea: UInt8 = 0           // 0=EntireAlways 1=EntireDisplay 2=OneLine  @ 0x06CB  (TODO: verify) Menu 573
-    var interruptTime: UInt8 = 1         // 0=3s 1=5s 2=10s 3=20s 4=30s 5=60s 6=Infinite  @ 0x06CC  (TODO: verify) Menu 574
-    var aprsVoice: Bool = false          // On/Off                           @ 0x06CD  (TODO: verify) Menu 575
+    var rxBeep: UInt8 = 0                // Menu 570
+    var txBeep: Bool = false             // Menu 571
+    var specialCall: String = ""         // Menu 572
+    var displayArea: UInt8 = 0           // Menu 573
+    var interruptTime: UInt8 = 0         // Menu 574
+    var aprsVoice: Bool = false          // Menu 575
 
     // MARK: - Digipeat (Menus 580–588)
-    var digipeatMyCall: Bool = false     // On/Off                           @ 0x06D0  (TODO: verify) Menu 580
-    var uiCheckTime: UInt8 = 28          // 1–250 sec                        @ 0x06D1  (TODO: verify) Menu 581
-    var uiDigipeat: Bool = false         // On/Off                           @ 0x06D2  (TODO: verify) Menu 582
-    var uiDigiAliases: String = ""       // up to 9 chars × 4                @ 0x06D3  (TODO: verify) Menu 583
-    var uiFlood: Bool = false            // On/Off                           @ 0x06D4  (TODO: verify) Menu 584
-    var uiFloodAlias: String = ""        // up to 5 chars                    @ 0x06D5  (TODO: verify) Menu 585
-    var uiFloodSubstitution: UInt8 = 0   // 0=First 1=ID 2=NOID              @ 0x06D6  (TODO: verify) Menu 586
-    var uiTrace: Bool = false            // On/Off                           @ 0x06D7  (TODO: verify) Menu 587
-    var uiTraceAlias: String = ""        // up to 5 chars                    @ 0x06D8  (TODO: verify) Menu 588
+    var digipeatMyCall: Bool = false     // Menu 580
+    var uiCheck: UInt8 = 28              // Menu 581: seconds, 0–250
+    var uiDigipeat: Bool = false         // Menu 582
+    var uiDigiAliases: String = ""       // Menu 583: up to 4, separated by commas
+    var uiFlood: Bool = false            // Menu 584
+    var uiFloodAlias: String = ""        // Menu 585
+    var uiFloodSubstitution: UInt8 = 2   // Menu 586
+    var uiTrace: Bool = false            // Menu 587
+    var uiTraceAlias: String = ""        // Menu 588
 
     // MARK: - Others (Menus 590–595)
-    var pcOutput: UInt8 = 0              // 0=Off 1=On (sentence type)       @ 0x06E0  (TODO: verify) Menu 590
-    var network: UInt8 = 0              //                                   @ 0x06E1  (TODO: verify) Menu 591
-    var voiceAlert: Bool = false         // On/Off                           @ 0x06E2  (TODO: verify) Menu 592
-    var vaFrequency: UInt8 = 0           //                                   @ 0x06E3  (TODO: verify) Menu 593
-    var messageGroupCode: String = ""    // up to 9 chars                    @ 0x06E4  (TODO: verify) Menu 594
-    var bulletinGroupCode: String = ""   // up to 9 chars                    @ 0x06ED  (TODO: verify) Menu 595
+    var pcOutput: UInt8 = 0              // Menu 590
+    var network: UInt8 = 0               // Menu 591
+    var altnetAddress: String = ""       // Menu 591, for Altnet
+    var voiceAlert: UInt8 = 0            // Menu 592
+    var voiceAlertTone: UInt8 = 12       // Menu 593
+    var messageGroups: String = ""       // Menu 594: up to 6, separated by commas
+    var bulletinGroups: String = ""      // Menu 595: up to 6, separated by commas
 
-    init(from data: Data) {
-        let base = data.startIndex
-        func b(_ offset: Int) -> UInt8 {
-            let idx = base + offset
-            guard idx < data.endIndex else { return 0 }
-            return data[idx]
-        }
-        func flag(_ offset: Int) -> Bool { b(offset) != 0 }
-        func str(_ offset: Int, length: Int) -> String {
-            let start = base + offset
-            guard start < data.endIndex else { return "" }
-            let end = Swift.min(start + length, data.endIndex)
-            let trimmed = data[start..<end].prefix(while: { $0 != 0x00 && $0 != 0xFF })
-            return String(bytes: trimmed, encoding: .ascii) ?? ""
-        }
+    /// Longest status text the radio takes.
+    static let statusTextLength = 42
 
-        // 0x1200–0x1208: MY CALLSIGN+SSID (9 bytes, confirmed)
-        // Format: callsign null-terminated (up to 6 bytes), then optional "-N" SSID suffix
-        let csStart = base + 0x1200
-        if csStart < data.endIndex {
-            let csSlice = data[csStart..<Swift.min(csStart + 9, data.endIndex)]
-            if let nullIdx = csSlice.firstIndex(of: 0x00) {
-                myCallsign = String(bytes: csSlice[csSlice.startIndex..<nullIdx], encoding: .ascii) ?? ""
-                let afterNull = csSlice.index(after: nullIdx)
-                if afterNull < csSlice.endIndex && csSlice[afterNull] == UInt8(ascii: "-") {
-                    let ssidStart = csSlice.index(after: afterNull)
-                    let ssidBytes = csSlice[ssidStart...].prefix(while: { $0 != 0x00 && $0 != 0xFF })
-                    mySSID = UInt8(String(bytes: ssidBytes, encoding: .ascii) ?? "0") ?? 0
-                } else {
-                    mySSID = 0
-                }
-            } else {
-                let raw = csSlice.prefix(while: { $0 != 0xFF })
-                myCallsign = String(bytes: raw, encoding: .ascii) ?? ""
-                mySSID = 0
-            }
-        }
-
-        // 0x120A: APRSLock bitfield — bit0=Frequency, bit1=PTT, bit2=APRSKey (confirmed)
-        let lockByte = b(0x120A)
-        aprsLockFreq = (lockByte & 0x01) != 0
-        aprsLockPTT  = (lockByte & 0x02) != 0
-        aprsLockKey  = (lockByte & 0x04) != 0
-
-        // 0x120B: DataBand  0=ABand 1=BBand  (confirmed)
-        // 0x120C: DataSpeed  0=1200bps 1=9600bps  (confirmed)
-        // 0x120D: DCDSense  0=Busy 1=DetectData 2=Off  (confirmed)
-        // 0x120F: TxDelay  0=100ms…7=1000ms  (confirmed)
-        dataBand  = b(0x120B)
-        dataSpeed = b(0x120C)
-        dcdSense  = b(0x120D)
-        txDelay   = b(0x120F)
-
-        // 0x1220: BeaconInformationSpeed  (confirmed)
-        // 0x1221: BeaconInformationAltitude  (confirmed)
-        // 0x1222: PositionComment index  (confirmed)
-        // 0x122F: StatusTextMessageSelected  (confirmed)
-        beaconIncludeSpeed        = flag(0x1220)
-        beaconIncludeAlt          = flag(0x1221)
-        positionComment           = b(0x1222)
-        statusTextMessageSelected = b(0x122F)
-
-        // Status texts: 5 × STATUSTXTMESSAGE structs, each 48 bytes
-        //   text at byte 0 (45 chars, null-terminated), txRate at byte 45
-        // 0x1230–0x125F: StatusText[0]  (confirmed)
-        // 0x1260–0x128F: StatusText[1]  (confirmed)
-        // 0x1290–0x12BF: StatusText[2]  (confirmed)
-        // 0x12C0–0x12EF: StatusText[3]  (confirmed)
-        // 0x12F0–0x12FF: Unknown13F0[16] padding — skipped
-        // 0x1300–0x132F: StatusTextMessage5  (confirmed)
-        statusText1  = str(0x1230, length: 45); statusTxRate1 = b(0x1230 + 45)
-        statusText2  = str(0x1260, length: 45); statusTxRate2 = b(0x1260 + 45)
-        statusText3  = str(0x1290, length: 45); statusTxRate3 = b(0x1290 + 45)
-        statusText4  = str(0x12C0, length: 45); statusTxRate4 = b(0x12C0 + 45)
-        statusText5  = str(0x1300, length: 45); statusTxRate5 = b(0x1300 + 45)
-
-        // 0x1367: Symbol table byte ('/' = primary, '\' = secondary)  (confirmed)
-        // 0x1368: Symbol code byte  (confirmed)
-        let tblByte = b(0x1367)
-        symbolTable = (tblByte == UInt8(ascii: "\\")) ? 1 : 0
-        symbolCode  = b(0x1368)
-
-        // 0x136A: BeaconMethod (beaconMode)  (confirmed)
-        // 0x136B: BeaconInitialInterval  (confirmed)
-        // 0x136C: BeaconDelayAlgorithm  (confirmed)
-        // 0x136D: BeaconProportionalPathing  (confirmed)
-        beaconMode     = b(0x136A)
-        beaconInterval = b(0x136B)
-        decayAlgorithm = flag(0x136C)
-        propPathing    = flag(0x136D)
-
-        // 0x136E: SmartBeacon_LowSpeed  (confirmed)
-        // 0x136F: SmartBeacon_HighSpeed  (confirmed)
-        // 0x1370: SmartBeacon_SlowRate  (confirmed)
-        // 0x1371: SmartBeacon_FastRate  (confirmed)
-        // 0x1372: SmartBeacon_TurnAngle  (confirmed)
-        // 0x1373: SmartBeacon_TurnSlope  (confirmed)
-        // 0x1374: SmartBeacon_TurnTime  (confirmed)
-        smartBeaconingLow       = b(0x136E)
-        smartBeaconingHigh      = b(0x136F)
-        smartBeaconingSlowRate  = b(0x1370)
-        smartBeaconingFastRate  = b(0x1371)
-        smartBeaconingTurnAngle = b(0x1372)
-        smartBeaconingTurnSlope = b(0x1373)
-        smartBeaconingTurnTime  = b(0x1374)
-
-        // 0x1375: PacketPathType  (confirmed)
-        // 0x1376: NewN_Wide1  (confirmed)
-        // 0x1377: NewN_TotalHops  (confirmed)
-        pathType      = b(0x1375)
-        pathWide1_1   = flag(0x1376)
-        pathTotalHops = b(0x1377)
+    static var places: [SettingPlace<APRSSettings>] {
+        basicPlaces + objectPlaces + packetPlaces + messagePlaces + digipeatPlaces
     }
 
-    func write(to data: inout Data) {
-        let base = data.startIndex
-        func set(_ offset: Int, _ value: UInt8) {
-            let idx = base + offset
-            guard idx < data.endIndex else { return }
-            data[idx] = value
+    private static var objectPlaces: [SettingPlace<APRSSettings>] {
+        [.byte(\.objectSelected, 0x19C0)] + (0..<3).flatMap { i -> [SettingPlace<APRSSettings>] in
+            let start = 0x1900 + i * 0x40
+            return [
+                .bytes(\.objects[i].position, start, mask: SettingEntry.position.mask),
+                .text(\.objects[i].name, start + 9, length: APRSObject.nameLength),
+                .byte(\.objects[i].type, start + 18),
+                .byte(\.objects[i].method, start + 19),
+                .byte(\.objects[i].symbolTable, start + 20),
+                .byte(\.objects[i].symbolCode, start + 21),
+                .text(\.objects[i].comment, start + 22, length: APRSObject.commentLength),
+            ]
         }
-        func setFlag(_ offset: Int, _ value: Bool) { set(offset, value ? 1 : 0) }
-        func setStr(_ offset: Int, _ value: String, length: Int) {
-            let bytes = Array(value.utf8.prefix(length))
-            for (i, byte) in bytes.enumerated() { set(offset + i, byte) }
-            for i in bytes.count..<length { set(offset + i, 0x00) }
+    }
+
+    private static var packetPlaces: [SettingPlace<APRSSettings>] {
+        [
+            .flag(\.qsyInStatus, 0x1361),
+            .flag(\.qsyToneNarrow, 0x1362),
+            .flag(\.qsyShiftOffset, 0x1363),
+            .byte(\.qsyLimit, 0x1364),
+            .byte(\.waypointFormat, 0x1213),
+            .byte(\.waypointLength, 0x1214),
+            .byte(\.waypointOutput, 0x1215),
+            .byte(\.positionLimit, 0x1365),
+            .lowBits(\.filterTypes, 0x1366, mask: 0x7F),
+            .flag(\.pathRelay, 0x1378),
+            .byte(\.pathRelayHops, 0x1379),
+            .text(\.pathRegionName, 0x137A, length: 5),
+            .byte(\.pathRegionHops, 0x137F),
+            .text(\.pathOthers[0], 0x1380, length: pathOthersLengths[0]),
+            .text(\.pathOthers[1], 0x13CF, length: pathOthersLengths[1]),
+            .text(\.pathOthers[2], 0x1400, length: pathOthersLengths[2]),
+            .byte(\.pcOutput, 0x1216),
+            .byte(\.network, 0x1460),
+            .text(\.altnetAddress, 0x1461, length: 6),
+        ]
+    }
+
+    private static var messagePlaces: [SettingPlace<APRSSettings>] {
+        let phrases = (0..<20).map {
+            SettingPlace<APRSSettings>.text(\.userPhrases[$0], 0x1500 + $0 * 32, length: userPhraseLength)
         }
+        return phrases + [
+            .flag(\.autoReply, 0x14B0),
+            .byte(\.autoReplyDelay, 0x14B1),
+            .text(\.autoReplyText, 0x14B2, length: 67),
+            .text(\.autoReplyTo, 0x14F5, length: 9),
+            .byte(\.rxBeep, 0x185E),
+            .flag(\.txBeep, 0x185F),
+            .text(\.specialCall, 0x1860, length: 9),
+            .byte(\.displayArea, 0x1869),
+            .byte(\.interruptTime, 0x186A),
+            .flag(\.aprsVoice, 0x1219),
+            .byte(\.voiceAlert, 0x121A),
+            .byte(\.voiceAlertTone, 0x121B),
+            .text(\.messageGroups, 0x1800, length: 59),
+            .text(\.bulletinGroups, 0x183B, length: 35),
+        ]
+    }
 
-        // 0x1200–0x1208: MY CALLSIGN+SSID (9 bytes, confirmed)
-        for i in 0..<9 { set(0x1200 + i, 0x00) }
-        let csBytes = Array(myCallsign.utf8.prefix(6))
-        for (i, byte) in csBytes.enumerated() { set(0x1200 + i, byte) }
-        if mySSID > 0 {
-            let ssidFieldStart = 0x1200 + csBytes.count + 1
-            for (i, byte) in "-\(mySSID)".utf8.prefix(3).enumerated() {
-                if ssidFieldStart + i < 0x1200 + 9 { set(ssidFieldStart + i, byte) }
-            }
+    private static var digipeatPlaces: [SettingPlace<APRSSettings>] {
+        [
+            .flag(\.digipeatMyCall, 0x146C),
+            .byte(\.uiCheck, 0x146D),
+            .flag(\.uiDigipeat, 0x146E),
+            .text(\.uiDigiAliases, 0x146F, length: 39),
+            .flag(\.uiTrace, 0x14A0),
+            .text(\.uiTraceAlias, 0x14A1, length: 5),
+            .flag(\.uiFlood, 0x14A6),
+            .text(\.uiFloodAlias, 0x14A7, length: 5),
+            .byte(\.uiFloodSubstitution, 0x14AC),
+        ]
+    }
+
+    private static var basicPlaces: [SettingPlace<APRSSettings>] {
+        [
+            .bit(\.aprsLockFreq, 0x120A, mask: 0x01),
+            .bit(\.aprsLockPTT, 0x120A, mask: 0x02),
+            .bit(\.aprsLockKey, 0x120A, mask: 0x04),
+            .byte(\.dataBand, 0x120B),
+            .byte(\.dataSpeed, 0x120C),
+            .byte(\.dcdSense, 0x120D),
+            .byte(\.txDelay, 0x120F),
+            .flag(\.beaconIncludeSpeed, 0x1220),
+            .flag(\.beaconIncludeAlt, 0x1221),
+            .byte(\.positionComment, 0x1222),
+            .byte(\.statusTextMessageSelected, 0x122F),
+
+            // The TX rate follows the text. There is a gap before the fifth.
+            .text(\.statusText1, 0x1230, length: statusTextLength),
+            .byte(\.statusTxRate1, 0x1230 + statusTextLength),
+            .text(\.statusText2, 0x1260, length: statusTextLength),
+            .byte(\.statusTxRate2, 0x1260 + statusTextLength),
+            .text(\.statusText3, 0x1290, length: statusTextLength),
+            .byte(\.statusTxRate3, 0x1290 + statusTextLength),
+            .text(\.statusText4, 0x12C0, length: statusTextLength),
+            .byte(\.statusTxRate4, 0x12C0 + statusTextLength),
+            .text(\.statusText5, 0x1300, length: statusTextLength),
+            .byte(\.statusTxRate5, 0x1300 + statusTextLength),
+
+            .byte(\.symbolCode, 0x1368),
+            .byte(\.beaconMode, 0x136A),
+            .byte(\.beaconInterval, 0x136B),
+            .flag(\.decayAlgorithm, 0x136C),
+            .flag(\.propPathing, 0x136D),
+            .byte(\.smartBeaconingLow, 0x136E),
+            .byte(\.smartBeaconingHigh, 0x136F),
+            .byte(\.smartBeaconingSlowRate, 0x1370),
+            .byte(\.smartBeaconingFastRate, 0x1371),
+            .byte(\.smartBeaconingTurnAngle, 0x1372),
+            .byte(\.smartBeaconingTurnSlope, 0x1373),
+            .byte(\.smartBeaconingTurnTime, 0x1374),
+            .byte(\.pathType, 0x1375),
+            .flag(\.pathWide1_1, 0x1376),
+            .byte(\.pathTotalHops, 0x1377),
+        ]
+    }
+
+    private static let callsignPlace = 0x1200
+    private static let symbolTablePlace = 0x1367
+}
+
+extension APRSSettings {
+    init(from image: Data) {
+        self.init()
+        readPlaces(from: image)
+        symbolTable = image.uint8(at: Self.symbolTablePlace) == UInt8(ascii: "\\") ? 1 : 0
+
+        // Six characters for the callsign, then "-7" for SSID 7. Zero bytes
+        // fill the callsign up, so leave them out before looking for the "-".
+        let field = (0..<9).map { image.uint8(at: Self.callsignPlace + $0) }
+            .filter { $0 != 0x00 && $0 != 0xFF }
+        let parts = (String(bytes: field, encoding: .ascii) ?? "")
+            .split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        myCallsign = parts.first.map(String.init) ?? ""
+        mySSID = parts.count > 1 ? UInt8(parts[1]) ?? 0 : 0
+    }
+
+    func write(to image: inout Data) {
+        let current = APRSSettings(from: image)
+        writePlaces(to: &image)
+        if symbolTable != current.symbolTable {
+            image.setUInt8(symbolTable == 1 ? UInt8(ascii: "\\") : UInt8(ascii: "/"), at: Self.symbolTablePlace)
         }
-
-        // 0x120A: APRSLock bitfield
-        let lockByte: UInt8 = (aprsLockFreq ? 0x01 : 0) | (aprsLockPTT ? 0x02 : 0) | (aprsLockKey ? 0x04 : 0)
-        set(0x120A, lockByte)
-
-        set(0x120B, dataBand)
-        set(0x120C, dataSpeed)
-        set(0x120D, dcdSense)
-        set(0x120F, txDelay)
-
-        setFlag(0x1220, beaconIncludeSpeed)
-        setFlag(0x1221, beaconIncludeAlt)
-        set(0x1222, positionComment)
-        set(0x122F, statusTextMessageSelected)
-
-        // Status texts: 5 × 48-byte STATUSTXTMESSAGE structs (text 45 bytes + txRate 1 byte + 2 padding)
-        setStr(0x1230, statusText1, length: 45); set(0x1230 + 45, statusTxRate1)
-        setStr(0x1260, statusText2, length: 45); set(0x1260 + 45, statusTxRate2)
-        setStr(0x1290, statusText3, length: 45); set(0x1290 + 45, statusTxRate3)
-        setStr(0x12C0, statusText4, length: 45); set(0x12C0 + 45, statusTxRate4)
-        setStr(0x1300, statusText5, length: 45); set(0x1300 + 45, statusTxRate5)
-
-        // Symbol
-        set(0x1367, symbolTable == 1 ? 0x5C : 0x2F)  // '\' or '/'
-        set(0x1368, symbolCode)
-
-        // Beacon
-        set(0x136A, beaconMode)
-        set(0x136B, beaconInterval)
-        setFlag(0x136C, decayAlgorithm)
-        setFlag(0x136D, propPathing)
-
-        // SmartBeaconing
-        set(0x136E, smartBeaconingLow)
-        set(0x136F, smartBeaconingHigh)
-        set(0x1370, smartBeaconingSlowRate)
-        set(0x1371, smartBeaconingFastRate)
-        set(0x1372, smartBeaconingTurnAngle)
-        set(0x1373, smartBeaconingTurnSlope)
-        set(0x1374, smartBeaconingTurnTime)
-
-        // Path
-        set(0x1375, pathType)
-        setFlag(0x1376, pathWide1_1)
-        set(0x1377, pathTotalHops)
+        if myCallsign != current.myCallsign || mySSID != current.mySSID {
+            image.setSettingText(myCallsign, at: Self.callsignPlace, length: 6)
+            image.setSettingText(mySSID > 0 ? "-\(mySSID)" : "", at: Self.callsignPlace + 6, length: 3)
+        }
     }
 }
 
 extension APRSSettings {
-    // Beacon mode encoding confirmed by memory diff:
-    // 0x00=PTT  0x01=Manual  0x02=Auto  0x03=SmartBeaconing
-    static let beaconModeOptions      = ["PTT", "Manual", "Auto", "SmartBeaconing"]
+    static let userPhraseLength       = 32
+    static let autoReplyTextLength    = 50
+    /// Menus 523 and 550. The unit is the one chosen in Menu 970.
+    static let distanceLimitOptions   = (0...250).map { $0 == 0 ? "Off" : "\($0 * 10)" }
+    static let waypointFormatOptions  = ["NMEA", "MAGELLAN", "KENWOOD"]
+    static let waypointLengthOptions  = (6...9).map { SettingOption(value: UInt8($0), name: "\($0) characters") }
+    static let waypointOutputOptions  = ["All", "Local", "Filtered"]
+    /// Menu 551: one bit each, the first in bit 0.
+    static let filterTypeNames        = ["Weather", "Digipeater", "Mobile", "Object", "NAVITRA", "1-WAY", "Others"]
+    static let autoReplyDelayOptions  = ["0 sec", "10 sec", "20 sec", "30 sec", "60 sec"]
+    static let rxBeepOptions          = ["All", "All New", "Mine", "Message Only", "Off"]
+    static let displayAreaOptions     = ["One Line", "Entire Display", "Entire Always"]
+    static let interruptTimeOptions   = ["3 sec", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec", "Infinite"]
+    static let uiFloodSubstitutionOptions = ["ID", "NOID", "First"]
+    static let pcOutputOptions        = ["Off", "Raw Packets", "Waypoints"]
+    static let networkOptions         = ["APRS (APK005)", "Altnet"]
+    static let voiceAlertOptions      = ["Off", "On", "RX Only"]
+    static let voiceAlertToneOptions  = [
+        "67.0", "69.3", "71.9", "74.4", "77.0", "79.7", "82.5", "85.4", "88.5", "91.5",
+        "94.8", "97.4", "100.0", "103.5", "107.2", "110.9", "114.8", "118.8", "123.0", "127.3",
+        "131.8", "136.5", "141.3", "146.2", "151.4", "156.7", "159.8", "162.2", "165.5", "167.9",
+        "171.3", "173.8", "177.3", "179.9", "183.5", "186.2", "189.9", "192.8", "196.6", "199.5",
+        "203.5", "206.5", "210.7", "218.1", "225.7", "229.1", "233.6", "241.8", "250.3", "254.1",
+    ].map { "\($0) Hz" }
+    static let hopOptions             = (0...7).map { "\($0)" }
+    static let beaconModeOptions      = ["Manual", "PTT", "Auto", "SmartBeaconing"]
     static let beaconIntervalOptions  = ["0.2 min", "0.5 min", "1 min", "2 min", "3 min", "5 min", "10 min", "20 min", "30 min", "60 min"]
     static let pathTypeOptions        = ["New-N", "Relay", "Region", "Others1", "Others2", "Others3"]
     static let dataSpeedOptions       = ["1200 bps", "9600 bps"]
@@ -738,15 +837,8 @@ extension APRSSettings {
     static let dcdSenseOptions        = ["Busy", "Detect Data", "Off (Ignore)"]
     static let txDelayOptions         = ["100 ms", "150 ms", "200 ms", "300 ms", "400 ms", "500 ms", "750 ms", "1000 ms"]
     static let statusTxRateOptions    = ["Off", "1/1", "1/2", "1/4", "1/8"]
-    static let positionCommentOptions = ["Off Duty", "Enroute", "In Service", "Returning", "Committed", "Special", "PRIORITY", "EMERGENCY!"]
-    static let waypointFormatOptions  = ["NMEA", "MAGELLAN", "KENWOOD"]
-    static let waypointLengthOptions  = ["6 Char", "7 Char", "8 Char", "9 Char"]
-    static let waypointOutputOptions  = ["All", "Local", "Filtered"]
-    static let rxBeepOptions          = ["Off", "Message Only", "Mine", "All New", "All"]
-    static let displayAreaOptions     = ["Entire Always", "Entire Display", "One Line"]
-    static let interruptTimeOptions   = ["3 sec", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec", "Infinite"]
-    static let uiFloodSubOptions      = ["First", "ID", "NOID"]
-    static let replyDelayOptions      = ["0 sec", "10 sec", "20 sec", "30 sec", "60 sec"]
+    static let positionCommentOptions = ["Off Duty", "Enroute", "In Service", "Returning", "Committed", "Special", "PRIORITY"]
+        + (0...6).map { "CUSTOM \($0)" } + ["EMERGENCY!"]
     static let ssidOptions            = (0...15).map { $0 == 0 ? "None (SSID-0)" : "SSID-\($0)" }
 }
 
@@ -757,218 +849,201 @@ extension MemoryMap {
 
 // MARK: - D-STAR Settings
 
-struct DSTARSettings: Equatable {
+/// Where the radio takes RPT1 and RPT2 of a band from. Except for `band`, it
+/// puts them back after every upload. Tested on a TH-D75, 27 December 2026.
+enum RepeaterCallSource {
+    /// The band's own record, so they can be edited here.
+    case band
+    case memoryChannel
+    /// The repeater or hotspot chosen in DR mode.
+    case repeaterList
 
-    // MARK: - My Station
-    // Offsets confirmed via binary diff of Java TH-D75 Programmer memory images.
-    // clone_offset = java_struct_offset − 0x100 (256-byte .d75 file header).
-    var myCallsign: String = ""          // 8 bytes @ 0x1FC48  space-padded (e.g. "AI5OS   ")
-    var myCallsignSuffix: String = ""    // 4 bytes @ 0x02B9  (confirmed via wizard)
-
-    // MARK: - TX Messages (Menu 611 — up to 5 × 20-char messages)
-    var txMessage1: String = ""          // 20 bytes @ 0x1A61  (confirmed via wizard)
-    var txMessage2: String = ""          // 20 bytes @ 0x1A75  (struct-derived: sequential +20)
-    var txMessage3: String = ""          // 20 bytes @ 0x1A89  (struct-derived: sequential +20)
-    var txMessage4: String = ""          // 20 bytes @ 0x1A9D  (struct-derived: sequential +20)
-    var txMessage5: String = ""          // 20 bytes @ 0x1AB1  (struct-derived: sequential +20)
-
-    // MARK: - Repeater Routing
-    // aBand confirmed via binary diff. bBand: struct-derived offsets (0x1FC70/0x1FC78) are WRONG —
-    // nothing changed there. Wizard located bBand routing in the 0x006xx area instead.
-    var aBandUrCall: String = ""         // 8 bytes @ 0x1FC50  (confirmed)  default "CQCQCQ  "
-    var aBandRPT1: String = ""           // 8 bytes @ 0x1FC58  (confirmed)  e.g. "W5KA   C"
-    var aBandRPT2: String = ""           // 8 bytes @ 0x1FC60  (confirmed)  e.g. "W5KA   G"
-    var bBandRPT1: String = ""           // 8 bytes @ 0x00337  (confirmed — '/'+callsign+module, e.g. "/W5KA  C"; module at byte 8 = 0x0033E; CQCQCQ\\0\\0 = DIRECT)
-    var bBandRPT2: String = ""           // 8 bytes @ 0x00337  (confirmed — shared address with bBandRPT1; control byte 0x00336 selects active routing; no '/' prefix when set directly)
-
-    // MARK: - GPS Data TX (Menus 630–632)
-    var gpsDataTxMode: Bool = false      // 0=Off 1=On            @ 0x06B7  (confirmed via wizard)
-    var gpsSentence: UInt8 = 0           // 0=GGA 1=GLL 2=GSA 3=GSV 4=RMC 5=VTG 6=APRS  @ 0x1A0B  (confirmed via wizard)
-    var gpsAutoTx: UInt8 = 0             // 0=Off 1=0.2min … 10=60min  @ 0x1A0C  (confirmed via wizard)
-
-    // MARK: - RX Break-In Display (Menus 640–643)
-    // All four offsets confirmed via wizard — the whole block sits 3 bytes later than
-    // the struct-derived guess (0x1A0A–0x1A0D → actual 0x1A0D–0x1A10).
-    var rxBreakInDisplay: UInt8 = 0      // 0=Off 1=All 2=RelatedToDSQ 3=MyStationOnly  @ 0x1A0D  (confirmed via wizard)
-    var rxBreakInSizeSingle: UInt8 = 0   // 0=Half 1=Entire  @ 0x1A0E  (confirmed via wizard)
-    var rxBreakInSizeDual: UInt8 = 0     // 0=Half 1=Entire  @ 0x1A0F  (confirmed via wizard)
-    var rxBreakInHoldTime: UInt8 = 0     // 0=0s 1=3s 2=5s 3=10s 4=20s 5=30s 6=60s 7=Inf  @ 0x1A10  (confirmed via wizard)
-
-    // MARK: - Callsign Announce / Standby Beep (Menus 644, 645)
-    var callsignAnnounce: UInt8 = 0      // 0=Off 1=Kerchunk 2=ExceptKerchunk 3=MyStationOnly 4=All  @ 0x1A11  (confirmed via wizard)
-    var standbyBeep: Bool = false        // 0=Off 1=On  @ 0x1A12  (confirmed via wizard)
-
-    // MARK: - DV Options
-    // NOTE: breakCall (Menu 619) is NOT stored — manual states "canceled when power is switched OFF".
-    var autoReply: UInt8 = 0             // 0=Off 1=On 2=On(Voice)  @ 0x1A20  (confirmed via wizard)
-
-    // MARK: - DV Menu Options (Menus 612–621)
-    // TXRX_ fields confirmed via Java bytecode (TXRX struct starts at clone 0x1A00)
-    var directReply: Bool = false        // Menu 612  @ 0x1A00  (confirmed)  TXRX_DirectReply
-    var autoReplyTiming: UInt8 = 0       // Menu 613  0=Immediate 1=5s … 5=60s  @ 0x1A01  (confirmed)
-    var dataTxEndTiming: UInt8 = 0       // Menu 614  0=Off 1=0.5s … 4=2s       @ 0x1A02  (confirmed)
-    var emrVolume: UInt8 = 1             // Menu 615  1–50                       @ 0x1A03  (confirmed)
-    var rxAFC: Bool = false              // Menu 616  @ 0x1A04  (confirmed)
-    var fmAutoDetOnDV: Bool = false      // Menu 617  @ 0x1A05  (confirmed)
-    var dataFrameOutput: UInt8 = 0       // Menu 618  0=All 1=RelatedToDSQ 2=DATAMode  @ 0x1A06  (confirmed)
-    var digitalSquelchType: UInt8 = 0    // Menu 620  0=Off 1=CallsignSQ 2=CodeSQ  @ 0x030E  (confirmed via wizard; raw: Off=0x98 CallsignSQ=0x9A, packed in bits 2:1 of byte)
-    var digitalCode: UInt8 = 0           // Menu 621  0=Off 1–5                       @ 0x0327  (confirmed via wizard)
-
-    // MARK: - DV Gateway (Menus 650–653, 985)
-    var dvGatewayMode: UInt8 = 0         // 0=Off 1=ReflectorTERMMode  @ TODO: verify
-    var dvGatewayCallsign: String = ""   // 8 bytes @ TODO: verify  Menu 651
-    var dvGatewayRPT1: String = ""       // 8 bytes @ TODO: verify  Menu 652
-    var dvGatewayRPT2: String = ""       // 8 bytes @ TODO: verify  Menu 653
-    var dvGatewayInterface: UInt8 = 0    // 0=USB 1=Bluetooth  @ TODO: verify  Menu 985
-
-    init(from data: Data) {
-        let base = data.startIndex
-        func b(_ offset: Int) -> UInt8 {
-            let idx = base + offset
-            guard idx < data.endIndex else { return 0 }
-            return data[idx]
+    /// - Parameters:
+    ///   - selection: 1 when the band is on a memory channel.
+    ///   - mode: byte 9 of the band's record. Mode 7 is DR, as in the memory
+    ///     channels, and 0xFF is an unused record.
+    init(selection: UInt8, mode: UInt8) {
+        if selection == 1 {
+            self = .memoryChannel
+        } else if mode != 0xFF, (mode >> 4) & 0x07 == 7 {
+            self = .repeaterList
+        } else {
+            self = .band
         }
-        // D-STAR callsigns are space-padded 8-byte ASCII fields (not null-terminated)
-        func dstar(_ offset: Int, length: Int = 8) -> String {
-            let start = base + offset
-            guard start < data.endIndex else { return "" }
-            let end = Swift.min(start + length, data.endIndex)
-            let raw = data[start..<end].prefix(while: { $0 != 0x00 && $0 != 0xFF })
-            return (String(bytes: raw, encoding: .ascii) ?? "").trimmingCharacters(in: .whitespaces)
-        }
-
-        // Callsign block (confirmed via binary diff)
-        myCallsign  = dstar(0x1FC48)
-        aBandUrCall = dstar(0x1FC50)
-        aBandRPT1   = dstar(0x1FC58)
-        aBandRPT2   = dstar(0x1FC60)
-
-        // B-band repeater routing (struct-derived: sequential 8-byte blocks after A-band)
-        bBandRPT1 = dstar(0x00337)   // confirmed; format: '/'+callsign+module (e.g. "/W5KA  C")
-        bBandRPT2 = dstar(0x0337)    // confirmed @ 0x0337 (shared address with bBandRPT1; control byte 0x00336)
-
-        // MY callsign suffix (confirmed via wizard @ 0x02B9, 4 bytes)
-        myCallsignSuffix = dstar(0x02B9, length: 4)
-
-        // TX messages (message 1 confirmed @ 0x1A61; messages 2–5 struct-derived +20 each)
-        txMessage1 = dstar(0x1A61, length: 20)
-        txMessage2 = dstar(0x1A75, length: 20)
-        txMessage3 = dstar(0x1A89, length: 20)
-        txMessage4 = dstar(0x1A9D, length: 20)
-        txMessage5 = dstar(0x1AB1, length: 20)
-
-        // DV TXRX options (confirmed via Java bytecode, TXRX struct base = clone 0x1A00)
-        directReply     = b(0x1A00) != 0
-        autoReplyTiming = b(0x1A01)
-        dataTxEndTiming = b(0x1A02)
-        emrVolume       = max(1, b(0x1A03))   // valid range 1–50
-        rxAFC           = b(0x1A04) != 0
-        fmAutoDetOnDV   = b(0x1A05) != 0
-        dataFrameOutput = b(0x1A06)
-
-        // RX break-in display (confirmed via wizard — whole block was +3 from struct-derived guess)
-        rxBreakInDisplay    = b(0x1A0D)
-        rxBreakInSizeSingle = b(0x1A0E)
-        rxBreakInSizeDual   = b(0x1A0F)
-        rxBreakInHoldTime   = b(0x1A10)
-
-        // GPS Data TX (Menus 630–632; confirmed via wizard)
-        gpsDataTxMode = b(0x06B7) != 0
-        gpsSentence   = b(0x1A0B)   // confirmed via wizard
-        gpsAutoTx     = b(0x1A0C)   // confirmed via wizard
-
-        // Callsign announce + standby beep (confirmed via wizard @ 0x1A11/0x1A12)
-        callsignAnnounce = b(0x1A11)
-        standbyBeep      = b(0x1A12) != 0
-
-        // Auto reply: 0=Off 1=On 2=On(Voice)  (confirmed via wizard @ 0x1A20)
-        // NOTE: breakCall (Menu 619) is NOT read — it's a transient runtime flag (cleared on power off).
-        autoReply = b(0x1A20)
-
-        // Menu 620–621 (digitalSquelchType confirmed @ 0x030E; raw Off=0x98 CallsignSQ=0x9A CodeSQ=0x9C)
-        digitalSquelchType = (b(0x030E) & 0x06) >> 1   // bits 2:1 encode type; base nibble 0x98 is fixed
-        digitalCode        = b(0x0327)   // confirmed via wizard
     }
 
-    func write(to data: inout Data) {
-        let base = data.startIndex
-        func set(_ offset: Int, _ value: UInt8) {
-            let idx = base + offset
-            guard idx < data.endIndex else { return }
-            data[idx] = value
+    /// Why they can't be edited, or nil if they can.
+    func note(band: String) -> String? {
+        switch self {
+        case .band:
+            return nil
+        case .memoryChannel:
+            return "The \(band) band is on a memory channel, so the radio sets these from that channel. "
+                + "To change them, edit the channel on the Memories tab."
+        case .repeaterList:
+            return "The \(band) band is in DR mode, so the radio sets these from its chosen repeater or hotspot. "
+                + "To use others, choose another on the radio, or edit the hotspot in Menu 230."
         }
-        func setDstar(_ offset: Int, _ value: String, length: Int = 8) {
-            var bytes = Array(value.utf8.prefix(length))
-            while bytes.count < length { bytes.append(UInt8(ascii: " ")) }
-            for (i, byte) in bytes.enumerated() { set(offset + i, byte) }
+    }
+}
+
+struct DSTARSettings: ImageSettings {
+
+    // MARK: - My Station (Menu 610, the first callsign)
+    var myCallsignInUse: UInt8 = 0       // Menu 610: 0–5
+    var myCallsigns = [String](repeating: "", count: 6)       // up to 8 characters
+    var myCallsignMemos = [String](repeating: "", count: 6)   // up to 4 characters, sent after the callsign
+
+    // MARK: - TX Messages (Menu 611): up to 20 characters each
+    var txMessageSelected: UInt8 = 0     // 0 = off, 1–5 = the message in use
+    var txMessage1: String = ""
+    var txMessage2: String = ""
+    var txMessage3: String = ""
+    var txMessage4: String = ""
+    var txMessage5: String = ""
+
+    // MARK: - Repeater routing of the frequency in use on each band
+    var aBandUrCall: String = ""
+    var aBandRPT1: String = ""
+    var aBandRPT2: String = ""
+    var bBandUrCall: String = ""
+    var bBandRPT1: String = ""
+    var bBandRPT2: String = ""
+    /// Where the radio takes each band's RPT1 and RPT2 from. Read only.
+    private(set) var aBandCallSource = RepeaterCallSource.band
+    private(set) var bBandCallSource = RepeaterCallSource.band
+
+    // MARK: - GPS Data TX (Menus 630–632)
+    var gpsDataTxMode: Bool = false      // Menu 630
+    var gpsSentences: UInt8 = 0          // Menu 631, one bit each: GGA GLL GSA GSV RMC VTG APRS
+    var gpsAutoTx: UInt8 = 0             // Menu 632
+
+    // MARK: - RX Notification (Menus 640–645)
+    var rxBreakInDisplay: UInt8 = 0      // Menu 640
+    var rxBreakInSizeSingle: UInt8 = 0   // Menu 641
+    var rxBreakInSizeDual: UInt8 = 0     // Menu 642
+    var rxBreakInHoldTime: UInt8 = 0     // Menu 643
+    var callsignAnnounce: UInt8 = 0      // Menu 644
+    var standbyBeep: Bool = false        // Menu 645
+
+    // MARK: - DV Options
+    // Break Call (Menu 619) is not stored: the radio cancels it at power off.
+    var autoReply: UInt8 = 0
+    var autoReplyMessage: UInt8 = 0      // Menu 312: 0 = off, 1–4 = the voice message
+    var directReply: Bool = false        // Menu 612
+    var autoReplyTiming: UInt8 = 0       // Menu 613
+    var dataTxEndTiming: UInt8 = 0       // Menu 614
+    var emrVolume: UInt8 = 1             // Menu 615: 1–50
+    var rxAFC: Bool = false              // Menu 616
+    var fmAutoDetOnDV: Bool = false      // Menu 617
+    var dataFrameOutput: UInt8 = 0       // Menu 618
+    var digitalSquelchType: UInt8 = 0    // Menu 620
+    var digitalCode: UInt8 = 0           // Menu 621: 0–99
+
+    // MARK: - DV Gateway (Menus 650–654)
+    var gatewayMode: UInt8 = 0           // Menu 650
+    var gatewayCallSelected: UInt8 = 0   // Menu 651: 0–5, the callsign in use
+    var gatewayCallsigns = [String](repeating: "", count: 6)   // up to 8 characters
+    var gatewaySuffixes = [String](repeating: "", count: 6)    // up to 4 characters
+    var gatewayRPT1: String = ""         // Menu 652
+    var gatewayRPT2: String = ""         // Menu 653
+    var gatewayDeviceName: String = ""   // Menu 654: up to 16 characters
+
+    private static var gatewayPlaces: [SettingPlace<DSTARSettings>] {
+        [
+            .byte(\.gatewayMode, 0x1CA0),
+            .byte(\.gatewayCallSelected, 0x1CA1),
+            .callsign(\.gatewayRPT1, 0x1CF0, length: 8),
+            .callsign(\.gatewayRPT2, 0x1CF8, length: 8),
+            .text(\.gatewayDeviceName, 0x1AD0, length: 16),
+        ] + (0..<6).flatMap { i -> [SettingPlace<DSTARSettings>] in
+            [.callsign(\.gatewayCallsigns[i], 0x1CA8 + i * 12, length: 8),
+             .callsign(\.gatewaySuffixes[i], 0x1CB0 + i * 12, length: 4)]
         }
+    }
 
-        // Callsign block
-        setDstar(0x1FC48, myCallsign)
-        setDstar(0x1FC50, aBandUrCall)
-        setDstar(0x1FC58, aBandRPT1)
-        setDstar(0x1FC60, aBandRPT2)
-        setDstar(0x00337, bBandRPT1)   // confirmed; writes '/'+callsign+module format
-        setDstar(0x0337, bBandRPT2)    // confirmed @ 0x0337 (shared address with bBandRPT1)
+    // The frequency in use on each band is kept as a record laid out like a
+    // memory channel: the mode in byte 9, digital squelch at byte 14, UR at 15,
+    // RPT1 at 23, RPT2 at 31 and the digital code at 39.
+    private static let aBand = 0x0300
+    private static let bBand = 0x0328
 
-        // MY callsign suffix (confirmed @ 0x02B9)
-        setDstar(0x02B9, myCallsignSuffix, length: 4)
+    static var places: [SettingPlace<DSTARSettings>] { callsignPlaces + menuPlaces + gatewayPlaces }
 
-        // TX messages (message 1 confirmed; 2–5 struct-derived)
-        setDstar(0x1A61, txMessage1, length: 20)
-        setDstar(0x1A75, txMessage2, length: 20)
-        setDstar(0x1A89, txMessage3, length: 20)
-        setDstar(0x1A9D, txMessage4, length: 20)
-        setDstar(0x1AB1, txMessage5, length: 20)
+    private static var callsignPlaces: [SettingPlace<DSTARSettings>] {
+        [.byte(\.myCallsignInUse, 0x02B0)] + (0..<6).flatMap { i -> [SettingPlace<DSTARSettings>] in
+            [.callsign(\.myCallsigns[i], 0x02B1 + i * 12, length: 8),
+             .callsign(\.myCallsignMemos[i], 0x02B9 + i * 12, length: 4)]
+        }
+    }
 
-        // DV TXRX options
-        set(0x1A00, directReply     ? 1 : 0)
-        set(0x1A01, autoReplyTiming)
-        set(0x1A02, dataTxEndTiming)
-        set(0x1A03, emrVolume)
-        set(0x1A04, rxAFC           ? 1 : 0)
-        set(0x1A05, fmAutoDetOnDV   ? 1 : 0)
-        set(0x1A06, dataFrameOutput)
+    private static var menuPlaces: [SettingPlace<DSTARSettings>] {
+        [
+            .lowBits(\.digitalSquelchType, aBand + 14, mask: 0x03),
+            .callsign(\.aBandUrCall, aBand + 15, length: 8),
+            .callsign(\.aBandRPT1, aBand + 23, length: 8),
+            .callsign(\.aBandRPT2, aBand + 31, length: 8),
+            .lowBits(\.digitalCode, aBand + 39, mask: 0x7F),
+            .callsign(\.bBandUrCall, bBand + 15, length: 8),
+            .callsign(\.bBandRPT1, bBand + 23, length: 8),
+            .callsign(\.bBandRPT2, bBand + 31, length: 8),
 
-        // RX break-in display (confirmed via wizard)
-        set(0x1A0D, rxBreakInDisplay)
-        set(0x1A0E, rxBreakInSizeSingle)
-        set(0x1A0F, rxBreakInSizeDual)
-        set(0x1A10, rxBreakInHoldTime)
+            .flag(\.directReply, 0x1A00),
+            .byte(\.autoReplyTiming, 0x1A01),
+            .byte(\.dataTxEndTiming, 0x1A02),
+            .byte(\.emrVolume, 0x1A03),
+            .flag(\.rxAFC, 0x1A04),
+            .flag(\.fmAutoDetOnDV, 0x1A05),
+            .byte(\.dataFrameOutput, 0x1A06),
+            .flag(\.gpsDataTxMode, 0x1A0A),
+            .lowBits(\.gpsSentences, 0x1A0B, mask: 0x7F),
+            .byte(\.gpsAutoTx, 0x1A0C),
+            .byte(\.rxBreakInDisplay, 0x1A0D),
+            .byte(\.rxBreakInSizeSingle, 0x1A0E),
+            .byte(\.rxBreakInSizeDual, 0x1A0F),
+            .byte(\.rxBreakInHoldTime, 0x1A10),
+            .byte(\.callsignAnnounce, 0x1A11),
+            .flag(\.standbyBeep, 0x1A12),
+            .byte(\.autoReply, 0x1A20),
+            .byte(\.autoReplyMessage, 0x1A21),
 
-        // GPS Data TX
-        set(0x06B7, gpsDataTxMode ? 1 : 0)
-        set(0x1A0B, gpsSentence)
-        set(0x1A0C, gpsAutoTx)
-
-        // Callsign announce + standby beep (confirmed @ 0x1A11/0x1A12)
-        set(0x1A11, callsignAnnounce)
-        set(0x1A12, standbyBeep ? 1 : 0)
-
-        // Auto reply (confirmed @ 0x1A20)
-        set(0x1A20, autoReply)
-
-        // Menu 620–621 (breakCall removed — transient, not stored in file)
-        set(0x030E, 0x98 | (digitalSquelchType << 1))   // confirmed @ 0x030E; base 0x98, type in bits 2:1
-        set(0x0327, digitalCode)   // confirmed via wizard
+            .byte(\.txMessageSelected, 0x1A60),
+            .callsign(\.txMessage1, 0x1A61, length: 20),
+            .callsign(\.txMessage2, 0x1A75, length: 20),
+            .callsign(\.txMessage3, 0x1A89, length: 20),
+            .callsign(\.txMessage4, 0x1A9D, length: 20),
+            .callsign(\.txMessage5, 0x1AB1, length: 20),
+        ]
     }
 }
 
 extension DSTARSettings {
-    static let gpsSentenceOptions       = ["$GPGGA", "$GPGLL", "$GPGSA", "$GPGSV", "$GPRMC", "$GPVTG", "APRS Sentence"]
+    init(from image: Data) {
+        self.init()
+        readPlaces(from: image)
+        emrVolume = max(1, emrVolume)   // the radio has no level 0
+        aBandCallSource = RepeaterCallSource(selection: image.uint8(at: 0x0353), mode: image.uint8(at: Self.aBand + 9))
+        bBandCallSource = RepeaterCallSource(selection: image.uint8(at: 0x0363), mode: image.uint8(at: Self.bBand + 9))
+    }
+
+    static let gatewayModeOptions       = ["Off", "Reflector Terminal Mode"]
+    static let gatewayCallOptions       = (1...6).map { "Callsign \($0)" }
+    static let txMessageLength = 20
+    static let txMessageOptions         = ["Off"] + (1...5).map { "Message \($0)" }
+    /// Menu 631: one bit each, the first in bit 0.
+    static let gpsSentenceNames         = ["GPGGA", "GPGLL", "GPGSA", "GPGSV", "GPRMC", "GPVTG", "APRS sentence"]
     static let gpsAutoTxOptions         = ["Off", "0.2 min", "0.5 min", "1 min", "2 min", "3 min", "5 min", "10 min", "20 min", "30 min", "60 min"]
     static let rxBreakInDisplayOptions  = ["Off", "All", "Related to DSQ", "My Station Only"]
     static let rxBreakInSizeOptions     = ["Half", "Entire"]
     static let rxBreakInHoldOptions     = ["0 sec", "3 sec", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec", "Infinite"]
     static let callsignAnnounceOptions  = ["Off", "Kerchunk", "Except Kerchunk", "My Station Only", "All"]
-    static let dvGatewayModeOptions     = ["Off", "Reflector TERM Mode"]
-    static let dvGatewayInterfaceOptions = ["USB", "Bluetooth"]
     static let autoReplyOptions         = ["Off", "On", "On (Voice)"]
+    static let autoReplyMessageOptions  = ["Off"] + (1...4).map { "Voice Message \($0)" }
     static let autoReplyTimingOptions   = ["Immediate", "5 sec", "10 sec", "20 sec", "30 sec", "60 sec"]
     static let dataTxEndTimingOptions   = ["Off", "0.5 sec", "1 sec", "1.5 sec", "2 sec"]
     static let dataFrameOutputOptions   = ["All", "Related to DSQ", "DATA Mode"]
-    static let digitalSquelchOptions    = ["Off", "Callsign Squelch", "Code Squelch"]
-    static let digitalCodeOptions       = ["Off", "1", "2", "3", "4", "5"]
+    static let digitalSquelchOptions    = ["Off", "Code Squelch", "Callsign Squelch"]
+    static let digitalCodeOptions       = (0...99).map { String(format: "%02d", $0) }
 }
 
 extension MemoryMap {

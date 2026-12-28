@@ -304,7 +304,8 @@ final class SerialPort: RadioByteStream, @unchecked Sendable {
         // Positive match for known BT patterns — TH-D75/D74 SPP ports appear as
         // cu.TH-D75 or cu.TH-D75-SerialPort. Also match generic BT indicators.
         if name.contains("th-d75") || name.contains("thd75")
-            || name.contains("th-d74") || name.contains("thd74") { return true }
+            || name.contains("th-d74") || name.contains("thd74")
+            || name.contains("tm-d750") { return true }
         if name.contains("bluetooth") || name.contains("-wireless") { return true }
         // Known USB/wired ports — NOT Bluetooth
         if name.contains("usbmodem") || name.contains("usbserial")

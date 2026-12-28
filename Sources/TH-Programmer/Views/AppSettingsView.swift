@@ -1,4 +1,4 @@
-// AppSettingsView.swift — Cmd+, settings window: 4 tabs
+// AppSettingsView.swift — Cmd+, settings window: 5 tabs
 
 import SwiftUI
 import Combine
@@ -6,16 +6,25 @@ import Combine
 struct AppSettingsView: View {
     var body: some View {
         TabView {
+            StationSettingsView()
+                .tabItem { Label("My Station", systemImage: "person.crop.circle") }
+
             CommunicationSettingsView()
                 .tabItem { Label("Communication", systemImage: "cable.connector") }
 
-            RadioSettingsTabContent()
+            SettingsForRadio(sections: TMD750Settings.radioSections) {
+                HandheldOnly(feature: "Radio settings", thd75Only: true) { RadioSettingsTabContent() }
+            }
                 .tabItem { Label("Radio", systemImage: "radio") }
 
-            APRSSettingsView()
+            SettingsForRadio(sections: TMD750Settings.aprsSections) {
+                HandheldOnly(feature: "APRS settings") { APRSSettingsView() }
+            }
                 .tabItem { Label("APRS", systemImage: "location.circle") }
 
-            DSTARSettingsView()
+            SettingsForRadio(sections: TMD750Settings.dstarSections) {
+                HandheldOnly(feature: "D-STAR settings", thd75Only: true) { DSTARSettingsView() }
+            }
                 .tabItem { Label("D-STAR", systemImage: "dot.radiowaves.left.and.right") }
         }
         .frame(minWidth: 600, minHeight: 480)
@@ -54,12 +63,14 @@ private struct RadioSettingsTabContent: View {
             }
             .padding(12)
         }
-        .onAppear { loadSettings() }
-        .onReceive(store.$memoryMap) { _ in loadSettings() }
+        .onAppear { loadSettings(from: store.memoryMap) }
+        .onReceive(store.$memoryMap) { loadSettings(from: $0) }
     }
 
-    private func loadSettings() {
-        guard let map = store.memoryMap else { return }
+    /// Takes the image as an argument: the store publishes a new image just
+    /// before it replaces the old one, so reading the store would show the old.
+    private func loadSettings(from map: MemoryMap?) {
+        guard let map else { return }
         let s = map.radioSettings()
         settings = s
         original = s

@@ -14,6 +14,7 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
     var onHeaderReceived: ((String) -> Void)?
     var onStateChange: ((ReflectorConnectionState) -> Void)?
     var onError: ((String) -> Void)?
+    var onLog: ((String) -> Void)?
 
     // MARK: - State
 
@@ -58,7 +59,7 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
         }
 
         guard sock.open(host: hostname, port: DCSProtocol.port) else {
-            onError?("Failed to open UDP socket to \(hostname):\(DCSProtocol.port)")
+            onError?("Could not open a connection to \(hostname)")
             state = .disconnected
             return
         }
@@ -113,7 +114,7 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
         guard state == .connected, let sock = udpSocket else { return }
         let packet = frame.serializeDCS(localCallsign: callsign, remoteModule: remoteModule)
         if !sock.send(packet) {
-            onError?("DCS send error")
+            onLog?("DCS send error")
         }
     }
 
@@ -128,7 +129,7 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
             remoteModule: remoteModule
         )
         if !sock.send(packet) {
-            onError?("DCS header send error")
+            onLog?("DCS header send error")
         }
     }
 
@@ -136,7 +137,7 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
         guard state == .connected, let sock = udpSocket else { return }
         let packet = DVFrame.buildDCSHeaderFromRaw(streamID: streamID, headerPayload: headerPayload)
         if !sock.send(packet) {
-            onError?("DCS raw header send error")
+            onLog?("DCS raw header send error")
         }
     }
 
@@ -150,7 +151,7 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
             remoteModule: remoteModule
         )
         if !sock.send(packet) {
-            onError?("DCS registration error")
+            onLog?("DCS registration error")
             teardown()
             return
         }
@@ -178,12 +179,12 @@ final class DCSClient: ReflectorClientProtocol, @unchecked Sendable {
                 connectionTimeoutWork?.cancel()
                 connectionTimeoutWork = nil
                 state = .connected
-                onError?("DCS link ACK received — connected!")
+                onLog?("DCS link ACK received — connected!")
                 startKeepalive()
             }
 
         case .linkNak:
-            onError?("DCS link NAK — reflector refused connection")
+            onError?("The reflector refused the connection. That module may not exist")
             teardown()
 
         case .control:

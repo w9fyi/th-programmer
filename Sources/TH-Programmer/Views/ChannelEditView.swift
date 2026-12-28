@@ -5,10 +5,15 @@ import AppKit
 
 struct ChannelEditView: View {
     @Binding var channel: ChannelMemory
+    var model: RadioModel = .handheld
 
-    // Local freq text field state
+    // What is typed in the frequency and offset fields. A valid value goes into
+    // the channel at once, so Done saves it with the cursor still in the field.
     @State private var freqText: String = ""
     @State private var offsetText: String = ""
+    // The values to go back to when the text is not a number.
+    @State private var lastFreq: UInt32 = 0
+    @State private var lastOffset: UInt32 = 0
     @FocusState private var freqFocused: Bool
     @FocusState private var offsetFocused: Bool
     @State private var showClearConfirm = false
@@ -19,11 +24,15 @@ struct ChannelEditView: View {
                 emptyChannelSection
             } else {
                 basicSection
-                toneSection
+                if !channel.immutable.contains("tone") { toneSection }
                 if channel.mode.isDigital {
                     dvSection
                 }
-                advancedSection
+                if !channel.immutable.contains("group") {
+                    advancedSection
+                } else if !channel.immutable.contains("empty") {
+                    Section { clearButton }
+                }
             }
         }
         .formStyle(.grouped)
@@ -47,13 +56,13 @@ struct ChannelEditView: View {
             }
         }
         .confirmationDialog(
-            "Clear channel \(channel.number)?",
+            "Clear \(spokenName)?",
             isPresented: $showClearConfirm,
             titleVisibility: .visible
         ) {
             Button("Clear", role: .destructive) {
                 channel.empty = true
-                announceToVoiceOver("Channel \(channel.number) cleared")
+                announceToVoiceOver("\(channel.extdNumber ?? "Channel \(channel.number)") cleared")
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -76,11 +85,13 @@ struct ChannelEditView: View {
                 channel.duplex = .simplex
                 syncFromChannel()
             }
-            .accessibilityLabel("Create channel \(channel.number)")
+            .accessibilityLabel("Create \(spokenName)")
         } header: {
-            Text("Channel \(channel.number)")
+            Text(channel.extdNumber ?? "Channel \(channel.number)")
         }
     }
+
+    private var spokenName: String { channel.extdNumber ?? "channel \(channel.number)" }
 
     private var basicSection: some View {
         Section("Basic") {
@@ -94,18 +105,23 @@ struct ChannelEditView: View {
             }
 
             // Frequency
-            LabeledContent("Frequency (MHz)") {
-                TextField("e.g. 146.520", text: $freqText)
-                    .focused($freqFocused)
-                    .onSubmit { commitFreq() }
-                    .onChange(of: freqFocused) { _, focused in if !focused { commitFreq() } }
-                    .accessibilityLabel("Frequency in megahertz")
+            if channel.immutable.contains("freq") {
+                LabeledContent("Frequency (MHz)", value: freqText)
+            } else {
+                LabeledContent("Frequency (MHz)") {
+                    TextField("e.g. 146.520", text: $freqText)
+                        .focused($freqFocused)
+                        .onChange(of: freqText) { _, text in channel.freq = Self.hertz(fromMegahertz: text) ?? lastFreq }
+                        .onSubmit { commitFreq() }
+                        .onChange(of: freqFocused) { _, focused in if !focused { commitFreq() } }
+                        .accessibilityLabel("Frequency in megahertz")
+                }
             }
 
             // Mode
             if !channel.immutable.contains("mode") {
                 Picker("Mode", selection: $channel.mode) {
-                    ForEach(RadioMode.allCases) { mode in
+                    ForEach(model.modes) { mode in
                         Text(mode.label).tag(mode)
                     }
                 }
@@ -113,18 +129,21 @@ struct ChannelEditView: View {
             }
 
             // Duplex
-            Picker("Duplex", selection: $channel.duplex) {
-                ForEach(DuplexMode.allCases) { d in
-                    Text(d.label.isEmpty ? "Simplex" : d.label).tag(d)
+            if !channel.immutable.contains("duplex") {
+                Picker("Duplex", selection: $channel.duplex) {
+                    ForEach(DuplexMode.allCases) { d in
+                        Text(d.label.isEmpty ? "Simplex" : d.label).tag(d)
+                    }
                 }
+                .accessibilityLabel("Duplex direction")
             }
-            .accessibilityLabel("Duplex direction")
 
             // Offset
-            if channel.duplex != .simplex {
+            if channel.duplex != .simplex, !channel.immutable.contains("duplex") {
                 LabeledContent("Offset (kHz)") {
                     TextField("e.g. 600", text: $offsetText)
                         .focused($offsetFocused)
+                        .onChange(of: offsetText) { _, text in channel.offset = Self.hertz(fromKilohertz: text) ?? lastOffset }
                         .onSubmit { commitOffset() }
                         .onChange(of: offsetFocused) { _, focused in if !focused { commitOffset() } }
                         .accessibilityLabel("Offset in kilohertz")
@@ -132,16 +151,21 @@ struct ChannelEditView: View {
             }
 
             // Tuning step
-            Picker("Tuning Step", selection: $channel.tuningStep) {
-                ForEach(TUNE_STEPS, id: \.self) { step in
-                    Text(stepLabel(step)).tag(step)
+            if !channel.immutable.contains("freq") {
+                Picker("Tuning Step", selection: $channel.tuningStep) {
+                    ForEach(model.tuningSteps, id: \.self) { step in
+                        Text(stepLabel(step)).tag(step)
+                    }
                 }
+                .accessibilityLabel("Tuning step")
             }
-            .accessibilityLabel("Tuning step")
 
-            // Narrow
-            Toggle("Narrow", isOn: $channel.narrow)
-                .accessibilityLabel("Narrow bandwidth")
+            // Narrow (the TM-D750 uses the NFM mode for this instead, and the
+            // weather channels are preset)
+            if model == .handheld, !channel.isWX {
+                Toggle("Narrow", isOn: $channel.narrow)
+                    .accessibilityLabel("Narrow bandwidth")
+            }
         }
     }
 
@@ -231,11 +255,15 @@ struct ChannelEditView: View {
             }
             .accessibilityLabel("Channel group")
 
-            Button("Clear Channel", role: .destructive) {
-                showClearConfirm = true
-            }
-            .accessibilityLabel("Clear channel \(channel.number), removing all data")
+            clearButton
         }
+    }
+
+    private var clearButton: some View {
+        Button("Clear Channel", role: .destructive) {
+            showClearConfirm = true
+        }
+        .accessibilityLabel("Clear \(spokenName), removing all data")
     }
 
     // MARK: - Helpers
@@ -247,32 +275,44 @@ struct ChannelEditView: View {
         return name.isEmpty ? num : "\(num) — \(name)"
     }
 
+    static func hertz(fromMegahertz text: String) -> UInt32? {
+        guard let mhz = Double(text.trimmingCharacters(in: .whitespaces)), mhz > 0, mhz < 4_000 else { return nil }
+        return UInt32((mhz * 1_000_000).rounded())
+    }
+
+    static func hertz(fromKilohertz text: String) -> UInt32? {
+        guard let khz = Double(text.trimmingCharacters(in: .whitespaces)), khz >= 0, khz < 4_000_000 else { return nil }
+        return UInt32((khz * 1_000).rounded())
+    }
+
+    static func megahertz(_ hertz: UInt32) -> String { String(format: "%.10g", Double(hertz) / 1_000_000) }
+    static func kilohertz(_ hertz: UInt32) -> String { String(format: "%.10g", Double(hertz) / 1_000) }
+
     private func syncFromChannel() {
-        let mhz = Double(channel.freq) / 1_000_000.0
-        freqText = String(format: "%.6g", mhz)
-        let khz = Double(channel.offset) / 1_000.0
-        offsetText = String(format: "%.4g", khz)
+        lastFreq = channel.freq
+        lastOffset = channel.offset
+        freqText = Self.megahertz(channel.freq)
+        offsetText = Self.kilohertz(channel.offset)
     }
 
     private func commitFreq() {
-        if let mhz = Double(freqText), mhz > 0 {
-            channel.freq = UInt32(mhz * 1_000_000.0)
+        if let hertz = Self.hertz(fromMegahertz: freqText) {
+            channel.freq = hertz
+            lastFreq = hertz
             announceToVoiceOver("Frequency set to \(freqText) megahertz")
         } else {
-            // Restore to current value on invalid input
-            let mhz = Double(channel.freq) / 1_000_000.0
-            freqText = String(format: "%.6g", mhz)
+            freqText = Self.megahertz(lastFreq)
             announceToVoiceOver("Invalid frequency. Restored to \(freqText) megahertz")
         }
     }
 
     private func commitOffset() {
-        if let khz = Double(offsetText), khz >= 0 {
-            channel.offset = UInt32(khz * 1_000.0)
+        if let hertz = Self.hertz(fromKilohertz: offsetText) {
+            channel.offset = hertz
+            lastOffset = hertz
             announceToVoiceOver("Offset set to \(offsetText) kilohertz")
         } else {
-            let khz = Double(channel.offset) / 1_000.0
-            offsetText = String(format: "%.4g", khz)
+            offsetText = Self.kilohertz(lastOffset)
             announceToVoiceOver("Invalid offset. Restored to \(offsetText) kilohertz")
         }
     }
@@ -286,7 +326,7 @@ struct ChannelEditView: View {
     }
 
     private func announceToVoiceOver(_ message: String) {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        guard let app = NSApp, let window = app.keyWindow ?? app.mainWindow else { return }
         NSAccessibility.post(
             element: window,
             notification: .announcementRequested,

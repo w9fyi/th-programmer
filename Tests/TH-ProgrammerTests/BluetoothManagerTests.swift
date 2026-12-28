@@ -201,3 +201,64 @@ final class BluetoothManagerTests: XCTestCase {
             "portEntryMatches matches on name slug regardless of cu./tty. prefix")
     }
 }
+
+/// A radio that stops taking data, as a TM-D750 has done with a menu list open.
+final class BluetoothWriteLimitTests: XCTestCase {
+
+    func testFinishedCallGivesItsResult() {
+        let done = expectation(description: "done")
+        DispatchQueue.global().async {
+            XCTAssertEqual(THD75BluetoothLink.finish(within: 5) { 0 }, 0)
+            XCTAssertEqual(THD75BluetoothLink.finish(within: 5) { -1 }, -1)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 10)
+    }
+
+    func testStuckCallIsLeftAtTheLimit() {
+        let release = DispatchSemaphore(value: 0)
+        let done = expectation(description: "done")
+        DispatchQueue.global().async {
+            let started = Date()
+            XCTAssertNil(THD75BluetoothLink.finish(within: 0.2) { release.wait(); return 0 })
+            XCTAssertLessThan(Date().timeIntervalSince(started), 4)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        release.signal()
+    }
+
+    /// A TM-D750 can need this long for its first answer after a restart.
+    func testLimitLeavesTimeForARestart() {
+        XCTAssertGreaterThanOrEqual(THD75BluetoothLink.writeLimit, 30)
+    }
+
+    /// A stuck channel is reported closed late, when a new one may be open.
+    func testClosingAnEarlierChannelLeavesTheNewOneAlone() {
+        let old = NSObject(), new = NSObject()
+        XCTAssertFalse(THD75BluetoothLink.concerns(old, current: new, currentIsOpen: true))
+        XCTAssertTrue(THD75BluetoothLink.concerns(new, current: new, currentIsOpen: true))
+        XCTAssertTrue(THD75BluetoothLink.concerns(old, current: new, currentIsOpen: false))
+        XCTAssertTrue(THD75BluetoothLink.concerns(old, current: nil, currentIsOpen: false))
+    }
+
+    func testMessageSaysWhatToDo() {
+        final class Stuck: RadioByteStream, @unchecked Sendable {
+            var isBluetooth: Bool { true }
+            func open(baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
+            func setBaudRate(_ baudRate: Int32, hardwareFlowControl: Bool, twoStopBits: Bool) throws {}
+            func close() {}
+            func flushInput() {}
+            func isHealthy() -> Bool { true }
+            func write(_ data: Data) throws { throw LinkError.notAccepting }
+            func read(count: Int, timeout: TimeInterval) throws -> Data { Data() }
+            func readAvailable(maxCount: Int, timeout: TimeInterval) throws -> Data { Data() }
+            func readLine(timeout: TimeInterval) throws -> String { "" }
+        }
+        XCTAssertThrowsError(try RadioIdentity.read(from: Stuck())) {
+            XCTAssertEqual($0 as? RadioIdentityError, .notAccepting)
+            XCTAssertTrue($0.localizedDescription.contains("leave it, then try again"))
+            XCTAssertTrue($0.localizedDescription.hasSuffix("Nothing was read or written."))
+        }
+    }
+}

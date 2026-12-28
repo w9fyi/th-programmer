@@ -11,11 +11,14 @@ struct TH_ProgrammerApp: App {
     @StateObject private var store: RadioStore
     @StateObject private var reflectorStore: ReflectorStore
     @StateObject private var reflectorDirectory = ReflectorDirectory()
+    @StateObject private var aprsStore = APRSStore()
 
     init() {
         let radioStore = RadioStore()
         _store = StateObject(wrappedValue: radioStore)
-        _reflectorStore = StateObject(wrappedValue: ReflectorStore(bluetooth: radioStore.bluetooth))
+        let reflectorStore = ReflectorStore(bluetooth: radioStore.bluetooth)
+        reflectorStore.radioStore = radioStore
+        _reflectorStore = StateObject(wrappedValue: reflectorStore)
     }
 
     var body: some Scene {
@@ -37,48 +40,79 @@ struct TH_ProgrammerApp: App {
             }
 
             CommandMenu("Reflector") {
-                Button("Browse Reflectors…") {
-                    reflectorStore.showDirectory = true
-                }
-                .keyboardShortcut("b")
+                Button("Connect to Reflector or Group…") { reflectorStore.showConnect = true }
+                    .keyboardShortcut("k")
 
-                Button("Connect") {
-                    // Connect to last favorite if available
-                    if let first = reflectorStore.favoritesManager.favorites.first {
-                        reflectorStore.connectToFavorite(first)
+                Button(reflectorStore.connectedGroup.map { "Leave \($0.name)" } ?? "Disconnect from Reflector") { reflectorStore.disconnect() }
+                    .keyboardShortcut("d")
+                    .disabled(reflectorStore.connectionState == .disconnected)
+
+                Button("Browse Reflectors…") { reflectorStore.showDirectory = true }
+                    .keyboardShortcut("b")
+
+                Menu("Join QuadNet Group") {
+                    ForEach(QuadNetGroup.all) { group in
+                        Button(group.menuTitle) { reflectorStore.join(group) }
+                            .disabled(group == reflectorStore.connectedGroup)
                     }
                 }
-                .keyboardShortcut("k")
-                .disabled(reflectorStore.connectionState != .disconnected
-                          || reflectorStore.favoritesManager.favorites.isEmpty)
-
-                Button("Disconnect") {
-                    reflectorStore.disconnect()
-                }
-                .keyboardShortcut("d")
-                .disabled(reflectorStore.connectionState == .disconnected)
 
                 Divider()
 
-                Button("Add to Favorites…") {
-                    reflectorStore.showAddFavoriteFromMenu = true
+                Button(reflectorStore.radioReady ? "Disconnect Radio" : reflectorStore.isFindingRadio ? "Stop Looking for a Radio" : "Connect Radio") {
+                    if reflectorStore.radioReady || reflectorStore.isFindingRadio {
+                        reflectorStore.disconnectRadio()
+                    } else {
+                        reflectorStore.connectRadio()
+                    }
                 }
-                .keyboardShortcut("f")
-                .disabled(reflectorStore.connectionState != .connected)
+                .keyboardShortcut("k", modifiers: [.command, .option])
+                .disabled(reflectorStore.gatewayMode != .terminalMode)
+
+                Divider()
+
+                Button("Add Favorite…") { reflectorStore.showAddFavorite = true }
+                    .keyboardShortcut("f")
+
+                ForEach(Array(reflectorStore.favoritesManager.favorites.enumerated()), id: \.element.id) { index, favorite in
+                    Button(favorite.menuTitle) { reflectorStore.link(to: favorite.target) }
+                        .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character("\(index + 1)"))) : nil)
+                }
             }
 
             CommandMenu("Radio") {
-                Button("Download from Radio") {
+                Button(store.selectedRadio.map { "Choose Radio (Now \($0.name), \($0.connection))…" } ?? "Choose Radio…") {
+                    store.chooseRadio()
+                }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(store.isBusy || store.liveConnected)
+
+                Divider()
+
+                APRSMessagesCommand()
+                TMD750WiFiCommand()
+
+                Divider()
+
+                Button("Download from \(store.radioName)") {
                     Task { await store.downloadFromRadio() }
                 }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(store.portPath.isEmpty || store.isBusy)
 
-                Button("Upload to Radio") {
+                Button("Upload to \(store.radioName)") {
                     Task { await store.uploadToRadio() }
                 }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
                 .disabled(store.portPath.isEmpty || store.memoryMap == nil || store.isBusy)
+
+                Button("Copy Channels from TH-D75 File…") { copyHandheldPanel() }
+                    .disabled(store.model != .tmd750 || store.isBusy)
+
+                Button("Show TM-D750 Backups in Finder") {
+                    try? FileManager.default.createDirectory(at: ChannelBackups.folder, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(ChannelBackups.folder)
+                }
 
                 Divider()
 
@@ -104,9 +138,25 @@ struct TH_ProgrammerApp: App {
             }
         }
 
+        Window("APRS Messages", id: APRSMessagesCommand.windowID) {
+            APRSMessagesView(portPath: store.portPath, radioInUse: store.isBusy || store.liveConnected)
+                .environmentObject(aprsStore)
+                .frame(minWidth: 620, minHeight: 480)
+        }
+        .defaultSize(width: 760, height: 600)
+
+        Window("TM-D750 Wi-Fi", id: TMD750WiFiCommand.windowID) {
+            TMD750WiFiView()
+                .environmentObject(store)
+                .environmentObject(aprsStore)
+                .frame(minWidth: 460, minHeight: 400)
+        }
+        .defaultSize(width: 500, height: 440)
+
         Settings {
             AppSettingsView()
                 .environmentObject(store)
+                .environmentObject(reflectorStore)
         }
     }
 
@@ -116,20 +166,25 @@ struct TH_ProgrammerApp: App {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = []
         panel.allowsOtherFileTypes = true
-        panel.message = "Open a TH-D74 or TH-D75 memory file (.d74 / .d75)"
+        panel.message = "Open a TH-D74, TH-D75 or TM-D750 memory file"
         panel.prompt = "Open"
         if panel.runModal() == .OK, let url = panel.url {
             store.loadFile(url: url)
         }
     }
 
-    private func savePanel() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = []
+    private func copyHandheldPanel() {
+        let panel = NSOpenPanel()
         panel.allowsOtherFileTypes = true
-        panel.nameFieldStringValue = "memory.d75"
-        panel.message = "Save memory image"
-        panel.prompt = "Save"
+        panel.message = "Choose a TH-D74 or TH-D75 file to copy channels from"
+        panel.prompt = "Copy Channels"
+        if panel.runModal() == .OK, let url = panel.url {
+            store.copyHandheldChannels(from: url)
+        }
+    }
+
+    private func savePanel() {
+        let panel = MemorySavePanel.make(for: store.memoryMap)
         if panel.runModal() == .OK, let url = panel.url {
             store.saveFile(url: url)
         }

@@ -1,5 +1,6 @@
 // ChannelMemoryTests.swift — Unit tests for ChannelMemory and MemoryMap channel access
 
+import SwiftUI
 import XCTest
 @testable import TH_Programmer
 
@@ -158,6 +159,78 @@ final class ChannelMemoryTests: XCTestCase {
         XCTAssertEqual(ch2.name.trimmingCharacters(in: .whitespaces), "TEST")
     }
 
+    // MARK: - Bit order, checked against bytes a TH-D75 stored
+
+    /// Put bytes 8 to 14 of a channel record, as read from a radio, into channel 0.
+    private func mapWithRecord(freq: UInt32, _ bytes: [UInt8]) -> MemoryMap {
+        let map = MemoryMap()
+        map.raw[FLAGS_OFFSET] = 0x00
+        map.raw[FLAGS_OFFSET + 1] = 0x00
+        map.raw[FLAGS_OFFSET + 2] = 0x00
+        for i in 0..<MEMORY_STRUCT_SIZE { map.raw[MEMORIES_OFFSET + i] = 0x00 }
+        for i in 0..<4 { map.raw[MEMORIES_OFFSET + i] = UInt8((freq >> (8 * UInt32(i))) & 0xFF) }
+        for (i, b) in bytes.enumerated() { map.raw[MEMORIES_OFFSET + 8 + i] = b }
+        return map
+    }
+
+    func testDecodesMinusShiftWithCTCSS() {
+        // A 146.86 MHz repeater: minus shift, CTCSS.
+        let ch = mapWithRecord(freq: 146_860_000, [0x00, 0x00, 0x42, 0x17, 0x17, 0x00, 0x0C]).channel(number: 0)
+        XCTAssertEqual(ch.duplex, .minus)
+        XCTAssertEqual(ch.toneMode, .tsql)
+        XCTAssertEqual(ch.mode, .fm)
+    }
+
+    func testDecodesPlusShiftWithTone() {
+        let ch = mapWithRecord(freq: 441_875_000, [0x00, 0x00, 0x81, 0x08, 0x08, 0x00, 0x0C]).channel(number: 0)
+        XCTAssertEqual(ch.duplex, .plus)
+        XCTAssertEqual(ch.toneMode, .tone)
+    }
+
+    func testDecodesCrossTone() {
+        let ch = mapWithRecord(freq: 145_110_000, [0x00, 0x00, 0x12, 0x0D, 0x08, 0x00, 0x3C]).channel(number: 0)
+        XCTAssertEqual(ch.duplex, .minus)
+        XCTAssertEqual(ch.toneMode, .cross)
+        XCTAssertEqual(ch.crossMode, .toneTone)
+        XCTAssertEqual(ch.digSquelch, 0)
+    }
+
+    func testDecodesDSTARRepeater() {
+        let ch = mapWithRecord(freq: 443_400_000, [0x00, 0x70, 0x01, 0x08, 0x08, 0x00, 0x08]).channel(number: 0)
+        XCTAssertTrue(ch.mode.isDigital)
+        XCTAssertTrue(ch.dvRepeaterMode)
+        XCTAssertEqual(ch.duplex, .plus)
+    }
+
+    func testDecodesTuningStepFromHighBits() {
+        // The factory 220 MHz CALL channel: 20 kHz steps.
+        let ch = mapWithRecord(freq: 223_500_000, [0x77, 0x00, 0x00, 0x08, 0x08, 0x00, 0x0C]).channel(number: 0)
+        XCTAssertEqual(ch.tuningStep, 20.0)
+        XCTAssertEqual(ch.splitTuningStep, 20.0)
+    }
+
+    func testEncodesTheBytesTheRadioStored() {
+        let records: [[UInt8]] = [
+            [0x00, 0x00, 0x42, 0x17, 0x17, 0x00, 0x0C],
+            [0x00, 0x00, 0x81, 0x08, 0x08, 0x00, 0x0C],
+            [0x00, 0x00, 0x12, 0x0D, 0x08, 0x00, 0x3C],
+            [0x00, 0x00, 0x22, 0x08, 0x08, 0x04, 0x0C],
+            [0x00, 0x70, 0x01, 0x08, 0x08, 0x00, 0x08],
+            [0x77, 0x00, 0x00, 0x08, 0x08, 0x00, 0x0C],
+        ]
+        for record in records {
+            let map = mapWithRecord(freq: 146_000_000, record)
+            map.setChannel(map.channel(number: 0))
+            XCTAssertEqual([UInt8](map.raw[(MEMORIES_OFFSET + 8)..<(MEMORIES_OFFSET + 15)]), record)
+        }
+    }
+
+    func testEditKeepsTheReverseBit() {
+        let map = mapWithRecord(freq: 146_860_000, [0x00, 0x00, 0x4A, 0x17, 0x17, 0x00, 0x0C])
+        map.setChannel(map.channel(number: 0))
+        XCTAssertEqual(map.raw[MEMORIES_OFFSET + 10], 0x4A)
+    }
+
     func testSetChannelEmptyFlagPersists() {
         let map = MemoryMap()
         var ch = ChannelMemory(number: 5)
@@ -222,5 +295,69 @@ final class ChannelMemoryTests: XCTestCase {
 
     func testMemorySizeConstant() {
         XCTAssertEqual(MEMORY_SIZE, 0x2A300)
+    }
+
+    /// A typed frequency goes into the channel as it is typed, and every stored
+    /// one is shown so that reading it back gives the same number.
+    @MainActor
+    func testTypedFrequencies() {
+        XCTAssertEqual(ChannelEditView.hertz(fromMegahertz: "146.4"), 146_400_000)
+        XCTAssertEqual(ChannelEditView.hertz(fromMegahertz: " 439.0125 "), 439_012_500)
+        XCTAssertEqual(ChannelEditView.hertz(fromKilohertz: "600"), 600_000)
+        XCTAssertEqual(ChannelEditView.hertz(fromKilohertz: "0"), 0)
+        for text in ["", "0", "-1", "4000", "146.4x", "nan", "inf"] {
+            XCTAssertNil(ChannelEditView.hertz(fromMegahertz: text), text)
+        }
+        for hertz: UInt32 in [144_390_000, 146_520_000, 162_550_000, 439_012_500, 446_006_250, 1_294_500_000, 118_008_330] {
+            XCTAssertEqual(ChannelEditView.hertz(fromMegahertz: ChannelEditView.megahertz(hertz)), hertz)
+            XCTAssertEqual(ChannelEditView.hertz(fromKilohertz: ChannelEditView.kilohertz(hertz)), hertz)
+        }
+    }
+
+    /// Types in the real form and never leaves the field, as when Done is
+    /// pressed straight away.
+    @MainActor
+    func testTypingAFrequencyIsKeptWithoutLeavingTheField() throws {
+        _ = NSApplication.shared
+        final class Box { var channel = ChannelMemory(number: 1000) }
+        let box = Box()
+        box.channel.empty = false
+        box.channel.freq = 146_000_000
+        box.channel.duplex = .plus
+        box.channel.offset = 600_000
+        struct Host: View {
+            @State var channel: ChannelMemory
+            let changed: (ChannelMemory) -> Void
+            var body: some View {
+                ChannelEditView(channel: $channel, model: .tmd750).onChange(of: channel) { _, new in changed(new) }
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: Host(channel: box.channel) { box.channel = $0 })
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        func fields(_ view: NSView) -> [NSTextField] {
+            ((view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? []) + view.subviews.flatMap(fields)
+        }
+        settle()
+        func type(_ text: String, over old: String) throws {
+            let field = try XCTUnwrap(fields(window.contentView!).first { $0.stringValue == old }, "no field shows \(old)")
+            XCTAssertTrue(window.makeFirstResponder(field))
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            for letter in text {
+                editor.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            settle()
+        }
+        try type("146.4", over: "146")
+        XCTAssertEqual(box.channel.freq, 146_400_000)
+        try type("1000", over: "600")
+        XCTAssertEqual(box.channel.offset, 1_000_000)
+        XCTAssertEqual(box.channel.freq, 146_400_000)
+        // Not a number: the last good value stays.
+        try type("abc", over: "146.4")
+        XCTAssertEqual(box.channel.freq, 146_400_000)
     }
 }

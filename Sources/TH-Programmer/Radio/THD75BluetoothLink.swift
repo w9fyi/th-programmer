@@ -58,9 +58,30 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
         path.hasPrefix(pseudoPathScheme)
     }
 
+    // Which model is at each address, noted when paired radios are listed.
+    nonisolated(unsafe) private static var models: [String: RadioModel] = [:]
+
+    static func setModel(_ model: RadioModel, for address: String) {
+        registryLock.lock()
+        defer { registryLock.unlock() }
+        models[normalizedAddress(address)] = model
+    }
+
+    static func model(forAddress address: String) -> RadioModel {
+        registryLock.lock()
+        defer { registryLock.unlock() }
+        return models[normalizedAddress(address)] ?? .handheld
+    }
+
+    static func model(forPseudoPath path: String) -> RadioModel {
+        address(fromPseudoPath: path).map(model(forAddress:)) ?? .handheld
+    }
+
     /// Human-readable name for a port path (pseudo or /dev).
     static func displayName(forPortPath path: String) -> String {
-        if isPseudoPath(path) { return "TH-D75 Bluetooth (direct)" }
+        if isPseudoPath(path) {
+            return model(forPseudoPath: path) == .tmd750 ? "TM-D750 Bluetooth" : "TH-D75 Bluetooth (direct)"
+        }
         return URL(fileURLWithPath: path).lastPathComponent
     }
 
@@ -86,6 +107,9 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
     private var device: IOBluetoothDevice?
     private var channel: IOBluetoothRFCOMMChannel?
 
+    /// Channels let go of with a write stuck in them, until they are closed.
+    private let abandoned = DispatchGroup()
+
     /// Serializes connect() so concurrent callers don't race the radio.
     private let connectLock = NSLock()
 
@@ -96,19 +120,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
 
     // MARK: - Diagnostics
 
-    private static let logPath = NSHomeDirectory() + "/Desktop/rfcomm_connect.log"
-
-    private func log(_ message: String) {
-        let line = "\(ISO8601DateFormatter().string(from: Date())) [link \(address)] \(message)\n"
-        guard let data = line.data(using: .utf8) else { return }
-        if let handle = FileHandle(forWritingAtPath: Self.logPath) {
-            handle.seekToEndOfFile()
-            handle.write(data)
-            handle.closeFile()
-        } else {
-            FileManager.default.createFile(atPath: Self.logPath, contents: data)
-        }
-    }
+    private func log(_ message: String) { DiagnosticLog.write("[link \(address)] \(message)") }
 
     // MARK: - Lease
 
@@ -149,15 +161,40 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
         return isChannelOpen && channel != nil
     }
 
-    /// Open the ACL connection and RFCOMM channel 2. Idempotent — returns
+    /// The channel to open. Fixed on the TH-D75; the TM-D750 is asked for the
+    /// channel of its Serial Port service, since it isn't documented.
+    private func serialChannel(of device: IOBluetoothDevice) -> BluetoothRFCOMMChannelID? {
+        guard Self.model(forAddress: address) == .tmd750 else { return Self.channelID }
+        func lookUp() -> BluetoothRFCOMMChannelID? {
+            for record in (device.services as? [IOBluetoothSDPServiceRecord]) ?? [] {
+                var id: BluetoothRFCOMMChannelID = 0
+                if record.matchesUUID16(0x1101), record.getRFCOMMChannelID(&id) == kIOReturnSuccess { return id }
+            }
+            return nil
+        }
+        if let id = lookUp() { return id }
+        log("asking for services: 0x\(String(format: "%08X", device.performSDPQuery(nil)))")
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.25)
+            if let id = lookUp() { return id }
+        }
+        return nil
+    }
+
+    /// Open the ACL connection and the serial RFCOMM channel. Idempotent — returns
     /// immediately if already connected. Blocking (sleeps between retries):
     /// call from a background thread, never from the main thread (IOBluetooth
     /// needs the main run loop free to deliver events).
-    func connect() throws {
+    ///
+    /// - Parameter keepTrying: false gives up at once on a radio that can't be
+    ///   reached at all, which already takes the Mac about 15 seconds.
+    func connect(keepTrying: Bool = true) throws {
         connectLock.lock()
         defer { connectLock.unlock() }
 
         if isConnected { return }
+        // The end of a stuck channel must not get mixed up with the new one.
+        if abandoned.wait(timeout: .now() + 10) == .timedOut { log("the stuck channel is still closing") }
 
         guard let btDevice = IOBluetoothDevice(addressString: address) else {
             log("FATAL: invalid Bluetooth address")
@@ -182,16 +219,23 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 log("attempt \(attempt): openConnection=0x\(String(format: "%08X", aclResult))")
                 if aclResult != kIOReturnSuccess {
                     lastError = "ACL failed (0x\(String(format: "%08X", aclResult)))"
+                    if !keepTrying { break }
                     continue
                 }
                 // Give macOS time to complete the ACL handshake.
                 Thread.sleep(forTimeInterval: 2.0)
             }
 
+            guard let channelID = serialChannel(of: btDevice) else {
+                lastError = "the radio did not list its serial service"
+                log("attempt \(attempt): \(lastError)")
+                continue
+            }
+
             var rfcommChannel: IOBluetoothRFCOMMChannel?
             let openResult = btDevice.openRFCOMMChannelSync(
                 &rfcommChannel,
-                withChannelID: Self.channelID,
+                withChannelID: channelID,
                 delegate: self
             )
             log("attempt \(attempt): openRFCOMMChannelSync=0x\(String(format: "%08X", openResult))")
@@ -203,7 +247,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 isChannelOpen = true
                 rxBuffer.removeAll()
                 cond.unlock()
-                log("SUCCESS: RFCOMM ch\(Self.channelID) open")
+                log("SUCCESS: RFCOMM ch\(channelID) open, MTU \(rfcommChannel.getMTU())")
                 return
             }
 
@@ -216,7 +260,7 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
                 lastError = "RFCOMM channel in exclusive use — close /dev/cu.TH-D75 users"
                 Thread.sleep(forTimeInterval: 1.0)
             } else {
-                lastError = "RFCOMM ch\(Self.channelID) failed (0x\(String(format: "%08X", openResult)))"
+                lastError = "RFCOMM ch\(channelID) failed (0x\(String(format: "%08X", openResult)))"
             }
             log("attempt \(attempt): \(lastError)")
         }
@@ -272,18 +316,81 @@ final class THD75BluetoothLink: NSObject, @unchecked Sendable {
 
         let mtu = Int(ch.getMTU())
         let chunkSize = mtu > 0 ? mtu : 512
-        var bytes = [UInt8](data)
+        let bytes = [UInt8](data)
         var offset = 0
         while offset < bytes.count {
-            let len = min(chunkSize, bytes.count - offset)
-            let result = bytes.withUnsafeMutableBytes { raw -> IOReturn in
-                ch.writeSync(raw.baseAddress!.advanced(by: offset), length: UInt16(len))
+            let chunk = Array(bytes[offset..<min(offset + chunkSize, bytes.count)])
+            let started = Date()
+            nonisolated(unsafe) let channel = ch
+            let result = Self.finish(within: Self.writeLimit) {
+                var chunk = chunk
+                return channel.writeSync(&chunk, length: UInt16(chunk.count))
+            }
+            let seconds = Date().timeIntervalSince(started)
+            if seconds > 2 { log("write took \(Int(seconds)) s") }
+            guard let result else {
+                abandon(ch)
+                throw LinkError.notAccepting
             }
             guard result == kIOReturnSuccess else {
                 throw LinkError.writeFailed(result)
             }
-            offset += len
+            offset += chunk.count
         }
+    }
+
+    /// How long the radio may hold up one write. A TM-D750 has twice taken no
+    /// data, both times with a menu list open, though it has also worked with
+    /// one open. macOS alone waits about 76 seconds.
+    /// After a restart it can need more than 20 seconds, so don't go far below this.
+    static let writeLimit: TimeInterval = 35
+
+    /// Run a blocking call, but stop waiting for it after `limit` seconds.
+    /// Returns nil then; the call itself ends later, on its own thread.
+    static func finish(within limit: TimeInterval, _ work: @escaping @Sendable () -> IOReturn) -> IOReturn? {
+        // IOBluetooth needs the main run loop, so never hold it up for another thread.
+        if Thread.isMainThread { return work() }
+        final class Outcome: @unchecked Sendable { var result: IOReturn? }
+        let outcome = Outcome()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            outcome.result = work()
+            done.signal()
+        }
+        return done.wait(timeout: .now() + limit) == .success ? outcome.result : nil
+    }
+
+    /// Let go of a channel with a write still stuck in it. Closing it can wait
+    /// for that write, so it happens on another thread. On a TM-D750 the whole
+    /// connection goes: twice, a new channel on the old one was lost in seconds.
+    private func abandon(_ stuck: IOBluetoothRFCOMMChannel) {
+        cond.lock()
+        let current = channel === stuck
+        let connection = current && Self.model(forAddress: address) == .tmd750 ? device : nil
+        if current {
+            channel = nil
+            device = nil
+            isChannelOpen = false
+            cond.broadcast()
+        }
+        let handler = current ? closedHandler : nil
+        cond.unlock()
+        log("write not accepted; dropping the channel")
+        nonisolated(unsafe) let stuck = stuck
+        nonisolated(unsafe) let device = connection
+        DispatchQueue.global(qos: .utility).async(group: abandoned) {
+            handler?()
+            stuck.setDelegate(nil)
+            if let device { self.log("closeConnection=0x\(String(format: "%08X", device.closeConnection()))") }
+            _ = stuck.close()
+            self.log("the stuck channel is closed")
+        }
+    }
+
+    /// Whether the news that `closed` has closed is about the channel in use.
+    /// For a stuck channel it can come more than a minute late.
+    static func concerns(_ closed: AnyObject?, current: AnyObject?, currentIsOpen: Bool) -> Bool {
+        current == nil || closed === current || !currentIsOpen
     }
 
     // MARK: - Blocking reads (buffered consumers, e.g. clone/CAT)
@@ -384,6 +491,11 @@ extension THD75BluetoothLink: IOBluetoothRFCOMMChannelDelegate {
 
     func rfcommChannelClosed(_ rfcommChannel: IOBluetoothRFCOMMChannel!) {
         cond.lock()
+        guard Self.concerns(rfcommChannel, current: channel, currentIsOpen: channel?.isOpen() ?? false) else {
+            cond.unlock()
+            log("rfcommChannelClosed for an earlier channel, ignored")
+            return
+        }
         let wasOpen = isChannelOpen
         isChannelOpen = false
         channel = nil
@@ -439,6 +551,10 @@ final class BluetoothLinkStream: RadioByteStream, @unchecked Sendable {
         link.endLease(owner: owner)
     }
 
+    /// Close the channel too. The TM-D750 restarts after a session, so its
+    /// connection can't be reused. Call before `close()`.
+    func disconnect() { link.disconnect() }
+
     func write(_ data: Data) throws { try link.write(data) }
 
     func read(count: Int, timeout: TimeInterval) throws -> Data {
@@ -465,6 +581,7 @@ enum LinkError: Error, LocalizedError {
     case connectFailed(String)
     case notConnected
     case writeFailed(IOReturn)
+    case notAccepting
     case busy(String)
 
     var errorDescription: String? {
@@ -477,6 +594,9 @@ enum LinkError: Error, LocalizedError {
             return "Bluetooth link is not connected"
         case .writeFailed(let code):
             return "Bluetooth write failed (0x\(String(format: "%08X", code)))"
+        case .notAccepting:
+            return "The radio is connected by Bluetooth, but is not accepting data. "
+                + "If a menu or a list is open on the radio, leave it, then try again."
         case .busy(let owner):
             return "Bluetooth link is in use (\(owner.hasPrefix("mmdvm") ? "terminal mode active — disconnect it first" : "another radio operation is running"))"
         }
