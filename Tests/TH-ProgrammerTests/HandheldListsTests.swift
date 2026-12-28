@@ -116,10 +116,14 @@ final class HandheldListsTests: XCTestCase {
         var pages = repeaterPages()
         for start in [256 + 80, 0] { pages[start + 71] = 0x32; pages[start + 72] = 0x99; pages[start + 67] = 1; pages[start + 66] = 0x20 }
         pages[72] = 0x9A   // the second is in another group
-        for slot in 0..<1500 where slot != 0 && slot != 4 {   // free, as the radio leaves them
+        // A free place, as the radio leaves it.
+        var free = Data(repeating: 0xFF, count: 80)
+        for zeros in [0..<48, 56..<64, 74..<75] { free.replaceSubrange(zeros, with: Data(count: zeros.count)) }
+        free[64] = 0xFB
+        free[75] = 0xF0
+        for slot in 0..<1500 where slot != 0 && slot != 4 {
             let start = slot / 3 * 256 + slot % 3 * 80
-            pages.replaceSubrange(start..<start + 80, with: Data(count: 48) + Data(repeating: 0xFF, count: 8) + Data(count: 8)
-                + [0xFB] + Data(repeating: 0xFF, count: 9) + [0x00, 0xF0] + Data(repeating: 0xFF, count: 4))
+            pages.replaceSubrange(start..<start + 80, with: free)
         }
         var list = try RepeaterList(pages: pages)
         XCTAssertEqual(list.places.map(\.group), [0x99, 0x9A])
