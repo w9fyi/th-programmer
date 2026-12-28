@@ -42,6 +42,8 @@ The user manual has been brought up to date and covers all of this.
 - **TH-D74:** this version has not been tested on one. Its Radio and D-STAR settings are closed in the app, because the radio stores many of them in other places.
 - **TH-D75:** writing the priority channel. It works on the TM-D750.
 - **TM-D750:** changing the frequency or step of the APRS channel, and the internet addresses in menus 664 and 681. Some other menus have been read from a radio but not changed on one, such as those that affect transmitting.
+- **Copying channels from a TH-D75 or TH-D74 file:** the conversion was checked against a real TM-D750, but the menu command itself has not been used with one.
+- **Run Protocol Diagnostic:** this older command in the Communication settings has not been tried with this version. If the radio stops answering after it, turn the radio off and on.
 
 The [menu map](https://github.com/w9fyi/th-programmer/blob/main/docs/MenuMap.md) lists how each menu was checked.
 
