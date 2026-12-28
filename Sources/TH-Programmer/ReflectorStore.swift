@@ -145,15 +145,18 @@ final class ReflectorStore: ObservableObject {
 
     /// Initialize with a shared BluetoothManager (from RadioStore) to avoid
     /// two managers competing for the same RFCOMM channel on the radio.
-    init(bluetooth: BluetoothManager? = nil) {
+    /// `loadsHosts` is false in tests of the screens, which use no network.
+    init(bluetooth: BluetoothManager? = nil, loadsHosts: Bool = true) {
         self.bluetoothManager = bluetooth ?? BluetoothManager()
 
         setupAudioEngine()
         refreshDevices()
 
         // Load cached reflector hosts from disk, then fetch fresh from network
-        hostLookup.loadFromDisk()
-        hostLookup.ensureLoaded()
+        if loadsHosts {
+            hostLookup.loadFromDisk()
+            hostLookup.ensureLoaded()
+        }
 
         deviceManager.onDevicesChanged = { [weak self] in
             Task { @MainActor in

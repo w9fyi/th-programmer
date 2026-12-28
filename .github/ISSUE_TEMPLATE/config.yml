@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/w9fyi/th-programmer/discussions
+    about: Questions, tips and general talk about the app.
+  - name: Report a security problem privately
+    url: https://github.com/w9fyi/th-programmer/security/advisories/new
+    about: For anything that could harm people if it were public before a fix.

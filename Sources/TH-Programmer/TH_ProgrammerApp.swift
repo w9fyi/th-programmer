@@ -136,6 +136,8 @@ struct TH_ProgrammerApp: App {
                 .keyboardShortcut(.upArrow, modifiers: .command)
                 .disabled(store.memoryMap == nil)
             }
+
+            CommandGroup(after: .help) { ReportProblemCommand() }
         }
 
         Window("APRS Messages", id: APRSMessagesCommand.windowID) {
@@ -152,6 +154,13 @@ struct TH_ProgrammerApp: App {
                 .frame(minWidth: 460, minHeight: 400)
         }
         .defaultSize(width: 500, height: 440)
+
+        Window("Report a Problem", id: ReportProblemCommand.windowID) {
+            ReportProblemView()
+                .environmentObject(store)
+                .environmentObject(reflectorStore)
+        }
+        .defaultSize(width: 600, height: 680)
 
         Settings {
             AppSettingsView()

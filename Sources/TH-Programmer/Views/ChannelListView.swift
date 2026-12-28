@@ -112,6 +112,7 @@ struct ChannelListView: View {
                     editTarget = EditTarget(id: ch.number)
                 }
                 .accessibilityHint("Double-tap or press Return to edit")
+                .accessibilityAction(named: "Edit") { editTarget = EditTarget(id: ch.number) }
         }
         .listStyle(.plain)
         .accessibilityLabel("Memory channels, \(filteredChannels.count) channels")

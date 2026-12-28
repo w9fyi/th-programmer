@@ -27,7 +27,11 @@ final class RadioStore: ObservableObject {
 
     @Published private(set) var isBusy = false
     @Published private(set) var progress: CloneProgress?
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? {
+        didSet { if let errorMessage { lastError = errorMessage } }
+    }
+    /// Kept for a problem report after the alert is closed.
+    private(set) var lastError: String?
     @Published var statusMessage: String = "No image loaded."
 
     // Dirty-tracking: set is numbers of channels modified since last upload
@@ -145,14 +149,18 @@ final class RadioStore: ObservableObject {
     private var restartTask: Task<Void, Never>?
     private static let restartTime: TimeInterval = 30
 
-    let bluetooth = BluetoothManager(includesTMD750: true)
+    let bluetooth: BluetoothManager
 
     // Progress milestone tracking — reset at start of each operation
     private var progressMilestone = -1
 
     // MARK: - Init
 
-    init() {
+    /// - Parameter findsRadios: False in tests of the screens, which must not
+    ///   depend on the radios near the Mac.
+    init(findsRadios: Bool = true) {
+        bluetooth = BluetoothManager(includesTMD750: true, usesBluetooth: findsRadios)
+        guard findsRadios else { return }
         // refreshPorts() (not a bare availablePorts scan) so paired Bluetooth
         // radios contribute their rfcomm:// pseudo-ports to the initial pick.
         refreshPorts()

@@ -7,27 +7,9 @@ final class AnnouncementTests: XCTestCase {
 
     nonisolated deinit {}
 
-    /// Path to the test announcement files in the project Resources directory.
+    /// The announcement files in the project's Resources directory.
     private var announcementsDir: String {
-        // Walk up from the test executable to find the project root
-        let execURL = URL(fileURLWithPath: CommandLine.arguments[0])
-        // Try common locations relative to build products
-        let candidates = [
-            // SwiftPM build: .build/debug/TH-ProgrammerPackageTests.xctest/…
-            execURL.deletingLastPathComponent()
-                .appendingPathComponent("../../../../Resources/Announcements").standardized.path,
-            // Xcode: DerivedData/…/Build/Products/Debug/…
-            execURL.deletingLastPathComponent()
-                .appendingPathComponent("../../../../../Resources/Announcements").standardized.path,
-            // Direct project path fallback
-            "/Users/justinmann/Desktop/devprojects/th-programmer/Resources/Announcements",
-        ]
-        for path in candidates {
-            if FileManager.default.fileExists(atPath: path + "/en_US.ambe") {
-                return path
-            }
-        }
-        return candidates.last!
+        URL(filePath: #filePath).appending(path: "../../../Resources/Announcements").standardized.path
     }
 
     private func makePlayer() -> AnnouncementPlayer? {
