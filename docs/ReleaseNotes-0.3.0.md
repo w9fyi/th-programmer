@@ -32,6 +32,13 @@ This is the biggest update so far. TH-Programmer now programs the Kenwood TM-D75
 
 The user manual has been brought up to date and covers all of this.
 
+## Important if You Used Version 0.2.0
+
+Version 0.2.0 stored many TH-D75 settings in the wrong place. Saving a change on the Radio, APRS or D-STAR tab of its Settings window could also change other settings in the file, and in the radio after an upload. Version 0.3.0 fixes this.
+
+- Do not use version 0.2.0 or earlier to change settings.
+- If you did, check the settings on your radio after you update. The ones most likely to be affected are Group Link (203), the TX Rate of the status texts (503), and the TX messages (611).
+
 ## Before You Update
 
 - **Save a copy of your radio first.** Download from the radio, then choose Save As in the File menu.
