@@ -28,14 +28,21 @@ final class SlowDataDecoderTests: XCTestCase {
 
     private func message(_ text: String) -> [[UInt8]] {
         let bytes = Array(text.padding(toLength: 20, withPad: " ", startingAt: 0).utf8)
-        return (0..<4).map { [0x40 + UInt8($0)] + bytes[$0 * 5..<$0 * 5 + 5] }
+        return (0..<4).map { (index: Int) -> [UInt8] in
+            let kind: UInt8 = 0x40 + UInt8(index)
+            let start: Int = index * 5
+            let part: ArraySlice<UInt8> = bytes[start..<(start + 5)]
+            return [kind] + Array(part)
+        }
     }
 
     private func gps(_ text: String) -> [[UInt8]] {
         let bytes = Array(text.utf8)
-        return stride(from: 0, to: bytes.count, by: 5).map { start in
-            let part = bytes[start..<min(start + 5, bytes.count)]
-            return [0x30 + UInt8(part.count)] + part
+        return stride(from: 0, to: bytes.count, by: 5).map { (start: Int) -> [UInt8] in
+            let end: Int = min(start + 5, bytes.count)
+            let part: ArraySlice<UInt8> = bytes[start..<end]
+            let kind: UInt8 = 0x30 + UInt8(part.count)
+            return [kind] + Array(part)
         }
     }
 
