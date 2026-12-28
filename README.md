@@ -1,25 +1,35 @@
 # th-programmer
 
-**VoiceOver-first programmer and live CAT controller for the Kenwood TH-D75A/E and TH-D74A/E handhelds.**
+**VoiceOver-first programmer for the Kenwood TH-D75 and TH-D74 handhelds and the TM-D750 mobile, with live control of the handhelds.**
 
 The factory programming software for the TH-D75 and TH-D74 is Windows-only and is not usable with a screen reader. `th-programmer` is a native macOS app that does the same job — and a few jobs the factory tool does not — while being fully accessible from the first launch.
 
 ## What it does
 
-- **Memory channel programming** — read, edit, and write the radio's memory channels
-- **Live CAT control** — drive the radio in real time over USB or Bluetooth using the TH-D75's terminal mode (38400 baud, MMDVM-style framing)
-- **Configuration management** — settings, menus, scan groups, and the bits of the radio that the front panel hides
-- **Import / export** — move channel sets in and out so you can share them, version them, and back them up
-- **VoiceOver-first** — every control is reachable, labeled, and operable without a mouse or a working pair of eyes
+- **Memory channels:** read, edit and write the channels of all three radios, over USB or Bluetooth
+- **Settings menus:** change every settings menu of the TH-D75 and TM-D750 from the Mac
+- **Lists:** edit the repeaters, hotspots and callsigns of the TH-D75 and TM-D750, and the TH-D75's FM stations
+- **Live control:** drive a TH-D75 or TH-D74 in real time
+- **D-STAR reflectors and QuadNet groups:** talk through a TH-D75 or TM-D750 in Terminal Mode, or through the Mac with no radio
+- **APRS messages and Wi-Fi networks:** both for the TM-D750
+- **Files:** save, open and share a radio's channels and settings, and keep them as backups
+- **VoiceOver first:** every control is reachable, labeled, and operable without a mouse or a working pair of eyes
 
 ## Supported radios
 
-- **Kenwood TH-D75A** and **TH-D75E** (primary target)
-- **Kenwood TH-D74A** and **TH-D74E** (shared protocol — most features apply)
+- **Kenwood TH-D75A and TH-D75E**
+- **Kenwood TM-D750A and TM-D750E**, with firmware 1.03
+- **Kenwood TH-D74A and TH-D74E:** channels, live control and APRS settings. Version 0.3.0 has not been tested on a TH-D74.
+
+The [user manual](docs/UserManual.md) explains what works with each radio. The [menu map](docs/MenuMap.md) lists every menu and how it was checked.
+
+## Install
+
+Download TH-Programmer.zip from the [latest release](https://github.com/w9fyi/th-programmer/releases/latest). You need macOS 14 (Sonoma) or later. The app is not signed by an Apple-registered developer, so macOS blocks it the first time. To open it, go to System Settings, then Privacy & Security, and press Open Anyway.
 
 ## Status
 
-Active development. The terminal-mode protocol is reverse-engineered against the radio itself and validated against the factory software's wire traffic. If you have a TH-D75 or TH-D74 and you have hit accessibility walls trying to program it on macOS, please open an issue — that feedback directly shapes the roadmap.
+Active development. The terminal-mode protocol is reverse-engineered against the radio itself and validated against the factory software's wire traffic. If you have one of these radios and you have hit accessibility walls trying to program it on macOS, please open an issue — that feedback directly shapes the roadmap.
 
 ## Why it exists
 

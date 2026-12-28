@@ -9,7 +9,7 @@ TH-Programmer is a macOS app for programming and controlling three Kenwood radio
 - macOS 14 (Sonoma) or later
 - A Kenwood TH-D75A/E, TH-D74A/E or TM-D750A/E. A TM-D750 needs firmware 1.03 for reading or writing channels, hotspots or Wi-Fi.
 - A USB data cable, or Bluetooth
-- The app is not signed by an Apple-registered developer, so macOS may block it the first time. If so, Control-click it and choose Open.
+- The app is not signed by an Apple-registered developer, so macOS may block it the first time. If so, open System Settings, then Privacy & Security, and press Open Anyway near the bottom. On macOS 14 you can also Control-click the app and choose Open.
 
 macOS asks whether TH-Programmer may use Bluetooth. Choose Allow if you want to connect a radio that way. The app's window may not appear until you answer, and macOS may ask again after an update.
 

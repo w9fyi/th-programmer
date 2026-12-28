@@ -13,7 +13,13 @@ private final class FakeTNC: RadioByteStream, @unchecked Sendable {
     var kissRefusals = 0
     var memoryModeAllowsTNC = false
     var kiss = false
-    var onAir = Data()
+    /// Set by the test and emptied by the session's thread, so it needs a lock.
+    var onAir: Data {
+        get { onAirLock.withLock { waiting } }
+        set { onAirLock.withLock { waiting = newValue } }
+    }
+    private let onAirLock = NSLock()
+    private var waiting = Data()
     private(set) var sent: [Data] = []
     private(set) var commands: [String] = []
     private(set) var closed = false
@@ -76,8 +82,10 @@ private final class FakeTNC: RadioByteStream, @unchecked Sendable {
     func read(count: Int, timeout: TimeInterval) throws -> Data { throw SerialError.timeout(0, count) }
 
     func readAvailable(maxCount: Int, timeout: TimeInterval) throws -> Data {
-        defer { onAir.removeAll() }
-        return onAir
+        onAirLock.withLock {
+            defer { waiting.removeAll() }
+            return waiting
+        }
     }
 
     func readLine(timeout: TimeInterval) throws -> String {
