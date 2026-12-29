@@ -10,19 +10,25 @@ let package = Package(
         .target(
             name: "mbelib",
             path: "Sources/mbelib",
+            exclude: ["LICENSES", "README.md"],
             publicHeadersPath: "include",
             cSettings: [
                 .headerSearchPath("."),
+                .headerSearchPath("src/internal"),
+                .headerSearchPath("pffft"),
+                .define("MBE_STATIC"),
+                .define("PFFFT_STATIC_DEFINE"),
+                .define("PFFFT_SIMD_DISABLE"),
             ]
         ),
         .target(
             name: "ambe_encoder",
             dependencies: ["mbelib"],
             path: "Sources/ambe_encoder",
+            exclude: ["LICENSE.mbelib"],
             publicHeadersPath: "include",
             cSettings: [
                 .headerSearchPath("."),
-                .headerSearchPath("../mbelib"),
                 .headerSearchPath("../mbelib/include"),
             ]
         ),

@@ -6,7 +6,7 @@ import CoreAudio
 import IOBluetooth
 
 /// Manages the D-STAR reflector internet gateway — supports two modes:
-/// 1. Software Codec: mbelib on Mac, AVAudioEngine for audio I/O
+/// 1. Software Codec: mbelib-neo on Mac, AVAudioEngine for audio I/O
 /// 2. Terminal Mode: any radio in Terminal Mode handles codec + audio, app bridges radio ↔ network
 @MainActor
 final class ReflectorStore: ObservableObject {
@@ -101,6 +101,7 @@ final class ReflectorStore: ObservableObject {
 
     private var reflectorClient: ReflectorClientProtocol?
     private let codec = AMBECodec()
+    private let voiceReceiver = VoiceReceiver()
     private let slowDataDecoder = SlowDataDecoder()
     private let audioEngine = AudioEngine()
     private let deviceManager = AudioDeviceManager()
@@ -706,7 +707,10 @@ final class ReflectorStore: ObservableObject {
             mmdvmBridge?.detachReflector()
         } else {
             stopTransmit()
-            codec.reset()
+            codecQueue.async { [codec, voiceReceiver] in
+                codec.reset()
+                voiceReceiver.reset()
+            }
         }
         linkProblem = nil
         guard let client = reflectorClient, client.state != .disconnected else {
@@ -891,8 +895,7 @@ final class ReflectorStore: ObservableObject {
             client.onVoiceFrame = { [weak self] frame in
                 guard let self else { return }
                 self.codecQueue.async {
-                    guard let samples = self.codec.decode(ambeBytes: frame.ambeData) else { return }
-                    self.audioEngine.enqueueForPlayback(samples)
+                    self.audioEngine.enqueueForPlayback(self.voiceReceiver.receive(frame))
 
                     // Decode slow data
                     let decoded = self.slowDataDecoder.feed(

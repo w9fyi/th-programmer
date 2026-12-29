@@ -22,13 +22,26 @@ targets:
         excludes:
           - BridgingHeader.h
       - path: Sources/mbelib
+        excludes:
+          - LICENSES
+          - README.md
         headerVisibility: project
         compilerFlags:
           - "-w"
+          - "-DMBE_STATIC"
+          - "-DPFFFT_STATIC_DEFINE"
+          - "-DPFFFT_SIMD_DISABLE"
       - path: Sources/ambe_encoder
+        excludes:
+          - LICENSE.mbelib
         headerVisibility: project
         compilerFlags:
           - "-w"
+      - path: LICENSE
+        buildPhase: resources
+      - path: Sources/mbelib/LICENSES
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ai5os.th-programmer
@@ -36,6 +49,7 @@ targets:
         INFOPLIST_FILE: ""
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: TH-Programmer
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Justin Mann, AI5OS. Free software under the GNU General Public License, version 3. It comes with no warranty."
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "TH-Programmer uses Bluetooth to communicate with your Kenwood TH-D75 radio."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "TH-Programmer uses the microphone for D-STAR voice transmission in software codec mode."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "TH-Programmer connects to D-STAR reflector servers over the network."
@@ -45,6 +59,8 @@ targets:
         HEADER_SEARCH_PATHS:
           - $(PROJECT_DIR)/Sources/mbelib
           - $(PROJECT_DIR)/Sources/mbelib/include
+          - $(PROJECT_DIR)/Sources/mbelib/src/internal
+          - $(PROJECT_DIR)/Sources/mbelib/pffft
           - $(PROJECT_DIR)/Sources/ambe_encoder
           - $(PROJECT_DIR)/Sources/ambe_encoder/include
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: ""

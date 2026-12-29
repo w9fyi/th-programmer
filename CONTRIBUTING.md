@@ -56,4 +56,4 @@ Code written with the help of AI is welcome if you understand it, have tested it
 
 ## License
 
-By sending code you agree that it can be distributed under the project's [Apache 2.0 license](LICENSE).
+By sending code you agree that it can be distributed under the project's license, the [GNU General Public License, version 3](LICENSE).

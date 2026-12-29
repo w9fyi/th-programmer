@@ -44,4 +44,6 @@ Profile: [github.com/w9fyi](https://github.com/w9fyi) · Email: w9fyi@me.com
 
 ## License
 
-Apache-2.0.
+TH-Programmer is free software under the [GNU General Public License, version 3](LICENSE). Versions up to 0.3.0 were released under the Apache License 2.0.
+
+Received D-STAR voice is decoded with [mbelib-neo](Sources/mbelib/README.md), which has licenses of its own.
