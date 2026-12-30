@@ -255,7 +255,7 @@ In Terminal Mode:
 
 In Mac Audio, choose a microphone and speaker on the Reflector tab. Press Space to start talking, and press it again to stop.
 
-The Heard Stations section lists the stations you have heard, with the time of each.
+The Heard Stations section lists the stations you have heard, with the time of each and the message it sent with its voice, if any.
 
 ### Using TO on the Radio
 

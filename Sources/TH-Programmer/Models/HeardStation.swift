@@ -15,4 +15,7 @@ struct HeardStation: Identifiable, Equatable, Sendable {
         formatter.dateFormat = "HH:mm:ss"
         return formatter.string(from: timestamp)
     }
+
+    /// What VoiceOver reads for the station.
+    var spoken: String { "\(callsign) at \(timeString)" + (message.isEmpty ? "" : ", message: \(message)") }
 }

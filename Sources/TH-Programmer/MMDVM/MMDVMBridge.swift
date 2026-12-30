@@ -22,6 +22,8 @@ final class MMDVMBridge: @unchecked Sendable {
 
     var onStateChange: ((BridgeState) -> Void)?
     var onHeaderReceived: ((String) -> Void)?
+    /// Each voice frame from the network, as it arrives.
+    var onNetworkFrame: ((DVFrame) -> Void)?
     var onError: ((String) -> Void)?
 
     /// URCALL command callbacks — set by ReflectorStore to handle link/unlink/info/echo.
@@ -210,6 +212,7 @@ final class MMDVMBridge: @unchecked Sendable {
 
         // Set up network → radio path: voice frames
         client.onVoiceFrame = { [weak self] frame in
+            self?.onNetworkFrame?(frame)
             self?.bridgeQueue.async {
                 self?.handleNetworkVoiceFrame(frame)
             }
