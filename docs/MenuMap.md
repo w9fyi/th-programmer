@@ -29,7 +29,7 @@ Saving now changes only the settings that were edited. On a copy of a real TH-D7
 - Three of ten uploads over Bluetooth stopped that day with "No ACK for block", each time because the radio stopped answering. None of twelve downloads did. The cause is not known. The app now reconnects and carries on. In five more uploads the radio stopped answering once, and the app finished that upload by itself.
 - The checks of 916 and 136 were made on OpenD74, which is based on Kenwood's firmware 1.03. They have not been repeated on Kenwood's own firmware.
 
-The public map is under the GPL 2.0 licence, and this app is under Apache 2.0. None of its code was copied. It was used to learn where the settings are stored, and which number stands for each choice. On 27 December 2026 this was also done for 61 menus the app did not have yet. Our thanks go to that project.
+The public map is under the GPL 2.0 licence, and this app is under the GPL 3.0 licence. None of its code was copied. It was used to learn where the settings are stored, and which number stands for each choice. On 27 December 2026 this was also done for 61 menus the app did not have yet. Our thanks go to that project.
 
 ## TH-D75
 

@@ -3,6 +3,7 @@
 import Foundation
 import AVFoundation
 import CoreAudio
+import os
 
 /// Manages audio capture (mic → PCM) and playback (PCM → speakers) for the reflector gateway.
 /// All audio is 8kHz mono Int16 PCM, matching D-STAR's AMBE codec requirements.
@@ -26,6 +27,9 @@ final class AudioEngine: @unchecked Sendable {
     private let playbackBuffer = AudioRingBuffer(capacity: 16000)  // 2 seconds
     private var playbackTimer: DispatchSourceTimer?
     private let playbackQueue = DispatchQueue(label: "com.th-programmer.audio-playback", qos: .userInteractive)
+    private var pacer = PlaybackPacer()  // used on playbackQueue only
+    /// Frames handed to the player that it hasn't played yet.
+    private let queuedFrames = OSAllocatedUnfairLock(initialState: 0)
 
     // MARK: - Capture
 
@@ -98,6 +102,7 @@ final class AudioEngine: @unchecked Sendable {
     }
 
     private func startPlaybackPump(format: AVAudioFormat) {
+        playbackQueue.sync { pacer = PlaybackPacer() }
         let timer = DispatchSource.makeTimerSource(queue: playbackQueue)
         // Pump every 20ms (one D-STAR frame)
         timer.schedule(deadline: .now(), repeating: .milliseconds(20))
@@ -109,9 +114,13 @@ final class AudioEngine: @unchecked Sendable {
     }
 
     private func pumpPlayback(format: AVAudioFormat) {
-        guard let player = playerNode,
-              playbackBuffer.available >= Self.samplesPerFrame else { return }
+        guard let player = playerNode else { return }
+        let count = pacer.framesToPlay(available: playbackBuffer.available / Self.samplesPerFrame,
+                                       queued: queuedFrames.withLock { $0 })
+        for _ in 0..<count { playFrame(on: player, format: format) }
+    }
 
+    private func playFrame(on player: AVAudioPlayerNode, format: AVAudioFormat) {
         let samples = playbackBuffer.read(maxCount: Self.samplesPerFrame)
         guard !samples.isEmpty else { return }
 
@@ -130,7 +139,10 @@ final class AudioEngine: @unchecked Sendable {
             }
         }
 
-        player.scheduleBuffer(pcmBuffer)
+        queuedFrames.withLock { $0 += 1 }
+        player.scheduleBuffer(pcmBuffer) { [queuedFrames] in
+            queuedFrames.withLock { $0 -= 1 }
+        }
     }
 
     // MARK: - Capture Engine Lifecycle

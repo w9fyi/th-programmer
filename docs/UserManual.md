@@ -253,7 +253,7 @@ In Terminal Mode:
 2. Press PTT on the radio, wait a second, and speak.
 3. Release PTT when you finish. Replies come from the radio's speaker.
 
-In Mac Audio, choose a microphone and speaker on the Reflector tab. Press Space to start talking, and press it again to stop.
+In Mac Audio, choose a microphone and speaker on the Reflector tab. Press Space to start talking, and press it again to stop. The app brings loud and soft stations to about the same loudness. It plays them about a fifth of a second late, so that short delays on the internet do not leave gaps.
 
 The Heard Stations section lists the stations you have heard, with the time of each and the message it sent with its voice, if any.
 
@@ -783,4 +783,6 @@ TH-Programmer is an open-source project for the amateur radio community.
 - Radios: Kenwood TH-D75A/E, TH-D74A/E and TM-D750A/E
 - Platform: macOS 14+
 - Accessibility: VoiceOver-first design
+- License: GNU General Public License, version 3. You may use, share and change the app, and it comes with no warranty. The full text is in the project's LICENSE file and inside the app.
+- D-STAR voice: decoded with mbelib-neo
 - Protocol: Reverse-engineered from CHIRP, Hamlib, and the LA3QMA TH-D74 command reference, then hardware-verified against the TH-D75 (firmware 1.03)

@@ -5,7 +5,7 @@
 
 #include <string.h>
 #include "include/bit_extract.h"
-#include "mbelib.h"
+#include "mbelib-neo/mbelib.h"
 
 /*
  * dW and dX interleave tables (same as the decoder's deinterleave in

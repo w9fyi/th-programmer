@@ -14,6 +14,7 @@
 		05F1EE4A0D9D320D58AC3970 /* RadioSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF5B04F8227AAE6DF304A5EC /* RadioSettingsView.swift */; };
 		0801BF53A18E5E9A3E357FCC /* THD75LiveConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CF3DA91605E63CDBD43E40 /* THD75LiveConnection.swift */; };
 		0BE10074EE5C829C1B3CA266 /* MMDVMProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69D5A8C36ABC0CC8CB32CBBD /* MMDVMProtocol.swift */; };
+		0C57ECF7B6B81399C04F1462 /* imbe7200x4400.c in Sources */ = {isa = PBXBuildFile; fileRef = F4D35B4C516769F550B91121 /* imbe7200x4400.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		0CAE01F0D0C56D23949E84CE /* ReflectorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 366130C9B77711697687B14A /* ReflectorSheets.swift */; };
 		0ED01D1BD83EA4BC5910AB98 /* TMD750WiFiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 926DE24B1EDDB640B4199953 /* TMD750WiFiView.swift */; };
 		0ED9FB143EC41711DA0A23C2 /* LiveBluetoothTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E28B26C863334B10FF4239 /* LiveBluetoothTests.swift */; };
@@ -25,7 +26,9 @@
 		164E3D0321F3827A9D18E3EF /* TerminalModeProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 618F77202B883241885B943E /* TerminalModeProtocol.swift */; };
 		164E7757B1392C60F2A58481 /* ReflectorClientProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4F6E96878342FCCF0B4A13 /* ReflectorClientProtocol.swift */; };
 		16B3CCDAB61CAD16BAB2F0F5 /* SettingPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075D9BA8711C330999A489B1 /* SettingPlace.swift */; };
+		16DD6FC5EE437B7271A78DAE /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 0CBAAB26BB5B050725A6E492 /* LICENSE */; };
 		1733B82ED144766BBF76FD27 /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCBF88117137CD84544B1C47 /* FavoritesManager.swift */; };
+		18EB791FD9A3D7B1C59EA5BF /* VoiceReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211846F9F274D62EA496CE05 /* VoiceReceiver.swift */; };
 		1C65E9910A14E15846B3AFFC /* TMD750Menus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 221DC2312A797005F511A491 /* TMD750Menus.swift */; };
 		1C6BBDC25C1D86A08926B672 /* SettingFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61F99B516CE80FF2D9B31F37 /* SettingFields.swift */; };
 		1EEB7B8375CC44C71A4FFA50 /* DExtraClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A396A50E8532099A21101FF /* DExtraClient.swift */; };
@@ -33,26 +36,29 @@
 		1FF4AF875B2A4B9EC70580F2 /* DExtraProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7CEC04673436B0B1C14A25 /* DExtraProtocol.swift */; };
 		1FFFA24F4B7393285928DB05 /* UnifiedLinkLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF9F06F0BF665D4C2667EB8 /* UnifiedLinkLiveTests.swift */; };
 		2184050685DD42FE15D7628F /* ReflectorHostLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95CE58190A0B3B4D74FB0EB /* ReflectorHostLookup.swift */; };
+		2612F79B5C7AD2BE22F1FA72 /* mbe_unvoiced_fft.c in Sources */ = {isa = PBXBuildFile; fileRef = 3A4018E7316EF10BF560721E /* mbe_unvoiced_fft.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
+		27D6EC2440B692122AF7DECC /* mbe_pcm_convert.c in Sources */ = {isa = PBXBuildFile; fileRef = 06CC374EC9D702DD24EC7DCA /* mbe_pcm_convert.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		28A3278371007726848854E9 /* TH_ProgrammerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DC727B0C0128D9BE66540B /* TH_ProgrammerApp.swift */; };
 		2B55A37B6DF308B65265205E /* TMD750Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17E3B76314A78604BDF3A702 /* TMD750Connection.swift */; };
 		2B6C9F9AC3553696156A0D1A /* SettingPlaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B09F9AB352D003A1479BF4E /* SettingPlaceTests.swift */; };
 		2CC86C6DAE35F46165931EF2 /* MMDVMParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B22C18890A445818921CE9 /* MMDVMParser.swift */; };
 		2D21FCCA85B690F975730CD6 /* CloneDownloadLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F02467535C64EDF4DF1CB /* CloneDownloadLiveTests.swift */; };
+		2F000AEC41E13528952941CB /* ambe3600x2400.c in Sources */ = {isa = PBXBuildFile; fileRef = 2CCB503BF36E016AF45DE843 /* ambe3600x2400.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		2F8E910A8CDC71B8CB46697E /* KISSLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E14EBC89FCAE4CC57A0D00 /* KISSLiveTests.swift */; };
+		300051AC0331D3F881CA5528 /* mbelib.c in Sources */ = {isa = PBXBuildFile; fileRef = EA9E261717EF7531EC4FCED8 /* mbelib.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		3059E7875FD96DAD74C72A83 /* SettingStepper.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBCB5397BC79F8CFF848C0E7 /* SettingStepper.swift */; };
+		3123EC63FC63D8A5C99C88E4 /* ambe3600x2450.c in Sources */ = {isa = PBXBuildFile; fileRef = 89D965AE72CD8E4654EE3E58 /* ambe3600x2450.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		336DBFFB0C7D536094C214AE /* ScanEdgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1078AF4F0AF42D5EAFC433D /* ScanEdgeView.swift */; };
-		341151DF610D61B84E6F35A6 /* imbe7200x4400.c in Sources */ = {isa = PBXBuildFile; fileRef = 2E66EDA9A2F3CEF572E0CCBC /* imbe7200x4400.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		34843841A9AC2245E27A2C31 /* quantize.c in Sources */ = {isa = PBXBuildFile; fileRef = 407A601752BDBC2BA354C796 /* quantize.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		37F1DFA731497825E3EE7FB3 /* TMD750Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F46A1EDA7DB2695C837D164E /* TMD750Tests.swift */; };
 		3FB1046C2F05463C03852F38 /* ProblemReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBAF83D78F00AC09E14C50F5 /* ProblemReportTests.swift */; };
 		3FDE74512FEF21B01AFDC380 /* HotspotView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48199DA4CFE7A72EF57D497 /* HotspotView.swift */; };
 		409A08EE6C093139BFAE438A /* HotspotList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 531B623E89FA28B9D2FBD464 /* HotspotList.swift */; };
 		41AC195A582C5F5994C79DA2 /* AMBECodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278BDC1B1B7C1E652732CF4E /* AMBECodec.swift */; };
-		435809C07347CE9A782CEF25 /* ambe3600x2400.c in Sources */ = {isa = PBXBuildFile; fileRef = 33ADF2DFB160B97F2243BC2B /* ambe3600x2400.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		45BD05B824C5EDE144D6F634 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F2286E8053D4DDD65939EF7 /* AudioDeviceManager.swift */; };
 		46387DA490FC117EC49D5DA5 /* DCSProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F121863CEB2219C450634C9 /* DCSProtocolTests.swift */; };
 		4692F30E253127E717EC7D46 /* IRCDDBProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB673D2B09D7DB4036675CE /* IRCDDBProtocol.swift */; };
-		47AA6D92862CFBA02A9F5D3C /* ecc.c in Sources */ = {isa = PBXBuildFile; fileRef = 9C6CAEBA208D946A5B0EA2D9 /* ecc.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		4BCA553A63E94CF929C45032 /* ecc_soft_search.c in Sources */ = {isa = PBXBuildFile; fileRef = 442BE54016FA630ECED8D8B9 /* ecc_soft_search.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		4DDC19F9A2EFF72EE0186BBD /* DPlusClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D696CA474D2E08A0DF2BC604 /* DPlusClient.swift */; };
 		534BE35A6C489773896B5FEA /* ChannelEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156E2B55627E19B718381055 /* ChannelEditSheet.swift */; };
 		58314D26784FA3D4D31E0B36 /* ScreenAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC43C77AE0E54809D25BF9A9 /* ScreenAuditTests.swift */; };
@@ -60,6 +66,7 @@
 		5E4136534F1AD0CCAC2B1143 /* HeardStation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3370B543091F9AD67A31CB9E /* HeardStation.swift */; };
 		5EC1030BEDE1B9F3777C7B8C /* RadioConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3223836CB9EB7EEB6DEEE2DD /* RadioConstants.swift */; };
 		60CF72359936CF0217F11A7D /* DSTARSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A16782094B82184D4923A33 /* DSTARSettingsView.swift */; };
+		62987E59184596B41F1A66DD /* LICENSES in Resources */ = {isa = PBXBuildFile; fileRef = D3FDCB3BC5F7FB834E74E1F3 /* LICENSES */; };
 		63ABB9D7293D05F9C1FF1750 /* RadioSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F9DA30B15F36513AD817EE /* RadioSettings.swift */; };
 		64F3C7FA2B1021B6FD4D23B4 /* QuadNetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724B878204862F5BF4FEB88A /* QuadNetTests.swift */; };
 		65D7279989E67C40F39EDA19 /* SettingPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7261452D90870B359FAA7DA4 /* SettingPicker.swift */; };
@@ -75,6 +82,7 @@
 		75BD8B9E5A30F4C6FD5E00C6 /* GatewayMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF1ED748E3BCEEE73D70E56 /* GatewayMode.swift */; };
 		770F4A51FD8F8896C63882B7 /* StationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DC064DA28E12E9964A90553 /* StationSettingsView.swift */; };
 		79327A2C6DDECB361653F7EA /* ReflectorTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D84661A9CD96AD135470CF /* ReflectorTarget.swift */; };
+		7A47AE05EBA712705EBD84B4 /* ambe_common.c in Sources */ = {isa = PBXBuildFile; fileRef = 0DF41C001C417D364E0D0110 /* ambe_common.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		7BBE2B81175136183866E01A /* CloneEchoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692497F0D0175D1EE84A039A /* CloneEchoTests.swift */; };
 		7F0A2A3847B126235FDDF6B0 /* APRSStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FFA829002C3A8271DA85BA3 /* APRSStore.swift */; };
 		7FF0AA4891A2C4A4F9F86F5E /* ReflectorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 209CB45ECA780828F2ACE530 /* ReflectorStore.swift */; };
@@ -82,7 +90,10 @@
 		80DCD3621B22FA63CE564BDD /* DCSProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF74353C616F7A519D8D93AE /* DCSProtocol.swift */; };
 		8159C2DA806F77902E98A0B9 /* DVFrameDCSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E43B99E301D89E237D23127E /* DVFrameDCSTests.swift */; };
 		8398DA27E6B69C9132CE752E /* RadioIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA26DF31F2DB35BB66841A23 /* RadioIdentity.swift */; };
+		84C50CAEF971D0851FAB3235 /* ecc.c in Sources */ = {isa = PBXBuildFile; fileRef = A2F981AB0F5EEC08C6296DA4 /* ecc.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
+		8529F17AD5184C0F6764AF45 /* mbe_subframe.c in Sources */ = {isa = PBXBuildFile; fileRef = EB01E5482355528836B9C8B4 /* mbe_subframe.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		886D5CF710ED727ACA566FC6 /* bitpack.c in Sources */ = {isa = PBXBuildFile; fileRef = F5B2BCBF47137A4AE702E92C /* bitpack.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		888602C4C46CD5E6097B724E /* ecc_const.c in Sources */ = {isa = PBXBuildFile; fileRef = 1B51714888418C0AB116B287 /* ecc_const.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		88C2264E3DDA3A6E7D413FA9 /* ReflectorFavorite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CCB47A77FE83E16BCB4A10C /* ReflectorFavorite.swift */; };
 		89207E9075DA46020FCC178D /* THD75LiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0752BE7C4DED2F0811BAF740 /* THD75LiveTests.swift */; };
 		8B0AD2FE85F0C8299E919EFE /* APRSSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C352622C78641E5200E9FE42 /* APRSSettingsView.swift */; };
@@ -98,6 +109,7 @@
 		95E16D8FDBB09736AE66B176 /* CommunicationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FDD994784BC0C05312E68E /* CommunicationSettingsView.swift */; };
 		990FFD0BFED20C1521D8CCFC /* ProblemReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1623DDA41007B746ACF9F10F /* ProblemReport.swift */; };
 		9B336A7FC8532B3FA18A50A6 /* LiveControlSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF5E181DED3F7746B432A06 /* LiveControlSheet.swift */; };
+		9C063C20567336246E0007C7 /* ReceiveAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D944E65C0AFC4A17223133 /* ReceiveAudioTests.swift */; };
 		9CA3AE204D5900E65CEF2FAE /* fft_util.c in Sources */ = {isa = PBXBuildFile; fileRef = EB4A511BDF42E568A75E10D7 /* fft_util.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		9D6E9CCFF2D827CDC3DFC99D /* URCALLCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAADAFDDC75038AD4B39D663 /* URCALLCommand.swift */; };
 		A09A78BF5618CBFDE3E76C50 /* ReflectorHostLookupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91C5853D29BD147BD9005783 /* ReflectorHostLookupTests.swift */; };
@@ -117,6 +129,7 @@
 		B2C2FF74007AEFDCB9B75199 /* HandheldListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D74E2BBF92CC20118ACC92A4 /* HandheldListsView.swift */; };
 		B3B004934197CC116854172E /* bit_extract.c in Sources */ = {isa = PBXBuildFile; fileRef = D973273A59BDADCE0E97E87C /* bit_extract.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		B4B0A743FA0EA76304F132A8 /* RepeaterBookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5C1335F64CFAD84EE50A70 /* RepeaterBookView.swift */; };
+		B510B5E21A50488DFC6CC859 /* PlaybackPacer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FAE8CB2AF093DA3DE25C5DA /* PlaybackPacer.swift */; };
 		B6F4788DD18DCFA1C949FC97 /* AMBEDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81075A5CA501D487069F0A70 /* AMBEDiagnosticsTests.swift */; };
 		B7C69B6883BA28199AC9F6B2 /* RFCOMMTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE76230E3CCB98F5D825FACB /* RFCOMMTransport.swift */; };
 		BAF32BD5A6B0C1806D4F471D /* DiagnosticLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB68839C66F0EE68CE1FED5 /* DiagnosticLog.swift */; };
@@ -127,13 +140,13 @@
 		BE63B949423FC256DA87B5F8 /* SlowDataDecoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DCF1BB92EC4623718D2C87E /* SlowDataDecoderTests.swift */; };
 		BF35CC3CC8BB8F673426AB52 /* CallChannelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A1DD78A70A3FFE4BFBA301 /* CallChannelView.swift */; };
 		C150EC3E6411FD4DEF2714FE /* RadioStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7DF9778C3926CC35CC3FB6 /* RadioStore.swift */; };
+		C1A4365A1ABF8E1E0F194CA2 /* dstar_frame.c in Sources */ = {isa = PBXBuildFile; fileRef = 2C530036F128E882B14E5C68 /* dstar_frame.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		C267ECFB74D736AB1F686684 /* MemorySavePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D44015D815B0D36BF30BA4A /* MemorySavePanel.swift */; };
 		C370C916D3305EC64C3AF112 /* CloneUploadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC291E1C4665E113D0962EA3 /* CloneUploadTests.swift */; };
 		C49AAE4D71FA486914C81A19 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46F5EF6659B7CE212A67573E /* ContentView.swift */; };
 		C98F51B1CC517C39098C2D91 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D08622879627C35DE156292F /* AppSettingsView.swift */; };
 		CB6A75828959937F143330FF /* spectral.c in Sources */ = {isa = PBXBuildFile; fileRef = 3F87BA25A977FA6AE7EEB580 /* spectral.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		CBFB36F0BB71B96EA2771464 /* ChannelMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29587BA7D68B6D8199603970 /* ChannelMemoryTests.swift */; };
-		CCFEC3239DB1B325F9272B55 /* ambe3600x2450.c in Sources */ = {isa = PBXBuildFile; fileRef = 4C8B72BB1C77366F5F3258AD /* ambe3600x2450.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		CD9846D7DDB5006B6D4247E1 /* RadioSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEAC1592CC6EF270112A1F1C /* RadioSettingsTests.swift */; };
 		CDA11095A374C76DA805A6C4 /* ReflectorDirectorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D30395625DB5E54A5B74BAC /* ReflectorDirectorySheet.swift */; };
 		CE28231074F1AEAE5C7C588F /* TMD750SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5ABA625DEA72CC6680A4BF2 /* TMD750SettingsTests.swift */; };
@@ -145,15 +158,20 @@
 		D9674ACF2C4FCFD9D328259B /* MMDVMSerialTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F03A5ACA9DD409F6D45DA900 /* MMDVMSerialTransport.swift */; };
 		D9A46FCB8E18FE3AC3BC1A3D /* BluetoothManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1F7829B3B1E38A9866C1E7 /* BluetoothManager.swift */; };
 		D9D1C4F29E8025084A788CCA /* MMDVMParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44A69C66CBBABA4EB91E1AF /* MMDVMParserTests.swift */; };
+		DA97D2A27A1E2A7F8BE2B124 /* AutomaticLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82E4584C720A6A1191BEDBC7 /* AutomaticLevel.swift */; };
 		DD61F072DF71B21FA2581381 /* AnnouncementPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B8678FC9DBB005AF2F3D095 /* AnnouncementPlayer.swift */; };
 		DD9E2609DE97976373A06D9C /* BluetoothManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C0D4351896BA629F72DD5A9 /* BluetoothManagerTests.swift */; };
-		DF36D9264E81B99D434C342D /* mbelib.c in Sources */ = {isa = PBXBuildFile; fileRef = 39EBC5F98CCA5AA17952A720 /* mbelib.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		DDCDD227CC1B8360D929CE2B /* ecc_soft.c in Sources */ = {isa = PBXBuildFile; fileRef = 2587B5C2A459B10557A99032 /* ecc_soft.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		DF7A1ADDF6C487DA0415F2B1 /* MMDVMBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD084255725B53C80CDEB75 /* MMDVMBridge.swift */; };
+		E0C489FAF4A453EB1913CFC6 /* pffft.c in Sources */ = {isa = PBXBuildFile; fileRef = 28AF49E34426F3D2FB4657E8 /* pffft.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
+		E123F4610DB99E19698D776B /* mbe_adaptive.c in Sources */ = {isa = PBXBuildFile; fileRef = BA7080DCA9B3EC058175A7F6 /* mbe_adaptive.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		E190A7D02C8187D1B9772CBC /* IRCDDBClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F0A3DE2556DCF9CDB14B05 /* IRCDDBClient.swift */; };
 		E563E48325E2E511E6DFEA3C /* RepeaterEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CB3298280D9C25D0D153900 /* RepeaterEntryTests.swift */; };
 		E78221AAE5F7C6C050D3544C /* G2Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E4970F7F54B829224EF315 /* G2Protocol.swift */; };
+		E8EC7F1AA07AB994738BE5E3 /* ambe_tables.c in Sources */ = {isa = PBXBuildFile; fileRef = 19F261D0AD2DFCFE79B7C21B /* ambe_tables.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		EAE9ECCBAB14C66AAE8F1ADE /* PosixUDPSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A00423B6162F7B560BA2D7 /* PosixUDPSocket.swift */; };
 		EC54718B56888FD2D827960C /* AudioRingBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA705A20F485A07E7622358 /* AudioRingBuffer.swift */; };
+		ED36FA3C11CFBD6C29FBA9EE /* pffft_common.c in Sources */ = {isa = PBXBuildFile; fileRef = C4FCC3A790BA10BE3005D12A /* pffft_common.c */; settings = {COMPILER_FLAGS = "-w -DMBE_STATIC -DPFFFT_STATIC_DEFINE -DPFFFT_SIMD_DISABLE"; }; };
 		EDF27305A6BB497AC26938A1 /* APRSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C78A9561957817600BB451DF /* APRSTests.swift */; };
 		F11EFE26D73D5DBF3BDFE3EF /* MemoryMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3999E29455D13C2A7E92C142 /* MemoryMap.swift */; };
 		F24D1B38AF5759E885F0A0F7 /* pitch_est.c in Sources */ = {isa = PBXBuildFile; fileRef = 5E5FCE47DBBAEBE97081F671 /* pitch_est.c */; settings = {COMPILER_FLAGS = "-w"; }; };
@@ -182,65 +200,97 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		02A8CFF67DB7AA8A65BE5E9E /* pffft_wide_api.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_wide_api.h; sourceTree = "<group>"; };
 		030E9D9A737F8240CD5ED343 /* AMBECodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBECodecTests.swift; sourceTree = "<group>"; };
+		03C76D4F94D01E328AD19F1F /* mbe_simd.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_simd.h; sourceTree = "<group>"; };
 		03E14EBC89FCAE4CC57A0D00 /* KISSLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KISSLiveTests.swift; sourceTree = "<group>"; };
 		062F46E3698C74398933FD0B /* WeatherChannelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherChannelView.swift; sourceTree = "<group>"; };
+		063B80C2A0700BC6272B43D5 /* mbe_bitpack.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_bitpack.h; sourceTree = "<group>"; };
+		06CC374EC9D702DD24EC7DCA /* mbe_pcm_convert.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mbe_pcm_convert.c; sourceTree = "<group>"; };
 		0752BE7C4DED2F0811BAF740 /* THD75LiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = THD75LiveTests.swift; sourceTree = "<group>"; };
 		075D9BA8711C330999A489B1 /* SettingPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingPlace.swift; sourceTree = "<group>"; };
-		09EF5809A5B8D07384FBDE09 /* mbelib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbelib.h; sourceTree = "<group>"; };
+		08215C69FED23D98C8048A4A /* pffft_cpu_arm.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_cpu_arm.h; sourceTree = "<group>"; };
 		0A666BC4A74047CE7804AFF4 /* ReflectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorView.swift; sourceTree = "<group>"; };
+		0C14159EFD8ED8D06DB2125C /* mbe_tone.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_tone.h; sourceTree = "<group>"; };
+		0CBAAB26BB5B050725A6E492 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		0DB50BDD0339C8ABDDC693B5 /* pffft_real_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_real_impl.h; sourceTree = "<group>"; };
+		0DF41C001C417D364E0D0110 /* ambe_common.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe_common.c; sourceTree = "<group>"; };
 		0F2286E8053D4DDD65939EF7 /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceManager.swift; sourceTree = "<group>"; };
+		0FB403AEECE861330DE924BA /* imbe7200x4400_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = imbe7200x4400_const.h; sourceTree = "<group>"; };
 		0FFA829002C3A8271DA85BA3 /* APRSStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSStore.swift; sourceTree = "<group>"; };
 		105B2AB7A30A444DB4787203 /* VFOBand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VFOBand.swift; sourceTree = "<group>"; };
 		12DF3775AEEA9DC4C4242695 /* ambe_encode.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe_encode.h; sourceTree = "<group>"; };
 		13BE197B7CB8B0C2DEFED683 /* BluetoothStabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothStabilityTests.swift; sourceTree = "<group>"; };
+		147FAE2AEEBF15E0A19DADBE /* mbe_voiced.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_voiced.h; sourceTree = "<group>"; };
 		156E2B55627E19B718381055 /* ChannelEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelEditSheet.swift; sourceTree = "<group>"; };
 		1623DDA41007B746ACF9F10F /* ProblemReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProblemReport.swift; sourceTree = "<group>"; };
 		16466D4D4A195C5971D6C490 /* APRSMenuSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSMenuSections.swift; sourceTree = "<group>"; };
 		17E3B76314A78604BDF3A702 /* TMD750Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Connection.swift; sourceTree = "<group>"; };
+		19F261D0AD2DFCFE79B7C21B /* ambe_tables.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe_tables.c; sourceTree = "<group>"; };
 		1A4D634FD5B60580E3F809C1 /* HandheldLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldLists.swift; sourceTree = "<group>"; };
 		1AF9EB3C912442F9CB83E2F8 /* ambe_encode.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe_encode.c; sourceTree = "<group>"; };
+		1B51714888418C0AB116B287 /* ecc_const.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ecc_const.c; sourceTree = "<group>"; };
 		1D30395625DB5E54A5B74BAC /* ReflectorDirectorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorDirectorySheet.swift; sourceTree = "<group>"; };
 		1D45157FFA54B99FC1539018 /* HandheldListsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldListsTests.swift; sourceTree = "<group>"; };
 		1DFD5A05BD4101111D98F69E /* QuadNetGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuadNetGroup.swift; sourceTree = "<group>"; };
 		1E16890F093A98F2FD6D3A8F /* KISSSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KISSSession.swift; sourceTree = "<group>"; };
 		1F121863CEB2219C450634C9 /* DCSProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DCSProtocolTests.swift; sourceTree = "<group>"; };
 		209CB45ECA780828F2ACE530 /* ReflectorStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorStore.swift; sourceTree = "<group>"; };
+		211846F9F274D62EA496CE05 /* VoiceReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceReceiver.swift; sourceTree = "<group>"; };
+		211CC7DEED1967CE6E555ABB /* mbe_subframe.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_subframe.h; sourceTree = "<group>"; };
 		221DC2312A797005F511A491 /* TMD750Menus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Menus.swift; sourceTree = "<group>"; };
 		22258998494E1EF056E80F97 /* URCALLCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URCALLCommandTests.swift; sourceTree = "<group>"; };
 		23835E758FBA2252B0D9F444 /* MMDVMTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMTransport.swift; sourceTree = "<group>"; };
+		23CF52632C1020B3F6DCAD72 /* pffft_setup.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_setup.h; sourceTree = "<group>"; };
 		249E80DAF59561AC0C356A8E /* DPlusProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DPlusProtocol.swift; sourceTree = "<group>"; };
+		2587B5C2A459B10557A99032 /* ecc_soft.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ecc_soft.c; sourceTree = "<group>"; };
+		25B68D48AD4EF8D41A8885C8 /* pffft_pass_names.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_pass_names.h; sourceTree = "<group>"; };
 		278BDC1B1B7C1E652732CF4E /* AMBECodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBECodec.swift; sourceTree = "<group>"; };
 		27F9DA30B15F36513AD817EE /* RadioSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioSettings.swift; sourceTree = "<group>"; };
+		285D0AFF2626B002C4724A82 /* mbe_adaptive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_adaptive.h; sourceTree = "<group>"; };
+		28AF49E34426F3D2FB4657E8 /* pffft.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = pffft.c; sourceTree = "<group>"; };
 		29587BA7D68B6D8199603970 /* ChannelMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelMemoryTests.swift; sourceTree = "<group>"; };
 		2AAE025D7192A27D3165F0F4 /* DExtraFixTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DExtraFixTests.swift; sourceTree = "<group>"; };
+		2C530036F128E882B14E5C68 /* dstar_frame.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = dstar_frame.c; sourceTree = "<group>"; };
+		2CCB503BF36E016AF45DE843 /* ambe3600x2400.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe3600x2400.c; sourceTree = "<group>"; };
 		2D0B44E95AFCD4222410E462 /* NewCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewCommandTests.swift; sourceTree = "<group>"; };
 		2D92E70DC9EA825495CA167B /* TerminalRadioFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalRadioFinder.swift; sourceTree = "<group>"; };
 		2DAB9446A358BAAAD1C8397C /* ChannelEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelEditView.swift; sourceTree = "<group>"; };
-		2E66EDA9A2F3CEF572E0CCBC /* imbe7200x4400.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = imbe7200x4400.c; sourceTree = "<group>"; };
 		2E852FBAC8A9551632A91425 /* AMBEEncoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBEEncoderTests.swift; sourceTree = "<group>"; };
+		2F040BCAE3F33FA3270CC1AF /* mbe_ecc.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_ecc.h; sourceTree = "<group>"; };
 		31B4DFA9AA2C116CAE3CCDAC /* SettingMenuTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingMenuTests.swift; sourceTree = "<group>"; };
 		3223836CB9EB7EEB6DEEE2DD /* RadioConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioConstants.swift; sourceTree = "<group>"; };
 		3370B543091F9AD67A31CB9E /* HeardStation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeardStation.swift; sourceTree = "<group>"; };
-		33ADF2DFB160B97F2243BC2B /* ambe3600x2400.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe3600x2400.c; sourceTree = "<group>"; };
 		347F02467535C64EDF4DF1CB /* CloneDownloadLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloneDownloadLiveTests.swift; sourceTree = "<group>"; };
 		366130C9B77711697687B14A /* ReflectorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorSheets.swift; sourceTree = "<group>"; };
+		36A3299848B6D1F84FD295DD /* mbe_p25_tone_model.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_p25_tone_model.h; sourceTree = "<group>"; };
+		36FB1F1AF73D10432CB1776F /* pffft_v3_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_v3_impl.h; sourceTree = "<group>"; };
+		37249366CDB615790C3A0E37 /* version.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = version.h; sourceTree = "<group>"; };
+		376CAC65A04B1445657D3322 /* pf_float.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pf_float.h; sourceTree = "<group>"; };
+		37820D7358BD8260F4823ABE /* mbelib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbelib.h; sourceTree = "<group>"; };
+		3865DC333C774B2C14CAA02C /* mbe_ecc_codebooks.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_ecc_codebooks.h; sourceTree = "<group>"; };
 		3999E29455D13C2A7E92C142 /* MemoryMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryMap.swift; sourceTree = "<group>"; };
-		39EBC5F98CCA5AA17952A720 /* mbelib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mbelib.c; sourceTree = "<group>"; };
+		3A4018E7316EF10BF560721E /* mbe_unvoiced_fft.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mbe_unvoiced_fft.c; sourceTree = "<group>"; };
 		3CDFF46625172D2306972B25 /* RadioModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioModel.swift; sourceTree = "<group>"; };
-		3D9679CF5DE0E1903E794712 /* config.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = config.h; sourceTree = "<group>"; };
+		3CFAACFC23F28A15C29B3385 /* pf_sse1_float.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pf_sse1_float.h; sourceTree = "<group>"; };
+		3E970609E9D6885D2A69F53B /* mbe_ecc_soft_search.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_ecc_soft_search.h; sourceTree = "<group>"; };
 		3F87BA25A977FA6AE7EEB580 /* spectral.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = spectral.c; sourceTree = "<group>"; };
 		407A601752BDBC2BA354C796 /* quantize.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = quantize.c; sourceTree = "<group>"; };
+		412F4E6516956310B43D8509 /* mbe_low_band.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_low_band.h; sourceTree = "<group>"; };
 		422C953119F022DCAEF4AE83 /* DPlusAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DPlusAuthenticator.swift; sourceTree = "<group>"; };
+		42BE421E1668AAB112EDD9CA /* pffft.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft.h; sourceTree = "<group>"; };
+		4351461DFA2A11D3D9C769A9 /* pffft_cpu_x86.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_cpu_x86.h; sourceTree = "<group>"; };
+		437DA1731EA710A01A4C7A58 /* mbelib_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbelib_const.h; sourceTree = "<group>"; };
+		442BE54016FA630ECED8D8B9 /* ecc_soft_search.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ecc_soft_search.c; sourceTree = "<group>"; };
 		46F5EF6659B7CE212A67573E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		47B22C18890A445818921CE9 /* MMDVMParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMParser.swift; sourceTree = "<group>"; };
 		4A16782094B82184D4923A33 /* DSTARSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSTARSettingsView.swift; sourceTree = "<group>"; };
-		4C8B72BB1C77366F5F3258AD /* ambe3600x2450.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe3600x2450.c; sourceTree = "<group>"; };
 		4CF1ED748E3BCEEE73D70E56 /* GatewayMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayMode.swift; sourceTree = "<group>"; };
 		51CFF7DC002B72A26E0E4875 /* HandheldOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldOnly.swift; sourceTree = "<group>"; };
 		531B623E89FA28B9D2FBD464 /* HotspotList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotspotList.swift; sourceTree = "<group>"; };
 		54442BEB7969A269ECC7E734 /* TH-ProgrammerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "TH-ProgrammerTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		547494B44448B1088779799D /* TMD750Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Settings.swift; sourceTree = "<group>"; };
+		5A852E56DB396B5D12AE6968 /* pffft_isa_marker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_isa_marker.h; sourceTree = "<group>"; };
 		5B09F9AB352D003A1479BF4E /* SettingPlaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingPlaceTests.swift; sourceTree = "<group>"; };
 		5B823F44FEC4517F9EDA8D29 /* pitch_est.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pitch_est.h; sourceTree = "<group>"; };
 		5B8678FC9DBB005AF2F3D095 /* AnnouncementPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementPlayer.swift; sourceTree = "<group>"; };
@@ -249,7 +299,11 @@
 		5E7CEC04673436B0B1C14A25 /* DExtraProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DExtraProtocol.swift; sourceTree = "<group>"; };
 		618F77202B883241885B943E /* TerminalModeProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalModeProtocol.swift; sourceTree = "<group>"; };
 		61F99B516CE80FF2D9B31F37 /* SettingFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingFields.swift; sourceTree = "<group>"; };
+		636D0F256385479FEFE695DB /* pffft_passes_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_passes_impl.h; sourceTree = "<group>"; };
+		63924F1A7510F7795073D29C /* pffft_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_internal.h; sourceTree = "<group>"; };
 		63CF3DA91605E63CDBD43E40 /* THD75LiveConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = THD75LiveConnection.swift; sourceTree = "<group>"; };
+		6499C63DCB9018FFE82845F6 /* mbe_unvoiced_fft.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_unvoiced_fft.h; sourceTree = "<group>"; };
+		67E7EE05B141C7F4D1F30BE7 /* mbe_repeat.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_repeat.h; sourceTree = "<group>"; };
 		69180C84C57403BBA341F547 /* AMBEDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBEDiagnostics.swift; sourceTree = "<group>"; };
 		692497F0D0175D1EE84A039A /* CloneEchoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloneEchoTests.swift; sourceTree = "<group>"; };
 		6927321EF873A4E46CC8A0A7 /* USBRadioDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBRadioDetector.swift; sourceTree = "<group>"; };
@@ -258,6 +312,7 @@
 		6B173295D8C31F79767ECA5B /* TerminalModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalModeTests.swift; sourceTree = "<group>"; };
 		6BC1BD9C60292452144E9A7B /* DVFrameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DVFrameTests.swift; sourceTree = "<group>"; };
 		6C44CD1DFFB362CAC86E269B /* fft_util.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = fft_util.h; sourceTree = "<group>"; };
+		6CE817F8C3D702EC94D6B1F3 /* pf_fma_x86.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pf_fma_x86.h; sourceTree = "<group>"; };
 		6D44015D815B0D36BF30BA4A /* MemorySavePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySavePanel.swift; sourceTree = "<group>"; };
 		6F5BE7C069A9C9DBE16018A0 /* SlowDataDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlowDataDecoder.swift; sourceTree = "<group>"; };
 		704532EA908C92535013A32B /* TMD750Memory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Memory.swift; sourceTree = "<group>"; };
@@ -266,41 +321,55 @@
 		724B878204862F5BF4FEB88A /* QuadNetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuadNetTests.swift; sourceTree = "<group>"; };
 		7261452D90870B359FAA7DA4 /* SettingPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingPicker.swift; sourceTree = "<group>"; };
 		7426888580A1AFF3C4CEDE14 /* RepeaterEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeaterEntry.swift; sourceTree = "<group>"; };
+		7BA8AAFF3A5A56C6B44B0E97 /* mbe_cpu.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_cpu.h; sourceTree = "<group>"; };
 		7C0D4351896BA629F72DD5A9 /* BluetoothManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManagerTests.swift; sourceTree = "<group>"; };
 		7CB3298280D9C25D0D153900 /* RepeaterEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeaterEntryTests.swift; sourceTree = "<group>"; };
 		7E7DF9778C3926CC35CC3FB6 /* RadioStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioStore.swift; sourceTree = "<group>"; };
+		7F478B70689D2D19BEEBBCE7 /* mbe_math.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_math.h; sourceTree = "<group>"; };
 		81075A5CA501D487069F0A70 /* AMBEDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBEDiagnosticsTests.swift; sourceTree = "<group>"; };
+		81D5507C3901DF8CB8D7F906 /* pffft_priv_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_priv_impl.h; sourceTree = "<group>"; };
+		82E4584C720A6A1191BEDBC7 /* AutomaticLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomaticLevel.swift; sourceTree = "<group>"; };
+		83ED7144992BF0568AB12E67 /* ecc_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ecc_const.h; sourceTree = "<group>"; };
 		84503B212A0C7396C8ED5AA2 /* ChannelBackups.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelBackups.swift; sourceTree = "<group>"; };
-		84AEE33868C8CE1869BC86D5 /* ambe3600x2450_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2450_const.h; sourceTree = "<group>"; };
 		8556614B2B656025DAD5F7DC /* AMBEDeinterleaveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMBEDeinterleaveTests.swift; sourceTree = "<group>"; };
+		8565B3466D87D8E2645D6362 /* pffft_wide_sizes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_wide_sizes.h; sourceTree = "<group>"; };
 		86025E787237A5C335695F3B /* QuadNetClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuadNetClient.swift; sourceTree = "<group>"; };
+		89D965AE72CD8E4654EE3E58 /* ambe3600x2450.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ambe3600x2450.c; sourceTree = "<group>"; };
 		8A396A50E8532099A21101FF /* DExtraClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DExtraClient.swift; sourceTree = "<group>"; };
 		8A4F6E96878342FCCF0B4A13 /* ReflectorClientProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorClientProtocol.swift; sourceTree = "<group>"; };
 		8BF4BE77964BEC30C9066E12 /* TMD750SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750SettingsView.swift; sourceTree = "<group>"; };
 		8DC064DA28E12E9964A90553 /* StationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationSettingsView.swift; sourceTree = "<group>"; };
 		8DCF1BB92EC4623718D2C87E /* SlowDataDecoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlowDataDecoderTests.swift; sourceTree = "<group>"; };
+		8DEE417086773DD170F0FF85 /* mbe_result.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_result.h; sourceTree = "<group>"; };
 		91C5853D29BD147BD9005783 /* ReflectorHostLookupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorHostLookupTests.swift; sourceTree = "<group>"; };
 		9209B21CA2A445E671DDEE4B /* ChannelMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelMemory.swift; sourceTree = "<group>"; };
 		9213AA3B67FE35CEA6FA7F27 /* SerialPort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerialPort.swift; sourceTree = "<group>"; };
 		9245B3B8AC23F7B912B899AB /* ChannelListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelListView.swift; sourceTree = "<group>"; };
 		926DE24B1EDDB640B4199953 /* TMD750WiFiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750WiFiView.swift; sourceTree = "<group>"; };
+		95A9A18772C381FFBA055B1C /* mbe_compiler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_compiler.h; sourceTree = "<group>"; };
 		9B5C1335F64CFAD84EE50A70 /* RepeaterBookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeaterBookView.swift; sourceTree = "<group>"; };
-		9C6CAEBA208D946A5B0EA2D9 /* ecc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ecc.c; sourceTree = "<group>"; };
 		9D7A05DB111C8589930F2EA5 /* AudioRingBufferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRingBufferTests.swift; sourceTree = "<group>"; };
 		9E893C7A8457C8724D25EE0F /* bit_extract.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bit_extract.h; sourceTree = "<group>"; };
+		9FAE8CB2AF093DA3DE25C5DA /* PlaybackPacer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPacer.swift; sourceTree = "<group>"; };
 		9FB673D2B09D7DB4036675CE /* IRCDDBProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IRCDDBProtocol.swift; sourceTree = "<group>"; };
+		A146F1EB6A55EF0B478E35E6 /* pffft_pass_names_end.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_pass_names_end.h; sourceTree = "<group>"; };
+		A19D340DB13C4EFBE636F5C0 /* pffft_wide_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_wide_impl.h; sourceTree = "<group>"; };
+		A2F981AB0F5EEC08C6296DA4 /* ecc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ecc.c; sourceTree = "<group>"; };
 		A3DC727B0C0128D9BE66540B /* TH_ProgrammerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TH_ProgrammerApp.swift; sourceTree = "<group>"; };
 		A48199DA4CFE7A72EF57D497 /* HotspotView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotspotView.swift; sourceTree = "<group>"; };
 		A829FE2A32CFD6EC970BF3D0 /* HandheldFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldFileTests.swift; sourceTree = "<group>"; };
+		A89C629BB9B884A65186536A /* pffft_split_select.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_split_select.h; sourceTree = "<group>"; };
 		A8F1E8970F4B72D289504B10 /* RadioByteStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioByteStream.swift; sourceTree = "<group>"; };
-		AAA6FB361EBAACE8F6FCDBB5 /* ambe3600x2400_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2400_const.h; sourceTree = "<group>"; };
+		AFBFF2EF44F6E4DEF2640FAF /* pffft_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_impl.h; sourceTree = "<group>"; };
 		B1078AF4F0AF42D5EAFC433D /* ScanEdgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanEdgeView.swift; sourceTree = "<group>"; };
 		B5ABA625DEA72CC6680A4BF2 /* TMD750SettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750SettingsTests.swift; sourceTree = "<group>"; };
-		B8718697807DF7F93DAFFBC3 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		B5DCA20FDDFBA62E9301C3DD /* pffft_wide_config.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_wide_config.h; sourceTree = "<group>"; };
+		BA7080DCA9B3EC058175A7F6 /* mbe_adaptive.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mbe_adaptive.c; sourceTree = "<group>"; };
 		BAA705A20F485A07E7622358 /* AudioRingBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRingBuffer.swift; sourceTree = "<group>"; };
 		BB1F7829B3B1E38A9866C1E7 /* BluetoothManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManager.swift; sourceTree = "<group>"; };
 		BB9441C08EC601F0C4AABC39 /* DSTARSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSTARSettingsTests.swift; sourceTree = "<group>"; };
 		BBCB5397BC79F8CFF848C0E7 /* SettingStepper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingStepper.swift; sourceTree = "<group>"; };
+		BBEEE76CED7A3BFBE3634A96 /* mbe_pulsed.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_pulsed.h; sourceTree = "<group>"; };
 		BC15414932F90BBDAB7AB22C /* DVFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DVFrame.swift; sourceTree = "<group>"; };
 		BC43C77AE0E54809D25BF9A9 /* ScreenAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenAuditTests.swift; sourceTree = "<group>"; };
 		BDD084255725B53C80CDEB75 /* MMDVMBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMBridge.swift; sourceTree = "<group>"; };
@@ -308,25 +377,30 @@
 		C352622C78641E5200E9FE42 /* APRSSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSSettingsView.swift; sourceTree = "<group>"; };
 		C3BDBD2AADD87916ECFEC60C /* SerialPortDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerialPortDiscovery.swift; sourceTree = "<group>"; };
 		C4AC6CB8043140E118C3673F /* APRSPacket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSPacket.swift; sourceTree = "<group>"; };
+		C4FCC3A790BA10BE3005D12A /* pffft_common.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = pffft_common.c; sourceTree = "<group>"; };
 		C5CCECF34254BA304D659658 /* AnnouncementSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementSender.swift; sourceTree = "<group>"; };
 		C76CA372F929392C07A85A13 /* ambe_tables_extern.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe_tables_extern.h; sourceTree = "<group>"; };
 		C78A9561957817600BB451DF /* APRSTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSTests.swift; sourceTree = "<group>"; };
+		C8D944E65C0AFC4A17223133 /* ReceiveAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiveAudioTests.swift; sourceTree = "<group>"; };
 		C94AD9D8E7425BE7F99B1527 /* HandheldModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldModel.swift; sourceTree = "<group>"; };
 		CAF5E181DED3F7746B432A06 /* LiveControlSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveControlSheet.swift; sourceTree = "<group>"; };
+		CD7CC238E23F44338AE8AE42 /* mbe_pcm_convert.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_pcm_convert.h; sourceTree = "<group>"; };
 		CE76230E3CCB98F5D825FACB /* RFCOMMTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RFCOMMTransport.swift; sourceTree = "<group>"; };
 		CEAC1592CC6EF270112A1F1C /* RadioSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioSettingsTests.swift; sourceTree = "<group>"; };
 		CEF9F06F0BF665D4C2667EB8 /* UnifiedLinkLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedLinkLiveTests.swift; sourceTree = "<group>"; };
 		CF3B5DCDC8CF105889EFE891 /* TMD750VFOBand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750VFOBand.swift; sourceTree = "<group>"; };
 		CF74353C616F7A519D8D93AE /* DCSProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DCSProtocol.swift; sourceTree = "<group>"; };
+		CF78EAAB7D9EA7F0632A3CC6 /* mbe_validation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbe_validation.h; sourceTree = "<group>"; };
 		D08622879627C35DE156292F /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
 		D0D84661A9CD96AD135470CF /* ReflectorTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorTarget.swift; sourceTree = "<group>"; };
 		D1631AA6D1E7EF61FE886ED4 /* TH-Programmer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TH-Programmer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D2A00423B6162F7B560BA2D7 /* PosixUDPSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosixUDPSocket.swift; sourceTree = "<group>"; };
 		D32132C5388741F197BB6EB6 /* IRCDDBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IRCDDBTests.swift; sourceTree = "<group>"; };
 		D3F0A3DE2556DCF9CDB14B05 /* IRCDDBClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IRCDDBClient.swift; sourceTree = "<group>"; };
-		D40EA98EE501075145E10D97 /* imbe7200x4400_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = imbe7200x4400_const.h; sourceTree = "<group>"; };
+		D3FDCB3BC5F7FB834E74E1F3 /* LICENSES */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LICENSES; path = Sources/mbelib/LICENSES; sourceTree = SOURCE_ROOT; };
 		D446436C91B567059748F833 /* vuv_classify.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vuv_classify.h; sourceTree = "<group>"; };
 		D44A69C66CBBABA4EB91E1AF /* MMDVMParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMParserTests.swift; sourceTree = "<group>"; };
+		D5CDF410D6E6955443CF85AA /* pffft_cplx_impl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_cplx_impl.h; sourceTree = "<group>"; };
 		D696CA474D2E08A0DF2BC604 /* DPlusClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DPlusClient.swift; sourceTree = "<group>"; };
 		D74E2BBF92CC20118ACC92A4 /* HandheldListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandheldListsView.swift; sourceTree = "<group>"; };
 		D8957A3A1E793A45160477A0 /* vuv_classify.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = vuv_classify.c; sourceTree = "<group>"; };
@@ -341,28 +415,39 @@
 		E0ED38E8BCAD1645C813AD53 /* APRSMessagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APRSMessagesView.swift; sourceTree = "<group>"; };
 		E251F29E1BCDBD08A75A346D /* THD75BluetoothLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = THD75BluetoothLink.swift; sourceTree = "<group>"; };
 		E43B99E301D89E237D23127E /* DVFrameDCSTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DVFrameDCSTests.swift; sourceTree = "<group>"; };
+		E55DD14443895234E7DE62BB /* pf_scalar_float.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pf_scalar_float.h; sourceTree = "<group>"; };
 		E6240D5C56BBA06ECAF52E9D /* ReportProblemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportProblemView.swift; sourceTree = "<group>"; };
-		E959FF1A326E962F78A83915 /* mbelib_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mbelib_const.h; sourceTree = "<group>"; };
+		E8E911CDFBDE01B42FCBF38C /* pffft_wide_select.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_wide_select.h; sourceTree = "<group>"; };
+		EA9E261717EF7531EC4FCED8 /* mbelib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mbelib.c; sourceTree = "<group>"; };
 		EAA539CCF2611F23FE1AF04E /* THD75Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = THD75Connection.swift; sourceTree = "<group>"; };
-		EB0AAE5E6032B5CC116946C4 /* ecc_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ecc_const.h; sourceTree = "<group>"; };
+		EB01E5482355528836B9C8B4 /* mbe_subframe.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mbe_subframe.c; sourceTree = "<group>"; };
 		EB4A511BDF42E568A75E10D7 /* fft_util.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = fft_util.c; sourceTree = "<group>"; };
 		EBAF83D78F00AC09E14C50F5 /* ProblemReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProblemReportTests.swift; sourceTree = "<group>"; };
 		EC23833EF128F4821AF2DD23 /* bitpack.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bitpack.h; sourceTree = "<group>"; };
+		EEFA308FF1E9B97339182620 /* imbe4400_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = imbe4400_internal.h; sourceTree = "<group>"; };
+		F0049125D44A6581782DC5F1 /* pf_neon_float.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pf_neon_float.h; sourceTree = "<group>"; };
 		F03A5ACA9DD409F6D45DA900 /* MMDVMSerialTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMDVMSerialTransport.swift; sourceTree = "<group>"; };
 		F0AA194BFD186E02ED8A7371 /* SerialPortDiscoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerialPortDiscoveryTests.swift; sourceTree = "<group>"; };
 		F3077A7F80E896500A93C293 /* DExtraProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DExtraProtocolTests.swift; sourceTree = "<group>"; };
 		F46A1EDA7DB2695C837D164E /* TMD750Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMD750Tests.swift; sourceTree = "<group>"; };
+		F46CF7909A7057B649720058 /* ambe3600x2450_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2450_internal.h; sourceTree = "<group>"; };
+		F4D35B4C516769F550B91121 /* imbe7200x4400.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = imbe7200x4400.c; sourceTree = "<group>"; };
 		F4FDD994784BC0C05312E68E /* CommunicationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunicationSettingsView.swift; sourceTree = "<group>"; };
 		F53DB30CA52FEC47FE3A6B7D /* DCSClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DCSClient.swift; sourceTree = "<group>"; };
+		F5A1DA0C4D85EA1172F742B7 /* ambe3600x2400_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2400_internal.h; sourceTree = "<group>"; };
 		F5B2BCBF47137A4AE702E92C /* bitpack.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = bitpack.c; sourceTree = "<group>"; };
 		F6834A7A798C9C3E9668A242 /* ReflectorDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectorDirectory.swift; sourceTree = "<group>"; };
+		F7AD6EF10B05BC2600B84CDC /* ambe3600x2400_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2400_const.h; sourceTree = "<group>"; };
+		F7BE0673A5A45FE6CA73CDA1 /* pffft_pass_config.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pffft_pass_config.h; sourceTree = "<group>"; };
 		F8C7E87D08578B7A1BB19C41 /* TerminalModeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalModeClient.swift; sourceTree = "<group>"; };
 		F8E28B26C863334B10FF4239 /* LiveBluetoothTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBluetoothTests.swift; sourceTree = "<group>"; };
 		F9A1DD78A70A3FFE4BFBA301 /* CallChannelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallChannelView.swift; sourceTree = "<group>"; };
+		FA5D025EAB0037235C521CD9 /* ambe3600x2450_const.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe3600x2450_const.h; sourceTree = "<group>"; };
 		FAADAFDDC75038AD4B39D663 /* URCALLCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URCALLCommand.swift; sourceTree = "<group>"; };
 		FC291E1C4665E113D0962EA3 /* CloneUploadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloneUploadTests.swift; sourceTree = "<group>"; };
 		FCF37D55B02FAA797D7C16CE /* quantize.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = quantize.h; sourceTree = "<group>"; };
 		FD57AA3D251F3BA9479212EA /* AnnouncementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementTests.swift; sourceTree = "<group>"; };
+		FE4138C03FA41E60167835B7 /* ambe_common.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ambe_common.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -394,6 +479,9 @@
 				0F2286E8053D4DDD65939EF7 /* AudioDeviceManager.swift */,
 				69E485B095268EC19FA1397A /* AudioEngine.swift */,
 				BAA705A20F485A07E7622358 /* AudioRingBuffer.swift */,
+				82E4584C720A6A1191BEDBC7 /* AutomaticLevel.swift */,
+				9FAE8CB2AF093DA3DE25C5DA /* PlaybackPacer.swift */,
+				211846F9F274D62EA496CE05 /* VoiceReceiver.swift */,
 			);
 			path = Audio;
 			sourceTree = "<group>";
@@ -430,6 +518,7 @@
 				EBAF83D78F00AC09E14C50F5 /* ProblemReportTests.swift */,
 				724B878204862F5BF4FEB88A /* QuadNetTests.swift */,
 				CEAC1592CC6EF270112A1F1C /* RadioSettingsTests.swift */,
+				C8D944E65C0AFC4A17223133 /* ReceiveAudioTests.swift */,
 				91C5853D29BD147BD9005783 /* ReflectorHostLookupTests.swift */,
 				7CB3298280D9C25D0D153900 /* RepeaterEntryTests.swift */,
 				BC43C77AE0E54809D25BF9A9 /* ScreenAuditTests.swift */,
@@ -448,12 +537,99 @@
 			path = "Tests/TH-ProgrammerTests";
 			sourceTree = "<group>";
 		};
+		128D3D2D60476011FF50F67C /* core */ = {
+			isa = PBXGroup;
+			children = (
+				BA7080DCA9B3EC058175A7F6 /* mbe_adaptive.c */,
+				06CC374EC9D702DD24EC7DCA /* mbe_pcm_convert.c */,
+				EB01E5482355528836B9C8B4 /* mbe_subframe.c */,
+				3A4018E7316EF10BF560721E /* mbe_unvoiced_fft.c */,
+				EA9E261717EF7531EC4FCED8 /* mbelib.c */,
+			);
+			path = core;
+			sourceTree = "<group>";
+		};
 		24D84738408C0D56FCA6E9B3 /* include */ = {
 			isa = PBXGroup;
 			children = (
-				09EF5809A5B8D07384FBDE09 /* mbelib.h */,
+				E305D081B3CF2E859B398ABE /* mbelib-neo */,
 			);
 			path = include;
+			sourceTree = "<group>";
+		};
+		33D0F480A7BA50272E1E8C57 /* internal */ = {
+			isa = PBXGroup;
+			children = (
+				FE4138C03FA41E60167835B7 /* ambe_common.h */,
+				F7AD6EF10B05BC2600B84CDC /* ambe3600x2400_const.h */,
+				F5A1DA0C4D85EA1172F742B7 /* ambe3600x2400_internal.h */,
+				FA5D025EAB0037235C521CD9 /* ambe3600x2450_const.h */,
+				F46CF7909A7057B649720058 /* ambe3600x2450_internal.h */,
+				83ED7144992BF0568AB12E67 /* ecc_const.h */,
+				EEFA308FF1E9B97339182620 /* imbe4400_internal.h */,
+				0FB403AEECE861330DE924BA /* imbe7200x4400_const.h */,
+				285D0AFF2626B002C4724A82 /* mbe_adaptive.h */,
+				063B80C2A0700BC6272B43D5 /* mbe_bitpack.h */,
+				95A9A18772C381FFBA055B1C /* mbe_compiler.h */,
+				7BA8AAFF3A5A56C6B44B0E97 /* mbe_cpu.h */,
+				3865DC333C774B2C14CAA02C /* mbe_ecc_codebooks.h */,
+				3E970609E9D6885D2A69F53B /* mbe_ecc_soft_search.h */,
+				2F040BCAE3F33FA3270CC1AF /* mbe_ecc.h */,
+				412F4E6516956310B43D8509 /* mbe_low_band.h */,
+				7F478B70689D2D19BEEBBCE7 /* mbe_math.h */,
+				36A3299848B6D1F84FD295DD /* mbe_p25_tone_model.h */,
+				CD7CC238E23F44338AE8AE42 /* mbe_pcm_convert.h */,
+				BBEEE76CED7A3BFBE3634A96 /* mbe_pulsed.h */,
+				67E7EE05B141C7F4D1F30BE7 /* mbe_repeat.h */,
+				8DEE417086773DD170F0FF85 /* mbe_result.h */,
+				03C76D4F94D01E328AD19F1F /* mbe_simd.h */,
+				211CC7DEED1967CE6E555ABB /* mbe_subframe.h */,
+				0C14159EFD8ED8D06DB2125C /* mbe_tone.h */,
+				6499C63DCB9018FFE82845F6 /* mbe_unvoiced_fft.h */,
+				CF78EAAB7D9EA7F0632A3CC6 /* mbe_validation.h */,
+				147FAE2AEEBF15E0A19DADBE /* mbe_voiced.h */,
+				437DA1731EA710A01A4C7A58 /* mbelib_const.h */,
+			);
+			path = internal;
+			sourceTree = "<group>";
+		};
+		49CC5E881B917AC39119CAC3 /* imbe */ = {
+			isa = PBXGroup;
+			children = (
+				F4D35B4C516769F550B91121 /* imbe7200x4400.c */,
+			);
+			path = imbe;
+			sourceTree = "<group>";
+		};
+		5D12AFD832EE6A06B341EEA9 /* pffft */ = {
+			isa = PBXGroup;
+			children = (
+				C4FCC3A790BA10BE3005D12A /* pffft_common.c */,
+				D5CDF410D6E6955443CF85AA /* pffft_cplx_impl.h */,
+				08215C69FED23D98C8048A4A /* pffft_cpu_arm.h */,
+				4351461DFA2A11D3D9C769A9 /* pffft_cpu_x86.h */,
+				AFBFF2EF44F6E4DEF2640FAF /* pffft_impl.h */,
+				63924F1A7510F7795073D29C /* pffft_internal.h */,
+				5A852E56DB396B5D12AE6968 /* pffft_isa_marker.h */,
+				F7BE0673A5A45FE6CA73CDA1 /* pffft_pass_config.h */,
+				A146F1EB6A55EF0B478E35E6 /* pffft_pass_names_end.h */,
+				25B68D48AD4EF8D41A8885C8 /* pffft_pass_names.h */,
+				636D0F256385479FEFE695DB /* pffft_passes_impl.h */,
+				81D5507C3901DF8CB8D7F906 /* pffft_priv_impl.h */,
+				0DB50BDD0339C8ABDDC693B5 /* pffft_real_impl.h */,
+				23CF52632C1020B3F6DCAD72 /* pffft_setup.h */,
+				A89C629BB9B884A65186536A /* pffft_split_select.h */,
+				36FB1F1AF73D10432CB1776F /* pffft_v3_impl.h */,
+				02A8CFF67DB7AA8A65BE5E9E /* pffft_wide_api.h */,
+				B5DCA20FDDFBA62E9301C3DD /* pffft_wide_config.h */,
+				A19D340DB13C4EFBE636F5C0 /* pffft_wide_impl.h */,
+				E8E911CDFBDE01B42FCBF38C /* pffft_wide_select.h */,
+				8565B3466D87D8E2645D6362 /* pffft_wide_sizes.h */,
+				28AF49E34426F3D2FB4657E8 /* pffft.c */,
+				42BE421E1668AAB112EDD9CA /* pffft.h */,
+				E315158794376F81C5B35B3C /* simd */,
+			);
+			path = pffft;
 			sourceTree = "<group>";
 		};
 		61FF6CEDCD3912FF4AA21D94 /* ambe_encoder */ = {
@@ -461,6 +637,7 @@
 			children = (
 				1AF9EB3C912442F9CB83E2F8 /* ambe_encode.c */,
 				C76CA372F929392C07A85A13 /* ambe_tables_extern.h */,
+				19F261D0AD2DFCFE79B7C21B /* ambe_tables.c */,
 				D973273A59BDADCE0E97E87C /* bit_extract.c */,
 				F5B2BCBF47137A4AE702E92C /* bitpack.c */,
 				EC23833EF128F4821AF2DD23 /* bitpack.h */,
@@ -527,22 +704,35 @@
 			path = "Sources/TH-Programmer";
 			sourceTree = "<group>";
 		};
+		7D830D02C46F5D32251A1EAC /* src */ = {
+			isa = PBXGroup;
+			children = (
+				D21C47D0AD0D222B3987C8CE /* ambe */,
+				128D3D2D60476011FF50F67C /* core */,
+				9208C73652D99702D8600EA2 /* ecc */,
+				49CC5E881B917AC39119CAC3 /* imbe */,
+				33D0F480A7BA50272E1E8C57 /* internal */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
+		9208C73652D99702D8600EA2 /* ecc */ = {
+			isa = PBXGroup;
+			children = (
+				1B51714888418C0AB116B287 /* ecc_const.c */,
+				442BE54016FA630ECED8D8B9 /* ecc_soft_search.c */,
+				2587B5C2A459B10557A99032 /* ecc_soft.c */,
+				A2F981AB0F5EEC08C6296DA4 /* ecc.c */,
+			);
+			path = ecc;
+			sourceTree = "<group>";
+		};
 		9C1121CA2322002FE658911D /* mbelib */ = {
 			isa = PBXGroup;
 			children = (
-				AAA6FB361EBAACE8F6FCDBB5 /* ambe3600x2400_const.h */,
-				33ADF2DFB160B97F2243BC2B /* ambe3600x2400.c */,
-				84AEE33868C8CE1869BC86D5 /* ambe3600x2450_const.h */,
-				4C8B72BB1C77366F5F3258AD /* ambe3600x2450.c */,
-				3D9679CF5DE0E1903E794712 /* config.h */,
-				EB0AAE5E6032B5CC116946C4 /* ecc_const.h */,
-				9C6CAEBA208D946A5B0EA2D9 /* ecc.c */,
-				D40EA98EE501075145E10D97 /* imbe7200x4400_const.h */,
-				2E66EDA9A2F3CEF572E0CCBC /* imbe7200x4400.c */,
-				B8718697807DF7F93DAFFBC3 /* LICENSE */,
-				E959FF1A326E962F78A83915 /* mbelib_const.h */,
-				39EBC5F98CCA5AA17952A720 /* mbelib.c */,
 				24D84738408C0D56FCA6E9B3 /* include */,
+				5D12AFD832EE6A06B341EEA9 /* pffft */,
+				7D830D02C46F5D32251A1EAC /* src */,
 			);
 			name = mbelib;
 			path = Sources/mbelib;
@@ -578,6 +768,17 @@
 				105B2AB7A30A444DB4787203 /* VFOBand.swift */,
 			);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		D21C47D0AD0D222B3987C8CE /* ambe */ = {
+			isa = PBXGroup;
+			children = (
+				0DF41C001C417D364E0D0110 /* ambe_common.c */,
+				2CCB503BF36E016AF45DE843 /* ambe3600x2400.c */,
+				89D965AE72CD8E4654EE3E58 /* ambe3600x2450.c */,
+				2C530036F128E882B14E5C68 /* dstar_frame.c */,
+			);
+			path = ambe;
 			sourceTree = "<group>";
 		};
 		D39BA326CD846F4D339DDFE1 /* Radio */ = {
@@ -634,9 +835,32 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		E305D081B3CF2E859B398ABE /* mbelib-neo */ = {
+			isa = PBXGroup;
+			children = (
+				37820D7358BD8260F4823ABE /* mbelib.h */,
+				37249366CDB615790C3A0E37 /* version.h */,
+			);
+			path = "mbelib-neo";
+			sourceTree = "<group>";
+		};
+		E315158794376F81C5B35B3C /* simd */ = {
+			isa = PBXGroup;
+			children = (
+				376CAC65A04B1445657D3322 /* pf_float.h */,
+				6CE817F8C3D702EC94D6B1F3 /* pf_fma_x86.h */,
+				F0049125D44A6581782DC5F1 /* pf_neon_float.h */,
+				E55DD14443895234E7DE62BB /* pf_scalar_float.h */,
+				3CFAACFC23F28A15C29B3385 /* pf_sse1_float.h */,
+			);
+			path = simd;
+			sourceTree = "<group>";
+		};
 		ED6400797F45DBAF44B374C9 = {
 			isa = PBXGroup;
 			children = (
+				0CBAAB26BB5B050725A6E492 /* LICENSE */,
+				D3FDCB3BC5F7FB834E74E1F3 /* LICENSES */,
 				61FF6CEDCD3912FF4AA21D94 /* ambe_encoder */,
 				9C1121CA2322002FE658911D /* mbelib */,
 				6B7345D5F6C8BADFA0624472 /* TH-Programmer */,
@@ -687,6 +911,7 @@
 			buildConfigurationList = 3BBAA050EC992217B5253193 /* Build configuration list for PBXNativeTarget "TH-Programmer" */;
 			buildPhases = (
 				88CA45551A1D09CD8A0A08AB /* Sources */,
+				8137D50E19558FB88349FE2B /* Resources */,
 			);
 			buildRules = (
 			);
@@ -730,6 +955,18 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		8137D50E19558FB88349FE2B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				16DD6FC5EE437B7271A78DAE /* LICENSE in Resources */,
+				62987E59184596B41F1A66DD /* LICENSES in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		88CA45551A1D09CD8A0A08AB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -750,6 +987,7 @@
 				6E27A5C26391DAD776B12474 /* AudioEngine.swift in Sources */,
 				EC54718B56888FD2D827960C /* AudioRingBuffer.swift in Sources */,
 				AAF404503C0521A8A41D3445 /* AudioSourceMode.swift in Sources */,
+				DA97D2A27A1E2A7F8BE2B124 /* AutomaticLevel.swift in Sources */,
 				D9A46FCB8E18FE3AC3BC1A3D /* BluetoothManager.swift in Sources */,
 				BF35CC3CC8BB8F673426AB52 /* CallChannelView.swift in Sources */,
 				F46804E96BAF6EBFF384E381 /* ChannelBackups.swift in Sources */,
@@ -790,6 +1028,7 @@
 				802CA79E195A9B302868BFF2 /* MMDVMTransport.swift in Sources */,
 				F11EFE26D73D5DBF3BDFE3EF /* MemoryMap.swift in Sources */,
 				C267ECFB74D736AB1F686684 /* MemorySavePanel.swift in Sources */,
+				B510B5E21A50488DFC6CC859 /* PlaybackPacer.swift in Sources */,
 				EAE9ECCBAB14C66AAE8F1ADE /* PosixUDPSocket.swift in Sources */,
 				990FFD0BFED20C1521D8CCFC /* ProblemReport.swift in Sources */,
 				947E97CD3BFFCE5DE6943963 /* QuadNetClient.swift in Sources */,
@@ -841,16 +1080,29 @@
 				9D6E9CCFF2D827CDC3DFC99D /* URCALLCommand.swift in Sources */,
 				8D086BE5EB965CD5B876202C /* USBRadioDetector.swift in Sources */,
 				A54D102B33ADC2B6FED6252D /* VFOBand.swift in Sources */,
+				18EB791FD9A3D7B1C59EA5BF /* VoiceReceiver.swift in Sources */,
 				04F2FEE8441C4B00787562DF /* WeatherChannelView.swift in Sources */,
-				435809C07347CE9A782CEF25 /* ambe3600x2400.c in Sources */,
-				CCFEC3239DB1B325F9272B55 /* ambe3600x2450.c in Sources */,
+				2F000AEC41E13528952941CB /* ambe3600x2400.c in Sources */,
+				3123EC63FC63D8A5C99C88E4 /* ambe3600x2450.c in Sources */,
+				7A47AE05EBA712705EBD84B4 /* ambe_common.c in Sources */,
 				5C70A5D7AEF53B3BFF5DCB59 /* ambe_encode.c in Sources */,
+				E8EC7F1AA07AB994738BE5E3 /* ambe_tables.c in Sources */,
 				B3B004934197CC116854172E /* bit_extract.c in Sources */,
 				886D5CF710ED727ACA566FC6 /* bitpack.c in Sources */,
-				47AA6D92862CFBA02A9F5D3C /* ecc.c in Sources */,
+				C1A4365A1ABF8E1E0F194CA2 /* dstar_frame.c in Sources */,
+				84C50CAEF971D0851FAB3235 /* ecc.c in Sources */,
+				888602C4C46CD5E6097B724E /* ecc_const.c in Sources */,
+				DDCDD227CC1B8360D929CE2B /* ecc_soft.c in Sources */,
+				4BCA553A63E94CF929C45032 /* ecc_soft_search.c in Sources */,
 				9CA3AE204D5900E65CEF2FAE /* fft_util.c in Sources */,
-				341151DF610D61B84E6F35A6 /* imbe7200x4400.c in Sources */,
-				DF36D9264E81B99D434C342D /* mbelib.c in Sources */,
+				0C57ECF7B6B81399C04F1462 /* imbe7200x4400.c in Sources */,
+				E123F4610DB99E19698D776B /* mbe_adaptive.c in Sources */,
+				27D6EC2440B692122AF7DECC /* mbe_pcm_convert.c in Sources */,
+				8529F17AD5184C0F6764AF45 /* mbe_subframe.c in Sources */,
+				2612F79B5C7AD2BE22F1FA72 /* mbe_unvoiced_fft.c in Sources */,
+				300051AC0331D3F881CA5528 /* mbelib.c in Sources */,
+				E0C489FAF4A453EB1913CFC6 /* pffft.c in Sources */,
+				ED36FA3C11CFBD6C29FBA9EE /* pffft_common.c in Sources */,
 				F24D1B38AF5759E885F0A0F7 /* pitch_est.c in Sources */,
 				34843841A9AC2245E27A2C31 /* quantize.c in Sources */,
 				CB6A75828959937F143330FF /* spectral.c in Sources */,
@@ -891,6 +1143,7 @@
 				3FB1046C2F05463C03852F38 /* ProblemReportTests.swift in Sources */,
 				64F3C7FA2B1021B6FD4D23B4 /* QuadNetTests.swift in Sources */,
 				CD9846D7DDB5006B6D4247E1 /* RadioSettingsTests.swift in Sources */,
+				9C063C20567336246E0007C7 /* ReceiveAudioTests.swift in Sources */,
 				A09A78BF5618CBFDE3E76C50 /* ReflectorHostLookupTests.swift in Sources */,
 				E563E48325E2E511E6DFEA3C /* RepeaterEntryTests.swift in Sources */,
 				58314D26784FA3D4D31E0B36 /* ScreenAuditTests.swift in Sources */,
@@ -1073,12 +1326,15 @@
 				HEADER_SEARCH_PATHS = (
 					"$(PROJECT_DIR)/Sources/mbelib",
 					"$(PROJECT_DIR)/Sources/mbelib/include",
+					"$(PROJECT_DIR)/Sources/mbelib/src/internal",
+					"$(PROJECT_DIR)/Sources/mbelib/pffft",
 					"$(PROJECT_DIR)/Sources/ambe_encoder",
 					"$(PROJECT_DIR)/Sources/ambe_encoder/include",
 				);
 				INFOPLIST_FILE = "";
 				INFOPLIST_KEY_CFBundleDisplayName = "TH-Programmer";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "TH-Programmer uses Bluetooth to communicate with your Kenwood TH-D75 radio.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Justin Mann, AI5OS. Free software under the GNU General Public License, version 3. It comes with no warranty.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "TH-Programmer connects to D-STAR reflector servers over the network.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "TH-Programmer uses the microphone for D-STAR voice transmission in software codec mode.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1125,12 +1381,15 @@
 				HEADER_SEARCH_PATHS = (
 					"$(PROJECT_DIR)/Sources/mbelib",
 					"$(PROJECT_DIR)/Sources/mbelib/include",
+					"$(PROJECT_DIR)/Sources/mbelib/src/internal",
+					"$(PROJECT_DIR)/Sources/mbelib/pffft",
 					"$(PROJECT_DIR)/Sources/ambe_encoder",
 					"$(PROJECT_DIR)/Sources/ambe_encoder/include",
 				);
 				INFOPLIST_FILE = "";
 				INFOPLIST_KEY_CFBundleDisplayName = "TH-Programmer";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "TH-Programmer uses Bluetooth to communicate with your Kenwood TH-D75 radio.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Justin Mann, AI5OS. Free software under the GNU General Public License, version 3. It comes with no warranty.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "TH-Programmer connects to D-STAR reflector servers over the network.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "TH-Programmer uses the microphone for D-STAR voice transmission in software codec mode.";
 				LD_RUNPATH_SEARCH_PATHS = (
