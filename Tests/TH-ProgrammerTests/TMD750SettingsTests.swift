@@ -236,6 +236,25 @@ final class TMD750SettingsTests: XCTestCase {
         XCTAssertEqual([0x5010E, 0x50127, 0x4F007].map { settings.image[$0] }, [0x8A, 0xA5, 1])
     }
 
+    /// The cross band repeater's menus are shared by all sets. Menu 949 is not.
+    func testRepeaterAndRemoteControlMenusAreStoredWhereTheMapSays() {
+        let before = settings(profile: 2)
+        var after = before
+        after[byte: field("143")] = 2
+        after[isOn: field("144")] = true
+        after[text: field("145")] = "N0CALL"
+        after[byte: field("146")] = 1
+        after[byte: field("313")] = 3
+        after[text: field("948")] = "123"
+        after[isOn: field("949")] = true
+        let changed = Dictionary(uniqueKeysWithValues: after.image.indices
+            .filter { after.image[$0] != before.image[$0] }.map { ($0, after.image[$0]) })
+        var expected: [Int: UInt8] = [0x4F001: 2, 0x4F003: 1, 0x4F004: 1, 0x4F005: 3, 0x51804 + 2 * 0x2000: 1]
+        for (i, byte) in "N0CALL".utf8.enumerated() { expected[0x4F05A + i] = byte }
+        for (i, byte) in "123".utf8.enumerated() { expected[0x1080 + i] = byte }
+        XCTAssertEqual(changed, expected)
+    }
+
     // MARK: A real radio's memory
 
     /// Runs where the copies of the author's radio are, and nowhere else.

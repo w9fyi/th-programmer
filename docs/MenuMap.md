@@ -1,11 +1,11 @@
 # Menu Map
 
-Which radio menus TH-Programmer can edit, checked on 26 December 2026 and updated on 27 December 2026. Menu numbers and names come from Kenwood's manuals.
+Which radio menus TH-Programmer can edit, checked on 26 December 2026 and updated on 27 and 31 December 2026. Menu numbers and names come from Kenwood's manuals.
 
 ## Summary
 
 - **TH-D75:** 217 menus, of which 193 hold a setting. All 193 have a control. The notes further down say what was tried on a radio.
-- **TM-D750:** 249 menus, of which 217 hold a setting. All 217 have a control. The notes further down say what was tried on a radio.
+- **TM-D750:** 256 menus, of which 224 hold a setting. All 224 have a control. Seven of them are new in revision 02 of Kenwood's manual, and are for the TM-D750A only. The notes further down say what was tried on a radio.
 - **TH-D74:** not checked. The project's notes say the TH-D74 stores many settings elsewhere, so the app closes the Radio and D-STAR tabs for it. The APRS tab stays open, because the notes say its settings are in the same places. Its newer menus, 516 to 595, are shown for a TH-D75 only.
 
 ## Settings Bugs Fixed on 26 December 2026
@@ -340,6 +340,7 @@ How they were checked:
 - **Tried on 27 December 2026 over Bluetooth:** a program scan range, the priority channel and the name of a weather channel (200) were written from the app, found in the radio's own list, and put back. A repeater was added to a group (210), found there on the radio, and removed. The list was then byte for byte as before. The clock (950) was set to the Mac's time: the command RT uses local time. A second Wi-Fi network (711) was added, found in Menu 711 on the radio, and removed. The network saved before it was still listed as before. The APRS channel (200) was given another name, and the radio showed it. Its frequency and tuning step can be changed too, but that has only been tested on copies of a radio's memory and on a simulated radio.
 - The internet addresses in 664 and 681 have been compared with a radio's memory, but not yet written to a radio.
 - 102 and 140 are kept for each band of each VFO. The radio also has them for the memory or CALL channel in use, until another channel is chosen. 620 and 621 are kept for what each side is on.
+- **143 to 146, 313, 948 and 949:** the cross band repeater and remote control menus, for the TM-D750A only. They were added on 31 December 2026, from revision 02 of Kenwood's manual and the public map. Copies of one TM-D750A's memory, firmware 1.03, held values the app knows in all seven places. They have not been written to a radio, or compared with what a radio shows. All but 949 are shared by PM Off and PM 1 to PM 5.
 - The test left out menus that affect transmitting, callsigns, the network, DV Gateway, the USB and Bluetooth ports, voice guidance and most keys. Those have been read from a radio, but not changed on one.
 
 ### Working Controls
@@ -370,6 +371,10 @@ How they were checked:
 - 140 Offset Frequency
 - 141 Auto Offset
 - 142 1750Hz TX Hold
+- 143 Repeater Mode
+- 144 Repeater TX Hold
+- 145 Repeater ID
+- 146 Repeater ID TX
 - 150 VOX
 - 151 Gain
 - 152 Delay
@@ -399,6 +404,7 @@ How they were checked:
 - 303 Recording File Storage
 - 311 TX Monitor
 - 312 Digital Auto Reply
+- 313 Repeater ID Voice
 
 #### 400s: GPS
 
@@ -564,6 +570,8 @@ How they were checked:
 - 945 PF3 (Mic)
 - 946 PF4 (Mic)
 - 947 Cursor Shift
+- 948 Secret Access Code
+- 949 Remote Answer Back
 - 950 Date and Time: the time zone, and setting the clock to the Mac's time
 - 951 NTP Auto Correction
 - 952 NTP Server Address
