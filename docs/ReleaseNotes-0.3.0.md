@@ -1,13 +1,13 @@
 # TH-Programmer 0.3.0
 
-This is the biggest update so far. TH-Programmer now programs the Kenwood TM-D750 mobile as well as the TH-D75 and TH-D74 handhelds, and it covers every settings menu on the TH-D75 and TM-D750. Everything is built for VoiceOver first.
+This is the biggest update so far. TH-Programmer now programs the Kenwood TM-D750 mobile as well as the TH-D75 and TH-D74 handhelds, and it covers every settings menu on the TH-D75 and nearly every one on the TM-D750. Everything is built for VoiceOver first.
 
 ## What's New
 
 ### TM-D750
 
 - Download, edit and upload channels, call channels and scan ranges, over USB or Bluetooth.
-- Change all 217 settings menus, and search for one by name or number.
+- Change 217 settings menus, and search for one by name or number. Seven more, for the TM-D750A only, are in a newer Kenwood manual and are not in this version: 143 to 146, 313, 948 and 949.
 - Manage the saved Wi-Fi networks without spelling out passwords on the radio.
 - Send and receive APRS messages in their own window. VoiceOver speaks new messages as they arrive.
 - Copy channels from a TH-D75 or TH-D74 file.

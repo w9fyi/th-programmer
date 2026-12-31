@@ -130,6 +130,13 @@ extension TMD750Settings {
         }),
         toggle("141", "Auto Repeater Offset", 0x50513),
         toggle("142", "1750 Hz TX Hold", 0x50514),
+        pick("143", "Repeater Mode", 0x4F001, ["Cross Band", "Locked TX: A Band", "Locked TX: B Band"],
+             "TM-D750A only. This chooses how the cross band repeater works. To start the repeater, hold TONE and Power on the radio"),
+        toggle("144", "Repeater TX Hold", 0x4F003,
+               "TM-D750A only. The repeater keeps transmitting for half a second after the signal ends"),
+        write("145", "Repeater ID", 0x4F05A, 12, callsign, "TM-D750A only. Your callsign, up to 12 characters"),
+        pick("146", "Repeater ID TX", 0x4F004, ["Off", "On (Morse)", "On (Voice)"],
+             "TM-D750A only. While repeating, the radio sends the ID about every 10 minutes"),
         pick("150", "VOX", 0x50515, ["Off", "On (AF)", "On (Data)"], "VOX transmits when it hears sound"),
         pick("151", "VOX Gain", 0x50516, (0...9).map(String.init)),
         pick("152", "VOX Delay", 0x50517, RadioSettings.voxDelayOptions),
@@ -162,6 +169,8 @@ extension TMD750Settings {
         pick("303", "Recording File Storage", 0x50520, ["Continuous", "Split"]),
         toggle("311", "Voice Message TX Monitor", 0x5051F),
         pick("312", "Digital Auto Reply Message", 0x50F21, ["Off"] + (1...4).map { "Voice Message \($0)" }),
+        pick("313", "Repeater ID Voice", 0x4F005, (1...4).map { "Voice Message \($0)" },
+             "TM-D750A only. Used when Menu 146 is On (Voice)"),
     ])
 
     // MARK: 400s
@@ -454,6 +463,9 @@ extension TMD750Settings {
         key("945", "Microphone PF3 Key", 0x5053B, microphoneKeys),
         key("946", "Microphone PF4 Key", 0x5053C, microphoneKeys),
         pick("947", "Cursor Shift", 0x5053D, RadioSettings.cursorShiftOptions),
+        write("948", "Secret Access Code", 0x1080, 3, .digits,
+              "TM-D750A only. Three digits, the same as in the handheld that controls this radio"),
+        toggle("949", "Remote Answer Back", 0x51804, "TM-D750A only. The radio transmits a reply to the handheld that controls it"),
     ])
 
     private static let dateLockUnits = TMD750MenuSection(title: "Time, Lock and Units", menus: [
