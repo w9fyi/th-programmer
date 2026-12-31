@@ -116,7 +116,8 @@ final class IRCDDBClient: @unchecked Sendable {
 
     private func send(_ line: String, on socket: PosixTCPSocket) -> Bool {
         guard IRCDDBSession.mayRoleSend(line, role: role), !line.contains(where: \.isNewline) else {
-            log("Not sent: \(line.prefix(20))")
+            // Say nothing of what the line held: it could be the password line.
+            log("A line was not sent: this connection may not send it.")
             return true
         }
         log("> \(line.hasPrefix("PASS") ? "PASS" : line)")
